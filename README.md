@@ -79,3 +79,7 @@ docker compose restart web worker
 - Changing `DATABASE_PASSWORD` or `KEYVALUE_PASSWORD` after first start locks Terminus out of its data;
   keep the original `.env`.
 - If the Pi's IP changes, update `API_URI` in `.env` and on the device, then `docker compose up -d`.
+- `pg_dump: error: aborting because of server version mismatch` / `structure dumped ... FAILED` in the
+  web log at startup is harmless: migrations have already run; only the optional schema dump fails because
+  the Terminus image ships a PostgreSQL 18 client against the PostgreSQL 19 server (same as upstream).
+  `scripts/backup.sh` runs `pg_dump` inside the database container, so backups are unaffected.
