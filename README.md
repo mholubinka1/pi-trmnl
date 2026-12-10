@@ -8,7 +8,7 @@ old Kindle.
 |---|---|
 | Web UI / device API | http://192.168.0.10:2300 |
 | Deployed at | `~/pi-trmnl` on the Pi |
-| Containers | `terminus-web-1`, `terminus-worker-1`, `terminus-database-1` (PostgreSQL), `terminus-keyvalue-1` (Valkey) |
+| Containers | `terminus-server` (web UI and device API), `terminus-renderer` (Sidekiq jobs, renders screens), `terminus-postgres` (PostgreSQL), `terminus-queue` (Valkey: job queue and cache) |
 | Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
 
 PostgreSQL and Valkey are only reachable inside the compose network; nothing but port 2300 is published.
@@ -25,7 +25,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 
 ## Storage layout
 
-Nothing but the repo checkout and two small caches is on the SD card. Everything else is under
+Nothing but the repo checkout and a small font cache is on the SD card. Everything else is under
 `TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus`, following the same `containers/<name>/` convention as
 the other containers on the Pi:
 
@@ -47,8 +47,7 @@ which is why `.env` is not kept there.
 
 Still on the SD card:
 - `~/pi-trmnl/.env`: settings and secrets, mode 600, readable only by `pi`.
-- `web-fonts` and `certificates` named volumes: caches rebuilt on every start. `certificates` has to be a named
-  volume because it's seeded from the image.
+- `web-fonts` named volume: a font cache downloaded again on every start.
 - web and worker logs: Terminus only logs to stdout in production, so these logs stay in Docker's log store,
   capped at 3 × 10 MB per container (`docker compose logs`).
 
