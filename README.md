@@ -8,11 +8,20 @@ old Kindle.
 |---|---|
 | Web UI / device API | http://192.168.0.10:2300 |
 | Deployed at | `~/pi-trmnl` on the Pi |
-| Containers | `terminus-server` (web UI and device API), `terminus-renderer` (Sidekiq jobs, renders screens), `terminus-postgres` (PostgreSQL), `terminus-queue` (Valkey: job queue and cache) |
+| Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue` (see [Containers](#containers)) |
 | Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
 
 PostgreSQL and Valkey are only reachable inside the compose network; nothing but port 2300 is published.
 Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack.
+
+## Containers
+
+| Container | Description |
+|---|---|
+| `terminus-server` | Runs the Terminus web app on port 2300, serving both the browser UI where you manage devices and screens and the device API the Kindle polls for its next image, and applies database migrations on startup. |
+| `terminus-renderer` | Runs Terminus's background jobs with Sidekiq, mainly turning screens into e-ink images with headless Chromium and saving them to the uploads folder on pi-media for the server to hand out. |
+| `terminus-postgres` | PostgreSQL database holding all Terminus state (accounts, devices, screens and playlists), with its data in an ext4 disk image loop-mounted from pi-media and reachable only from inside the stack. |
+| `terminus-queue` | Valkey (an open-source Redis fork) holding the job queue that the server fills and the renderer works through, plus a short-term cache, saved to a snapshot on pi-media and reachable only from inside the stack. |
 
 ## Files
 
