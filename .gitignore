@@ -1,0 +1,23 @@
+# Secrets: the real .env (a symlink to $TERMINUS_ROOT/config/.env on the Pi) and any copies of it.
+.env
+.env.*
+!.env.example
+
+# Backups and data artefacts that should never be committed.
+backups/
+*.dump
+*.img
+*.tar.gz
+
+# macOS
+.DS_Store
+._*
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# Local Claude Code settings
+.claude/settings.local.json

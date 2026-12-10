@@ -1,0 +1,157 @@
+# Terminus (TRMNL BYOS server) for the Raspberry Pi.
+# Adapted from upstream compose.yml: https://github.com/usetrmnl/byos_hanami
+# Changes from upstream:
+#   - image version pinned via TERMINUS_VERSION (upgrade deliberately, not via :latest)
+#   - PostgreSQL and Valkey are NOT published on the host (only reachable inside the stack)
+#   - memory limits trimmed for a 4 GB Pi shared with other services
+#   - data and logs live on the pi-media USB disk, not the SD card (see README "Storage layout"):
+#     ${TERMINUS_ROOT}/data/{postgres,valkey,uploads} and ${TERMINUS_ROOT}/log/{postgres,valkey}.
+#     data/postgres is a loop-mounted ext4 image, because PostgreSQL cannot run on NTFS.
+#   - web/worker only log to stdout, so their Docker logs are capped to keep SD card writes small
+name: "terminus"
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-terminus-env: &terminus-env
+  HANAMI_PORT: ${HANAMI_PORT}
+  API_URI: ${API_URI}
+  APP_SECRET: ${APP_SECRET}
+  DATABASE_URL: postgres://${DATABASE_USER}:${DATABASE_PASSWORD}@database:5432/${DATABASE_NAME}
+  KEYVALUE_URL: redis://:${KEYVALUE_PASSWORD}@keyvalue:6379/${KEYVALUE_DATABASE}
+
+x-terminus-volumes: &terminus-volumes
+  - certificates:/etc/ssl/certs
+  - web-fonts:/app/public/fonts
+  - web-fonts:/usr/share/fonts/terminus
+  - ${TERMINUS_ROOT}/data/uploads:/app/public/uploads
+
+services:
+  init-certificates:
+    logging: *logging
+    image: ghcr.io/usetrmnl/terminus:${TERMINUS_VERSION}
+    user: root
+    environment:
+      CERTIFICATE_URLS: ${CERTIFICATE_URLS:-}
+    volumes:
+      - certificates:/etc/ssl/certs
+    entrypoint: ["/bin/bash", "-c"]
+    command: scripts/docker/install-certificates
+    restart: on-failure:3
+
+  web:
+    logging: *logging
+    init: true
+    image: ghcr.io/usetrmnl/terminus:${TERMINUS_VERSION}
+    environment:
+      <<: *terminus-env
+      APP_SETUP: "true"
+    ports:
+      - "${HANAMI_PORT}:${HANAMI_PORT}"
+    restart: unless-stopped
+    volumes: *terminus-volumes
+    depends_on:
+      init-certificates:
+        condition: service_completed_successfully
+      database:
+        condition: service_healthy
+      keyvalue:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent http://localhost:${HANAMI_PORT}/up"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: "1.0"
+
+  worker:
+    logging: *logging
+    init: true
+    image: ghcr.io/usetrmnl/terminus:${TERMINUS_VERSION}
+    environment: *terminus-env
+    command: bundle exec sidekiq -r ./config/sidekiq.rb
+    restart: unless-stopped
+    volumes: *terminus-volumes
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "sidekiq"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 45s
+    deploy:
+      resources:
+        limits:
+          memory: 1G  # renders screens with headless Chromium
+          cpus: "1.0"
+
+  database:
+    logging: *logging
+    image: postgres:19.0-alpine
+    environment:
+      POSTGRES_USER: ${DATABASE_USER}
+      POSTGRES_DB: ${DATABASE_NAME}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    # Log to files on pi-media; one file per weekday, overwritten a week later.
+    command: >
+      postgres
+      -c logging_collector=on
+      -c log_directory=/var/log/postgresql
+      -c log_filename=postgresql-%a.log
+      -c log_truncate_on_rotation=on
+      -c log_rotation_age=1d
+    volumes:
+      - ${TERMINUS_ROOT}/data/postgres:/var/lib/postgresql
+      - ${TERMINUS_ROOT}/log/postgres:/var/log/postgresql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username ${DATABASE_USER} --dbname ${DATABASE_NAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+
+  keyvalue:
+    logging: *logging
+    image: valkey/valkey:9.2-alpine
+    command: >
+      valkey-server
+      --requirepass ${KEYVALUE_PASSWORD}
+      --maxmemory 128mb
+      --maxmemory-policy noeviction
+      --logfile /var/log/valkey/valkey.log
+    restart: unless-stopped
+    volumes:
+      - ${TERMINUS_ROOT}/data/valkey:/data
+      - ${TERMINUS_ROOT}/log/valkey:/var/log/valkey
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 2s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: "0.5"
+
+# Caches rebuilt on every start (fonts are downloaded, certificates generated), so they stay as small
+# named volumes. certificates must be a named volume: it is seeded from the image's /etc/ssl/certs.
+volumes:
+  web-fonts:
+  certificates:
