@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Prepare Terminus storage on the pi-media USB disk (run on the Pi with sudo rights; safe to re-run):
 #
-#   $TERMINUS_ROOT/config/            .env (symlinked from the repo checkout by init-env.sh)
 #   $TERMINUS_ROOT/data/postgres.img  ext4 image, loop-mounted at data/postgres via /etc/fstab
 #   $TERMINUS_ROOT/data/{valkey,uploads}
 #   $TERMINUS_ROOT/log/{postgres,valkey}
@@ -23,7 +22,7 @@ if ! mountpoint -q "$media_mount"; then
   exit 1
 fi
 
-mkdir -p "$root"/{config,backups} "$root"/data/{postgres,valkey,uploads} "$root"/log/{postgres,valkey}
+mkdir -p "$root"/backups "$root"/data/{postgres,valkey,uploads} "$root"/log/{postgres,valkey}
 
 img="$root/data/postgres.img"
 mnt="$root/data/postgres"

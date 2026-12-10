@@ -18,7 +18,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 
 - `docker-compose.yml` – the stack, adapted from upstream's `compose.yml` (pinned version, no DB ports, smaller
   memory limits, data and logs on pi-media).
-- `.env.example` – settings template. The real `.env` holds secrets, lives on pi-media and is git-ignored.
+- `.env.example` – settings template. The real `.env` holds secrets, lives on the SD card at `~/pi-trmnl/.env` (mode 600) and is git-ignored.
 - `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL disk image + fstab entry.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
@@ -31,7 +31,6 @@ the other containers on the Pi:
 
 | Path | Contents |
 |---|---|
-| `config/.env` | settings and secrets; `~/pi-trmnl/.env` is a symlink to it |
 | `data/postgres.img` → `data/postgres/` | PostgreSQL data, in an ext4 image loop-mounted via `/etc/fstab` |
 | `data/valkey/` | Valkey snapshot |
 | `data/uploads/` | rendered screens and uploads (`/app/public/uploads`) |
@@ -44,9 +43,10 @@ mode 0700, so it gets its own ext4 filesystem inside `data/postgres.img` (4 GB s
 (say the disk was slow at boot), the database container fails and keeps restarting rather than creating an empty
 database. It recovers by itself once `/mnt/media/pi-media` and the image are mounted (`sudo mount -a`). Valkey
 and the uploads directory work fine on NTFS directly. Everything on pi-media is world-readable (mode 777),
-`.env` included.
+which is why `.env` is not kept there.
 
 Still on the SD card:
+- `~/pi-trmnl/.env`: settings and secrets, mode 600, readable only by `pi`.
 - `web-fonts` and `certificates` named volumes: caches rebuilt on every start. `certificates` has to be a named
   volume because it's seeded from the image.
 - web and worker logs: Terminus only logs to stdout in production, so these logs stay in Docker's log store,
@@ -95,7 +95,7 @@ cd ~/pi-trmnl && ./scripts/backup.sh
 ```
 
 This writes `terminus.dump` and `uploads.tar.gz` to `/mnt/media/pi-media/containers/terminus/backups/<timestamp>/`.
-They're on the same disk as the live data, so copy them, and `config/.env`, somewhere else.
+They're on the same disk as the live data, so copy them, and `~/pi-trmnl/.env`, somewhere else.
 
 Restore into a running stack:
 
