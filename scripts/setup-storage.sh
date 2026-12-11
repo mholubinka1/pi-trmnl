@@ -39,7 +39,7 @@ loop_image() {
     if [[ -n $leftover ]]; then
       echo "$mnt is not mounted but holds files; mounting $img over it would hide them." >&2
       echo "Move it aside (mv $mnt $mnt.ntfs-\$(date +%Y%m%d); mkdir $mnt), re-run this script," >&2
-      echo "then copy the files into $mnt with cp -a." >&2
+      echo "then copy the files into $mnt with cp -a (for uploads, then: sudo chown -R 1000:1000 $mnt)." >&2
       exit 1
     fi
   fi
