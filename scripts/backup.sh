@@ -10,7 +10,8 @@ dest="$TERMINUS_ROOT/backups/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$dest"
 
 docker compose exec -T database pg_dump -U "$DATABASE_USER" -d "$DATABASE_NAME" --format=custom > "$dest/terminus.dump"
-tar czf "$dest/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads" .
+# lost+found belongs to the ext4 image, not to Terminus (and may be unreadable).
+tar czf "$dest/uploads.tar.gz" --exclude=./lost+found -C "$TERMINUS_ROOT/data/uploads" .
 
 echo "Backup written to $dest"
 ls -lh "$dest"

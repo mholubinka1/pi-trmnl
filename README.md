@@ -55,14 +55,18 @@ database. It recovers by itself once `/mnt/media/pi-media` and the image are mou
 Uploads need the same treatment: Terminus runs as uid 1000 and chmods every image it saves, which fails with
 `EPERM` on NTFS (every file there is owned by root), so `/api/display` returns 500. They get their own ext4
 filesystem inside `data/uploads.img` (1 GB sparse), owned by 1000:1000. Both fstab entries use
-`x-systemd.requires-mounts-for=/mnt/media/pi-media`, so they mount only after pi-media and never on the SD card.
+`x-systemd.requires-mounts-for=/mnt/media/pi-media`, so they mount only after pi-media. If the uploads image
+isn't mounted, Terminus writes to the bare NTFS directory and `/api/display` returns 500 again; `sudo mount -a`
+followed by `docker compose up -d --force-recreate web worker` recovers it.
 `setup-storage.sh` takes the image sizes from `IMAGE_SIZE` (PostgreSQL, default `4G`) and `UPLOADS_IMAGE_SIZE`
 (uploads, default `1G`). Nothing prunes old uploads; if `data/uploads` fills up, uploads fail again (with
 `ENOSPC`), so grow the image in place (the loop device must be told about the new size before `resize2fs`):
 
 ```bash
+TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus
 dev=$(findmnt -n -o SOURCE "$TERMINUS_ROOT/data/uploads")
-sudo truncate -s 2G "$TERMINUS_ROOT/data/uploads.img" && sudo losetup -c "$dev" && sudo resize2fs "$dev"
+# +1G only ever grows the file; a plain size smaller than the image would cut off the filesystem.
+sudo truncate -s +1G "$TERMINUS_ROOT/data/uploads.img" && sudo losetup -c "$dev" && sudo resize2fs "$dev"
 ```
 
 Valkey works fine on NTFS directly. Everything on pi-media is world-readable (mode 777), which is why `.env`

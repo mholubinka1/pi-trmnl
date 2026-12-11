@@ -43,10 +43,12 @@ mounted there changes. The old NTFS directory is kept as `data/uploads.ntfs-2026
   matching the live `postgres.img` line; `daemon-reload` and mount; copy the old files in and `chown -R 1000:1000`;
   recreate only `web` and `worker`.
 - **setup-storage.sh**: factor the create-image / add-fstab-line / mount logic into one helper, called for
-  postgres (`IMAGE_SIZE`, default 4G, label `terminus-pg`, behaviour unchanged) and uploads
+  postgres (`IMAGE_SIZE`, default 4G, label `terminus-pg`, same defaults as before) and uploads
   (`UPLOADS_IMAGE_SIZE`, default 1G, label `terminus-uploads`). After mounting, the uploads mount root is chowned
   to 1000:1000 (the uid the Terminus image runs as). It stays safe to re-run: an existing image, fstab line or
-  mount is left alone.
+  mount is left alone. Both images also gain two safeguards from review: an image is built under a temporary
+  name and moved into place, and the script refuses to touch the image or fstab while the unmounted mountpoint
+  still holds files.
 - **README**: add a `data/uploads.img` → `data/uploads/` row to the storage table; replace the sentence saying
   uploads work fine on NTFS with why they need their own ext4 image; update the setup-storage.sh description.
 - **docker-compose.yml**: header comment only (data/uploads is also a loop-mounted image). No functional change.
