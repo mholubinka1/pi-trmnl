@@ -56,6 +56,10 @@ Uploads need the same treatment: Terminus runs as uid 1000 and chmods every imag
 `EPERM` on NTFS (every file there is owned by root), so `/api/display` returns 500. They get their own ext4
 filesystem inside `data/uploads.img` (1 GB sparse), owned by 1000:1000. Both fstab entries use
 `x-systemd.requires-mounts-for=/mnt/media/pi-media`, so they mount only after pi-media and never on the SD card.
+`setup-storage.sh` takes the image sizes from `IMAGE_SIZE` (PostgreSQL, default `4G`) and `UPLOADS_IMAGE_SIZE`
+(uploads, default `1G`). Nothing prunes old uploads; if `data/uploads` fills up, uploads fail again (with
+`ENOSPC`), so grow the image in place: `sudo truncate -s 2G $TERMINUS_ROOT/data/uploads.img && sudo resize2fs
+"$(findmnt -n -o SOURCE $TERMINUS_ROOT/data/uploads)"`.
 
 Valkey works fine on NTFS directly. Everything on pi-media is world-readable (mode 777), which is why `.env`
 is not kept there.

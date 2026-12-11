@@ -33,8 +33,10 @@ loop_image() {
   local img="$root/data/$name.img" mnt="$root/data/$name"
 
   if [[ ! -e $img ]]; then
-    truncate -s "$size" "$img"     # sparse: uses only what is written
-    sudo /usr/sbin/mkfs.ext4 -q -F -L "$label" -m 0 "$img"
+    # Build under a temporary name so an interrupted mkfs never leaves a half-made image behind.
+    truncate -s "$size" "$img.tmp"     # sparse: uses only what is written
+    sudo /usr/sbin/mkfs.ext4 -q -F -L "$label" -m 0 "$img.tmp"
+    mv "$img.tmp" "$img"
     echo "Created $img ($size, sparse)."
   fi
 
@@ -47,6 +49,10 @@ loop_image() {
   fi
 
   if ! mountpoint -q "$mnt"; then
+    if [[ -n $(ls -A "$mnt") ]]; then
+      echo "$mnt is not mounted but holds files; mounting $img would hide them. Move them into the image first." >&2
+      exit 1
+    fi
     sudo mount "$mnt"
   fi
 }
