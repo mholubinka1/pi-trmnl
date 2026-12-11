@@ -2,6 +2,7 @@ name: checks
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -43,6 +44,27 @@ jobs:
           python-version: "3.13"
       - run: uv sync --locked
       - run: uv run pytest
+  pr-title:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: dashboard-feed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked
+      - name: Check PR title is a Conventional Commit
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title.txt"
+          uv run pre-commit run conventional-pre-commit --hook-stage commit-msg \
+            --commit-msg-filename "$RUNNER_TEMP/pr-title.txt"
   compose:
     runs-on: ubuntu-24.04-arm
     steps:
