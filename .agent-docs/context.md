@@ -11,3 +11,15 @@ _Avoid_: TRMNL server, BYOS, the server
 **pi-media**:
 The NTFS USB disk on the Pi that holds all container data, config, logs and backups under `containers/terminus/`.
 _Avoid_: media disk, USB drive, data disk
+
+**dashboard-feed**:
+The Python service in this repo that collects trains, trams, buses, weather and calendar into one JSON document (`/dashboard.json`) for Terminus to render.
+_Avoid_: the feed service, the API, the backend
+
+**Quiet window**:
+The time the dashboard-feed makes no upstream calls: from the Kindle's sleep start until 10 minutes before its sleep end, both set in `config.yml`'s `schedule` block.
+_Avoid_: night mode, off hours
+
+**Board**:
+One block of departures on the screen: a rail station's direction, the tram stop, or a bus stop. Each board fails or goes stale independently.
+_Avoid_: panel, widget, tile
