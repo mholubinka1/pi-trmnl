@@ -6,6 +6,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; source .env; set +a
 
+# The uploads live inside data/uploads.img; unmounted, data/uploads is an empty NTFS directory.
+if ! mountpoint -q "$TERMINUS_ROOT/data/uploads"; then
+  echo "$TERMINUS_ROOT/data/uploads is not mounted; run sudo mount -a first." >&2
+  exit 1
+fi
+
 dest="$TERMINUS_ROOT/backups/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$dest"
 
