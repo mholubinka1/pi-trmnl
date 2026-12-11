@@ -6,7 +6,8 @@
 #   - memory limits trimmed for a 4 GB Pi shared with other services
 #   - data and logs live on the pi-media USB disk, not the SD card (see README "Storage layout"):
 #     ${TERMINUS_ROOT}/data/{postgres,valkey,uploads} and ${TERMINUS_ROOT}/log/{postgres,valkey}.
-#     data/postgres is a loop-mounted ext4 image, because PostgreSQL cannot run on NTFS.
+#     data/postgres and data/uploads are loop-mounted ext4 images, because NTFS can't chmod/chown
+#     (PostgreSQL refuses its data dir; Terminus fails to chmod uploads).
 #   - web/worker only log to stdout, so their Docker logs are capped to keep SD card writes small
 #   - no init-certificates job: custom CA certificates (CERTIFICATE_URLS) aren't needed here
 #   - fixed container names that say what each one does

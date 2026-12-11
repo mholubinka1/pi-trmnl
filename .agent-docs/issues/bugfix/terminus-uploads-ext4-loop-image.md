@@ -41,9 +41,9 @@ helper used for `postgres.img`, and update the README storage section and compos
 
 ### Acceptance criteria
 
-- [ ] Given the updated script, when I run bash -n and shellcheck, then both pass.
-- [ ] Given the already-fixed Pi, when I run the branch's setup-storage.sh there, then it changes nothing (no new fstab line, image or mount) and reports both mounts ready.
-- [ ] Given a fresh pi-media with no images, when the script runs, then it creates, registers and mounts uploads.img and chowns its root to 1000:1000 (checked by reading the code; not run on the live Pi).
-- [ ] Given the README, when I read the storage section, then it has a data/uploads.img row and no longer says uploads work on NTFS.
+- [x] Given the updated script, when I run bash -n and shellcheck, then both pass.
+- [x] Given the already-fixed Pi, when I run the branch's setup-storage.sh there, then it changes nothing (no new fstab line, image or mount) and reports both mounts ready.
+- [x] Given a fresh pi-media with no images, when the script runs, then it creates, registers and mounts uploads.img and chowns its root to 1000:1000 (checked by reading the code; not run on the live Pi).
+- [x] Given the README, when I read the storage section, then it has a data/uploads.img row and no longer says uploads work on NTFS.
 
 ---
