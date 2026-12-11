@@ -2,7 +2,7 @@
 
 ## Validated config and the find-stop / find-station commands
 
-**GitHub issue**: not yet published
+**GitHub issue**: #9
 
 **Blocked by**: None
 
@@ -27,9 +27,9 @@ and rail CRS codes by name.
 
 ## Rail boards by direction in /dashboard.json
 
-**GitHub issue**: not yet published
+**GitHub issue**: #10
 
-**Blocked by**: Validated config and the find-stop / find-station commands
+**Blocked by**: #9
 
 **User stories**: 6, 7, 9, 12, 13, 16
 
@@ -53,9 +53,9 @@ destination CRS lists, with per-board failure isolation.
 
 ## Bus and tram arrivals in /dashboard.json
 
-**GitHub issue**: not yet published
+**GitHub issue**: #11
 
-**Blocked by**: Rail boards by direction in /dashboard.json
+**Blocked by**: #10
 
 **User stories**: 8, 9
 
@@ -74,9 +74,9 @@ next arrivals with route, destination and minutes away, in the configured board 
 
 ## Call budget: brief cache and the quiet window
 
-**GitHub issue**: not yet published
+**GitHub issue**: #12
 
-**Blocked by**: Bus and tram arrivals in /dashboard.json
+**Blocked by**: #11
 
 **User stories**: 10, 11
 
@@ -98,9 +98,9 @@ made.
 
 ## dashboard-feed container on the Pi, published by CI
 
-**GitHub issue**: not yet published
+**GitHub issue**: #13
 
-**Blocked by**: Call budget: brief cache and the quiet window
+**Blocked by**: #12
 
 **User stories**: 14, 15
 

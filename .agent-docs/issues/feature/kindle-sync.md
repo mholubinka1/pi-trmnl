@@ -2,7 +2,7 @@
 
 ## Kindle fetches at :10 by the server's clock
 
-**GitHub issue**: not yet published
+**GitHub issue**: #18
 
 **Blocked by**: None
 

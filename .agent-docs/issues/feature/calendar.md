@@ -2,7 +2,7 @@
 
 ## Shared calendar events in /dashboard.json
 
-**GitHub issue**: not yet published
+**GitHub issue**: #19
 
 **Blocked by**: None
 
@@ -28,9 +28,9 @@ all-day flags. The URL is a SecretStr and is never logged.
 
 ## Calendar strip on the screen
 
-**GitHub issue**: not yet published
+**GitHub issue**: #20
 
-**Blocked by**: Shared calendar events in /dashboard.json
+**Blocked by**: #19
 
 **User stories**: 1, 7
 

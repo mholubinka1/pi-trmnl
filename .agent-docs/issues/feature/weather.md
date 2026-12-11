@@ -2,7 +2,7 @@
 
 ## Open-Meteo weather in /dashboard.json
 
-**GitHub issue**: not yet published
+**GitHub issue**: #14
 
 **Blocked by**: None
 

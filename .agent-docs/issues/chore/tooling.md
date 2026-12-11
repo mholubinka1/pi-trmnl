@@ -2,7 +2,7 @@
 
 ## Pre-commit hooks and CI gates around an empty dashboard-feed package
 
-**GitHub issue**: not yet published
+**GitHub issue**: #7
 
 **Blocked by**: None
 
@@ -29,7 +29,7 @@ main (PR required, the three jobs required).
 
 ## Pi deploys from a git clone
 
-**GitHub issue**: not yet published
+**GitHub issue**: #8
 
 **Blocked by**: None
 

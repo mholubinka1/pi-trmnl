@@ -2,7 +2,7 @@
 
 ## Spike: confirm Terminus extension behaviour and measure render time
 
-**GitHub issue**: not yet published
+**GitHub issue**: #15
 
 **Blocked by**: None
 
@@ -25,9 +25,9 @@ ADR if a fallback is needed.
 
 ## Dashboard Liquid template with a CI screenshot
 
-**GitHub issue**: not yet published
+**GitHub issue**: #16
 
-**Blocked by**: Spike: confirm Terminus extension behaviour and measure render time
+**Blocked by**: #15
 
 **User stories**: 3, 4, 5
 
@@ -49,9 +49,9 @@ quantises to 16 greys, attaches the PNG and fails on errors or overflow.
 
 ## provision command and post-deploy smoke check
 
-**GitHub issue**: not yet published
+**GitHub issue**: #17
 
-**Blocked by**: Dashboard Liquid template with a CI screenshot
+**Blocked by**: #16
 
 **User stories**: 6, 7, 8, 9
 
