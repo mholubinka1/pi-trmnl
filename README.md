@@ -58,8 +58,12 @@ filesystem inside `data/uploads.img` (1 GB sparse), owned by 1000:1000. Both fst
 `x-systemd.requires-mounts-for=/mnt/media/pi-media`, so they mount only after pi-media and never on the SD card.
 `setup-storage.sh` takes the image sizes from `IMAGE_SIZE` (PostgreSQL, default `4G`) and `UPLOADS_IMAGE_SIZE`
 (uploads, default `1G`). Nothing prunes old uploads; if `data/uploads` fills up, uploads fail again (with
-`ENOSPC`), so grow the image in place: `sudo truncate -s 2G $TERMINUS_ROOT/data/uploads.img && sudo resize2fs
-"$(findmnt -n -o SOURCE $TERMINUS_ROOT/data/uploads)"`.
+`ENOSPC`), so grow the image in place (the loop device must be told about the new size before `resize2fs`):
+
+```bash
+dev=$(findmnt -n -o SOURCE "$TERMINUS_ROOT/data/uploads")
+sudo truncate -s 2G "$TERMINUS_ROOT/data/uploads.img" && sudo losetup -c "$dev" && sudo resize2fs "$dev"
+```
 
 Valkey works fine on NTFS directly. Everything on pi-media is world-readable (mode 777), which is why `.env`
 is not kept there.

@@ -32,8 +32,21 @@ loop_image() {
   local name=$1 size=$2 label=$3
   local img="$root/data/$name.img" mnt="$root/data/$name"
 
+  # Check before touching the image or fstab: mounting over a non-empty directory would hide its files.
+  if ! mountpoint -q "$mnt"; then
+    local leftover
+    leftover=$(find "$mnt" -mindepth 1 -print -quit)   # set -e: a failed find stops the script
+    if [[ -n $leftover ]]; then
+      echo "$mnt is not mounted but holds files; mounting $img over it would hide them." >&2
+      echo "Move it aside (mv $mnt $mnt.ntfs-\$(date +%Y%m%d); mkdir $mnt), re-run this script," >&2
+      echo "then copy the files into $mnt with cp -a." >&2
+      exit 1
+    fi
+  fi
+
   if [[ ! -e $img ]]; then
-    # Build under a temporary name so an interrupted mkfs never leaves a half-made image behind.
+    # Build under a temporary name so an interrupted mkfs is never taken for a finished image;
+    # a leftover $img.tmp is simply reused and reformatted on the next run.
     truncate -s "$size" "$img.tmp"     # sparse: uses only what is written
     sudo /usr/sbin/mkfs.ext4 -q -F -L "$label" -m 0 "$img.tmp"
     mv "$img.tmp" "$img"
@@ -49,10 +62,6 @@ loop_image() {
   fi
 
   if ! mountpoint -q "$mnt"; then
-    if [[ -n $(ls -A "$mnt") ]]; then
-      echo "$mnt is not mounted but holds files; mounting $img would hide them. Move them into the image first." >&2
-      exit 1
-    fi
     sudo mount "$mnt"
   fi
 }
