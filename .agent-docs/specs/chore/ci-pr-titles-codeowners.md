@@ -13,7 +13,7 @@ owner's review.
 
 CI fails any PR whose title isn't a Conventional Commit, using the same pinned hook as local commits, and
 re-checks it when the title is edited. Once merged, that check is required on `main`. Dependabot titles
-its PRs `chore(deps): …` (Python and Docker) and `ci(deps): …` (GitHub Actions), so they pass. A
+its PRs `chore(deps…): …` (Python and Docker, scoped `deps` or `deps-dev`) and `ci(deps): …` (GitHub Actions), so they pass. A
 CODEOWNERS file names the owner for every path, as in home-monitoring, so others' PRs need the owner's
 review while the owner's own PRs still merge without one.
 
@@ -27,7 +27,7 @@ review while the owner's own PRs still merge without one.
    clears the failure without pushing a commit.
 4. As the repo owner, I want the title check to treat the title as plain text, so that a crafted title
    (with `$(…)`, backticks or quotes) cannot run code in CI.
-5. As the repo owner, I want Dependabot PRs titled `chore(deps): …` or `ci(deps): …`, so that they pass the
+5. As the repo owner, I want Dependabot PRs titled `chore(deps…): …` or `ci(deps): …`, so that they pass the
    title check without manual retitling.
 6. As the repo owner, I want a CODEOWNERS file naming me for every path, so that the code-owner ruleset
    requires my review on PRs others open.
@@ -38,7 +38,7 @@ review while the owner's own PRs still merge without one.
 
 - **checks workflow**: gains a `pr-title` job and the `edited` pull-request event (alongside the default
   opened, reopened and synchronize), so a title edit re-runs it. Accepted trade-off: an edit to the PR
-  description also re-runs `lint`, `test` and `compose`. The job runs only on pull-request events (the
+  description also re-runs `lint`, `test` and `compose`, cancelling any run of them still in progress. The job runs only on pull-request events (the
   workflow also runs on pushes to `main`, which have no title), on `ubuntu-24.04-arm`, under the
   workflow's `contents: read`, with SHA-pinned actions.
 - **Title check**: the job passes the title to a step through an environment variable, never interpolated
