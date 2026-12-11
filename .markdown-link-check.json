@@ -1,0 +1,8 @@
+{
+  "retryOn429": true,
+  "timeout": "10s",
+  "ignorePatterns": [
+    { "pattern": "^https?://192\\.168\\." },
+    { "pattern": "^https?://localhost" }
+  ]
+}

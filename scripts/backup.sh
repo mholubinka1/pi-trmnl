@@ -4,7 +4,10 @@
 # restorable, but sessions are lost. The backups sit on the same disk as the data, so copy them off it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-set -a; source .env; set +a
+set -a
+# shellcheck source=/dev/null
+source .env
+set +a
 
 # The uploads live inside data/uploads.img; unmounted, data/uploads is an empty NTFS directory.
 if ! mountpoint -q "$TERMINUS_ROOT/data/uploads"; then

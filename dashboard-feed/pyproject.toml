@@ -1,0 +1,53 @@
+[project]
+name = "dashboard-feed"
+version = "0.1.0"
+description = "Collects trains, trams, buses, weather and calendar into one JSON document for Terminus."
+requires-python = ">=3.13,<4.0"
+dependencies = []
+
+[project.scripts]
+dashboard-feed = "dashboard_feed.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7,<5.0",
+    "pylint>=4.2,<5.0",
+    "pytest>=9.2,<10.0",
+    "pytest-cov>=7.1,<8.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+addopts = "--cov --cov-report=term-missing"
+testpaths = ["tests"]
+
+[tool.mypy]
+# Paths are relative to the repo root: mypy runs through pre-commit from there.
+strict = true
+explicit_package_bases = true
+mypy_path = "dashboard-feed/src"
+
+[tool.isort]
+profile = "black"
+
+[tool.ruff.lint]
+# isort --profile black owns import order. Ruff's default I001 disagrees with it: run from the
+# repo root, it treats dashboard_feed as third-party.
+ignore = ["I001"]
+
+[tool.pylint.main]
+py-version = "3.13"
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+
+[tool.coverage.run]
+source = ["dashboard_feed"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+exclude_also = ['if __name__ == "__main__":']

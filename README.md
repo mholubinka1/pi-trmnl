@@ -6,7 +6,7 @@ old Kindle.
 
 | | |
 |---|---|
-| Web UI / device API | http://192.168.0.10:2300 |
+| Web UI / device API | <http://192.168.0.10:2300> |
 | Deployed at | `~/pi-trmnl` on the Pi |
 | Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue` (see [Containers](#containers)) |
 | Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
@@ -73,6 +73,7 @@ Valkey works fine on NTFS directly. Everything on pi-media is world-readable (mo
 is not kept there.
 
 Still on the SD card:
+
 - `~/pi-trmnl/.env`: settings and secrets, mode 600, readable only by `pi`.
 - `web-fonts` named volume: a font cache downloaded again on every start.
 - web and worker logs: Terminus only logs to stdout in production, so these logs stay in Docker's log store,
@@ -96,11 +97,11 @@ docker compose up -d
 docker compose ps            # web and worker show (healthy) after ~1–2 minutes
 ```
 
-Then open http://192.168.0.10:2300 and create the first account (the first account registered becomes the admin).
+Then open <http://192.168.0.10:2300> and create the first account (the first account registered becomes the admin).
 
 ## Update
 
-1. Pick a release from https://github.com/usetrmnl/byos_hanami/releases and read its notes.
+1. Pick a release from <https://github.com/usetrmnl/byos_hanami/releases> and read its notes.
 2. Back up (below).
 3. Set `TERMINUS_VERSION` in `.env` on the Pi (and in `.env.example` here, then commit).
 4. Apply it:
@@ -131,6 +132,24 @@ docker compose exec -T database pg_restore -U "$DATABASE_USER" -d "$DATABASE_NAM
 tar xzf "$TERMINUS_ROOT/backups/<timestamp>/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads"
 docker compose restart web worker
 ```
+
+## Developing
+
+The dashboard-feed service lives in `dashboard-feed/` (Python 3.13, managed with uv). To set up a new machine:
+
+```bash
+cd dashboard-feed && uv sync && uv run pre-commit install --install-hooks
+```
+
+That installs the pre-commit and commit-msg hooks from `.pre-commit-config.yaml`: formatting, lint, types, security,
+spelling, gitleaks (plus a rule for config keys in `.gitleaks.toml`) and the tests. Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/). Run every hook by hand with
+`uv run pre-commit run --all-files`.
+
+CI (`.github/workflows/checks.yml`) runs `lint` (the same hooks, plus gitleaks over the git history), `test` (pytest, failing under 80% coverage) and
+`compose` (`docker compose config` against `.env.example`) on every pull request and push to main. `main`
+must be protected by hand in the repo settings: a pull request is required, and `lint`, `test` and `compose`
+must pass.
 
 ## Troubleshooting
 
