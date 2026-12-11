@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: bugfix/terminus-uploads-ext4-loop-image
 
 ## Host: Terminus uploads on an ext4 loop image
