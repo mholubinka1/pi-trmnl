@@ -1,0 +1,19 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: uv
+    directory: /dashboard-feed
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python-packages:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /dashboard-feed
+    schedule:
+      interval: weekly

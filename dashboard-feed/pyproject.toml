@@ -1,0 +1,48 @@
+[project]
+name = "dashboard-feed"
+version = "0.1.0"
+description = "Collects trains, trams, buses, weather and calendar into one JSON document for Terminus."
+requires-python = ">=3.13,<4.0"
+dependencies = []
+
+[project.scripts]
+dashboard-feed = "dashboard_feed.__main__:main"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7,<5.0",
+    "pylint>=4.2,<5.0",
+    "pytest>=9.2,<10.0",
+    "pytest-cov>=7.1,<8.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+addopts = "--cov --cov-report=term-missing"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+explicit_package_bases = true
+mypy_path = "dashboard-feed/src"
+
+[tool.isort]
+profile = "black"
+
+[tool.ruff.lint]
+extend-select = ["I"]
+ignore = ["I001"]
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+
+[tool.coverage.run]
+source = ["dashboard_feed"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+exclude_also = ['if __name__ == "__main__":']

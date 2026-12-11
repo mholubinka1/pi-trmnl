@@ -6,7 +6,7 @@ old Kindle.
 
 | | |
 |---|---|
-| Web UI / device API | http://192.168.0.10:2300 |
+| Web UI / device API | <http://192.168.0.10:2300> |
 | Deployed at | `~/pi-trmnl` on the Pi |
 | Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue` (see [Containers](#containers)) |
 | Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
@@ -73,6 +73,7 @@ Valkey works fine on NTFS directly. Everything on pi-media is world-readable (mo
 is not kept there.
 
 Still on the SD card:
+
 - `~/pi-trmnl/.env`: settings and secrets, mode 600, readable only by `pi`.
 - `web-fonts` named volume: a font cache downloaded again on every start.
 - web and worker logs: Terminus only logs to stdout in production, so these logs stay in Docker's log store,
@@ -96,11 +97,11 @@ docker compose up -d
 docker compose ps            # web and worker show (healthy) after ~1–2 minutes
 ```
 
-Then open http://192.168.0.10:2300 and create the first account (the first account registered becomes the admin).
+Then open <http://192.168.0.10:2300> and create the first account (the first account registered becomes the admin).
 
 ## Update
 
-1. Pick a release from https://github.com/usetrmnl/byos_hanami/releases and read its notes.
+1. Pick a release from <https://github.com/usetrmnl/byos_hanami/releases> and read its notes.
 2. Back up (below).
 3. Set `TERMINUS_VERSION` in `.env` on the Pi (and in `.env.example` here, then commit).
 4. Apply it:

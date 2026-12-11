@@ -1,0 +1,6 @@
+{
+  "ignorePatterns": [
+    { "pattern": "^http://192\\.168\\." },
+    { "pattern": "^https?://localhost" }
+  ]
+}
