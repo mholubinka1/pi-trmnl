@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/ci-pr-titles-codeowners
 
 ## CI checks PR titles are Conventional Commits
