@@ -42,6 +42,6 @@ ruleset requires the owner's review on PRs others open.
 
 ### Acceptance criteria
 
-- [ ] Given .github/CODEOWNERS with '* @mholubinka1', when someone else opens a PR, then GitHub requests the owner's review and the code-owner ruleset requires it.
+- [x] Given .github/CODEOWNERS with '* @mholubinka1', when someone else opens a PR, then GitHub requests the owner's review and the code-owner ruleset requires it.
 
 ---
