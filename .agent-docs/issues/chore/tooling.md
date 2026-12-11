@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/tooling
 
 ## Pre-commit hooks and CI gates around an empty dashboard-feed package
