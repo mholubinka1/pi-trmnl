@@ -28,7 +28,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 - `docker-compose.yml` – the stack, adapted from upstream's `compose.yml` (pinned version, no DB ports, smaller
   memory limits, data and logs on pi-media).
 - `.env.example` – settings template. The real `.env` holds secrets, lives on the SD card at `~/pi-trmnl/.env` (mode 600) and is git-ignored.
-- `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL disk image + fstab entry.
+- `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL and uploads disk images + fstab entries.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
 
@@ -42,7 +42,7 @@ the other containers on the Pi:
 |---|---|
 | `data/postgres.img` → `data/postgres/` | PostgreSQL data, in an ext4 image loop-mounted via `/etc/fstab` |
 | `data/valkey/` | Valkey snapshot |
-| `data/uploads/` | rendered screens and uploads (`/app/public/uploads`) |
+| `data/uploads.img` → `data/uploads/` | rendered screens and uploads (`/app/public/uploads`), in an ext4 image loop-mounted via `/etc/fstab` |
 | `log/postgres/` | `postgresql-<weekday>.log`, overwritten after a week |
 | `log/valkey/` | `valkey.log` |
 | `backups/<timestamp>/` | output of `scripts/backup.sh` |
@@ -50,9 +50,27 @@ the other containers on the Pi:
 pi-media is NTFS, and ntfs-3g can't `chmod`/`chown`. PostgreSQL refuses a data directory that it doesn't own with
 mode 0700, so it gets its own ext4 filesystem inside `data/postgres.img` (4 GB sparse). If the image isn't mounted
 (say the disk was slow at boot), the database container fails and keeps restarting rather than creating an empty
-database. It recovers by itself once `/mnt/media/pi-media` and the image are mounted (`sudo mount -a`). Valkey
-and the uploads directory work fine on NTFS directly. Everything on pi-media is world-readable (mode 777),
-which is why `.env` is not kept there.
+database. It recovers by itself once `/mnt/media/pi-media` and the image are mounted (`sudo mount -a`).
+
+Uploads need the same treatment: Terminus runs as uid 1000 and chmods every image it saves, which fails with
+`EPERM` on NTFS (every file there is owned by root), so `/api/display` returns 500. They get their own ext4
+filesystem inside `data/uploads.img` (1 GB sparse), owned by 1000:1000. Both fstab entries use
+`x-systemd.requires-mounts-for=/mnt/media/pi-media`, so they mount only after pi-media. If the uploads image
+isn't mounted, Terminus writes to the bare NTFS directory and `/api/display` returns 500 again; `sudo mount -a`
+followed by `docker compose up -d --force-recreate web worker` recovers it.
+`setup-storage.sh` takes the image sizes from `IMAGE_SIZE` (PostgreSQL, default `4G`) and `UPLOADS_IMAGE_SIZE`
+(uploads, default `1G`). Nothing prunes old uploads; if `data/uploads` fills up, uploads fail again (with
+`ENOSPC`), so grow the image in place (the loop device must be told about the new size before `resize2fs`):
+
+```bash
+TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus
+dev=$(findmnt -n -o SOURCE "$TERMINUS_ROOT/data/uploads")
+# +1G only ever grows the file; a plain size smaller than the image would cut off the filesystem.
+sudo truncate -s +1G "$TERMINUS_ROOT/data/uploads.img" && sudo losetup -c "$dev" && sudo resize2fs "$dev"
+```
+
+Valkey works fine on NTFS directly. Everything on pi-media is world-readable (mode 777), which is why `.env`
+is not kept there.
 
 Still on the SD card:
 - `~/pi-trmnl/.env`: settings and secrets, mode 600, readable only by `pi`.
