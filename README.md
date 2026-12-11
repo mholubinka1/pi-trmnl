@@ -143,13 +143,14 @@ cd dashboard-feed && uv sync && uv run pre-commit install --install-hooks
 
 That installs the pre-commit and commit-msg hooks from `.pre-commit-config.yaml`: formatting, lint, types, security,
 spelling, gitleaks (plus a rule for config keys in `.gitleaks.toml`) and the tests. Commit messages follow
-[Conventional Commits](https://www.conventionalcommits.org/). Run every hook by hand with
+[Conventional Commits](https://www.conventionalcommits.org/), and so do PR titles: `main` takes squash merges
+titled after the PR, and CI's `pr-title` job checks them against the same hook. Run every hook by hand with
 `uv run pre-commit run --all-files`.
 
 CI (`.github/workflows/checks.yml`) runs `lint` (the same hooks, plus gitleaks over the git history), `test` (pytest, failing under 80% coverage) and
-`compose` (`docker compose config` against `.env.example`) on every pull request and push to main. `main`
-must be protected by hand in the repo settings: a pull request is required, and `lint`, `test` and `compose`
-must pass.
+`compose` (`docker compose config` against `.env.example`) on every pull request and push to main, plus
+`pr-title` on pull requests only. `main` must be protected by hand in the repo settings: a pull request is
+required, and `lint`, `test`, `compose` and `pr-title` must pass.
 
 ## Troubleshooting
 
