@@ -13,7 +13,8 @@ Split from `chore/tooling` so #7 could merge first. The spec is shared: `.agent-
 ### What to build
 
 Replace the rsync'd `~/pi-trmnl` on the Pi with a git clone, keeping `.env`, and rewrite the README Deploy and
-Update sections around `git pull` plus `docker compose pull`. Add a "Developing" section for the hook set-up.
+Update sections around `git pull` plus `docker compose pull`.
+(The "Developing" section for the hook set-up landed with #7.)
 
 ### Acceptance criteria
 

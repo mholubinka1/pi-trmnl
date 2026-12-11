@@ -133,6 +133,24 @@ tar xzf "$TERMINUS_ROOT/backups/<timestamp>/uploads.tar.gz" -C "$TERMINUS_ROOT/d
 docker compose restart web worker
 ```
 
+## Developing
+
+The dashboard-feed service lives in `dashboard-feed/` (Python 3.13, managed with uv). To set up a new machine:
+
+```bash
+cd dashboard-feed && uv sync && uv run pre-commit install --install-hooks
+```
+
+That installs the pre-commit and commit-msg hooks from `.pre-commit-config.yaml`: formatting, lint, types, security,
+spelling, gitleaks (plus a rule for config keys in `.gitleaks.toml`) and the tests. Commit messages follow
+[Conventional Commits](https://www.conventionalcommits.org/). Run every hook by hand with
+`uv run pre-commit run --all-files`.
+
+CI (`.github/workflows/checks.yml`) runs `lint` (the same hooks, plus gitleaks over the git history), `test` (pytest, failing under 80% coverage) and
+`compose` (`docker compose config` against `.env.example`) on every pull request and push to main. `main`
+must be protected by hand in the repo settings: a pull request is required, and `lint`, `test` and `compose`
+must pass.
+
 ## Troubleshooting
 
 - `docker compose logs -f web worker`; PostgreSQL and Valkey logs are under `$TERMINUS_ROOT/log/`.
