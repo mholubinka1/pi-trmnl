@@ -23,3 +23,8 @@ backups/
 .claude/settings.local.json
 
 .claude
+
+config.yml
+
+# Working engineering plan (kept local, exported from the Claude Doc)
+engineering-plan.md

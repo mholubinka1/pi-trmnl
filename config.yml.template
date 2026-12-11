@@ -1,0 +1,6 @@
+tfl:
+    user: <your-tfl-account-email>
+    api_key: <your-tfl-app-key>
+rail:
+    user: <your-rail-data-marketplace-email>
+    api_key: <your-rail-data-marketplace-consumer-key>
