@@ -86,18 +86,20 @@ The Pi holds only the deploy files: `docker-compose.yml`, `.env.example` and `sc
 there. Copy them from your Mac once they match `origin/main` exactly. This never touches the Pi's `.env`:
 
 ```bash
-git fetch
-git diff --stat origin/main -- docker-compose.yml .env.example scripts   # must print nothing
-git status --short --ignored scripts                                     # must print nothing
 ssh pi@pi-desktop mkdir -p ~/pi-trmnl   # first time only
-scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/
-scp -rp scripts pi@pi-desktop:~/pi-trmnl/
+git fetch &&
+  test -z "$(git diff origin/main -- docker-compose.yml .env.example scripts)" &&
+  test -z "$(git status --short --ignored scripts)" &&
+  scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/ &&
+  scp -rp scripts pi@pi-desktop:~/pi-trmnl/ &&
+  echo "Deploy files copied"
 ```
 
-scp copies your working tree, not a commit, so the two checks stop anything that isn't on `origin/main` (local
-edits, unpushed commits, ignored files such as `.DS_Store`) from reaching the Pi. `-p` keeps the scripts
-executable. scp never deletes, so if a script is removed or renamed here, delete the old copy from
-`~/pi-trmnl/scripts` by hand.
+scp copies your working tree, not a commit. The two `test -z` checks stop the copy if anything isn't on
+`origin/main`: local edits, unpushed commits, or ignored files such as `.DS_Store`. If `Deploy files copied`
+isn't printed, run `git diff origin/main -- docker-compose.yml .env.example scripts` and
+`git status --short --ignored scripts` to see why. `-p` keeps the scripts executable. scp never deletes, so if
+a script is removed or renamed here, delete the old copy from `~/pi-trmnl/scripts` by hand.
 
 This repo's `docker-compose.yml` is the source of truth. pi-desktop keeps a reference copy at
 `docker/terminus/docker-compose.yml` for its inventory of the Pi's services. Copy any compose change there by hand.
@@ -119,7 +121,7 @@ Then open <http://192.168.0.10:2300> and create the first account (the first acc
 
 1. Pick a release from <https://github.com/usetrmnl/byos_hanami/releases> and read its notes.
 2. Back up (below).
-3. Set `TERMINUS_VERSION` in `.env` on the Pi (and in `.env.example` here, then commit).
+3. Set `TERMINUS_VERSION` in `.env` on the Pi (and in `.env.example` here, then merge it to main).
 4. Apply it:
 
 ```bash

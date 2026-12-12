@@ -36,7 +36,8 @@ This supersedes stories 11 and 12 of `chore/tooling`, which planned a git clone 
 ## Implementation Decisions
 
 - **README, Deploy**: replace the rsync line with these steps:
-  - bring the Mac checkout up to date: `git switch main && git pull`;
+  - check that the deploy files match `origin/main` (`git fetch`, then `git diff origin/main` and
+    `git status --ignored` must print nothing), with the checks chained to the copy so a failure stops it;
   - on first set-up only, create the folder: `ssh pi@pi-desktop mkdir -p ~/pi-trmnl`;
   - copy the files: `scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/`, then
     `scp -rp scripts pi@pi-desktop:~/pi-trmnl/`. The `-p` keeps the scripts executable.
