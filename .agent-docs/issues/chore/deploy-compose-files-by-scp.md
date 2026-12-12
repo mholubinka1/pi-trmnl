@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/deploy-compose-files-by-scp
 
 ## Deploy the Pi's compose files by scp
@@ -22,7 +24,7 @@ issue asks for the reference copy.
 - [x] Given the README, when I read Deploy, then it checks the deploy files match origin/main and copies exactly docker-compose.yml, .env.example and scripts/ to ~/pi-trmnl with scp -p, and `grep -n rsync README.md` finds nothing.
 - [x] Given a changed deploy file, when I follow Update, then it points me to the same scp step and never touches the Pi's .env.
 - [x] Given the README and the compose header, when I read them, then they name pi-desktop's reference copy at docker/terminus/docker-compose.yml, synced by hand and never run.
-- [ ] Given the PR, when CI runs, then lint and compose pass.
+- [x] Given the PR, when CI runs, then lint and compose pass.
 - [x] Given pi-desktop, when I list its issues, then one asks for the Terminus reference copy.
 
 ---
