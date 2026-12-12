@@ -35,7 +35,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 
 ## Storage layout
 
-Nothing but the deploy files in `~/pi-trmnl` and a small font cache is on the SD card. Everything else is under
+Nothing but the deploy files and `.env` in `~/pi-trmnl` and a small font cache is on the SD card. Everything else is under
 `TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus`, following the same `containers/<name>/` convention as
 the other containers on the Pi:
 
@@ -92,9 +92,12 @@ scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/
 scp -rp scripts pi@pi-desktop:~/pi-trmnl/
 ```
 
-`-p` keeps the scripts executable. This repo's `docker-compose.yml` is the source of truth. pi-desktop keeps a
-reference copy at `docker/terminus/docker-compose.yml` for its inventory of the Pi's services. Copy any compose
-change there by hand. That copy is never run: the containers belong to the compose project in `~/pi-trmnl`.
+`-p` keeps the scripts executable. scp never deletes, so if a script is removed or renamed here, delete the
+old copy from `~/pi-trmnl/scripts` by hand.
+
+This repo's `docker-compose.yml` is the source of truth. pi-desktop keeps a reference copy at
+`docker/terminus/docker-compose.yml` for its inventory of the Pi's services. Copy any compose change there by hand.
+That copy is never run: the containers belong to the compose project in `~/pi-trmnl`.
 
 On the Pi, first time only:
 
@@ -122,8 +125,8 @@ cd ~/pi-trmnl && docker compose pull && docker compose up -d
 Database migrations run automatically when the `web` container starts. Watchtower on this Pi only updates
 labelled containers, so it leaves Terminus alone.
 
-If `docker-compose.yml` or `scripts/` changed in the repo, copy them over with scp first (see Deploy), and update
-pi-desktop's reference copy.
+If any deploy file changed in the repo, copy the changed deploy files over with scp first (see Deploy). If
+`docker-compose.yml` changed, update pi-desktop's reference copy too.
 
 ## Backup and restore
 

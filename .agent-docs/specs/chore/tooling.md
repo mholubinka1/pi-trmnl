@@ -1,5 +1,9 @@
 # Tooling, CI and deploy-by-git for pi-trmnl
 
+> **Superseded in part:** the git-clone deploy described below (Problem Statement, Solution, stories 11–12, and
+> the Pi and README decisions) was replaced by `chore/deploy-compose-files-by-scp`. The Pi holds copied deploy
+> files, not a git clone.
+
 ## Problem Statement
 
 pi-trmnl is about to gain its first application code: the **dashboard-feed** service. Today the repo has no
