@@ -83,18 +83,21 @@ Still on the SD card:
 ## Deploy
 
 The Pi holds only the deploy files: `docker-compose.yml`, `.env.example` and `scripts/`. There's no git checkout
-there. Copy them from an up-to-date `main` on your Mac. This never touches the Pi's `.env`:
+there. Copy them from your Mac once they match `origin/main` exactly. This never touches the Pi's `.env`:
 
 ```bash
-git switch main && git pull
-git status --short   # must print nothing: scp copies the working tree, not the commit
+git fetch
+git diff --stat origin/main -- docker-compose.yml .env.example scripts   # must print nothing
+git status --short --ignored scripts                                     # must print nothing
 ssh pi@pi-desktop mkdir -p ~/pi-trmnl   # first time only
 scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/
 scp -rp scripts pi@pi-desktop:~/pi-trmnl/
 ```
 
-`-p` keeps the scripts executable. scp never deletes, so if a script is removed or renamed here, delete the
-old copy from `~/pi-trmnl/scripts` by hand.
+scp copies your working tree, not a commit, so the two checks stop anything that isn't on `origin/main` (local
+edits, unpushed commits, ignored files such as `.DS_Store`) from reaching the Pi. `-p` keeps the scripts
+executable. scp never deletes, so if a script is removed or renamed here, delete the old copy from
+`~/pi-trmnl/scripts` by hand.
 
 This repo's `docker-compose.yml` is the source of truth. pi-desktop keeps a reference copy at
 `docker/terminus/docker-compose.yml` for its inventory of the Pi's services. Copy any compose change there by hand.
