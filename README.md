@@ -87,6 +87,7 @@ there. Copy them from an up-to-date `main` on your Mac. This never touches the P
 
 ```bash
 git switch main && git pull
+git status --short   # must print nothing: scp copies the working tree, not the commit
 ssh pi@pi-desktop mkdir -p ~/pi-trmnl   # first time only
 scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/
 scp -rp scripts pi@pi-desktop:~/pi-trmnl/

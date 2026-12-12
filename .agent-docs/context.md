@@ -25,7 +25,7 @@ One block of departures on the screen: a rail station's direction, the tram stop
 _Avoid_: panel, widget, tile
 
 **Deploy files**:
-The only repo files the Pi holds: `docker-compose.yml`, `.env.example` and `scripts/`, copied by hand into `~/pi-trmnl`, the directory the Terminus containers' compose project runs from. The Pi has no git checkout.
+The only repo files the Pi holds, in `~/pi-trmnl`: `docker-compose.yml`, `.env.example` and `scripts/`. The Pi has no git checkout.
 _Avoid_: the checkout, the clone, the repo on the Pi
 
 **Reference copy**:
