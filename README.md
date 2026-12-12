@@ -86,7 +86,7 @@ The Pi holds only the deploy files: `docker-compose.yml`, `.env.example` and `sc
 there. Copy them from your Mac once they match `origin/main` exactly. This never touches the Pi's `.env`:
 
 ```bash
-ssh pi@pi-desktop mkdir -p ~/pi-trmnl   # first time only
+ssh pi@pi-desktop 'mkdir -p ~/pi-trmnl'   # first time only; quoted so ~ expands on the Pi
 git fetch &&
   test -z "$(git diff origin/main -- docker-compose.yml .env.example scripts)" &&
   test -z "$(git status --short --ignored scripts)" &&
