@@ -7,7 +7,7 @@ old Kindle.
 | | |
 |---|---|
 | Web UI / device API | <http://192.168.0.10:2300> |
-| Deployed at | `~/pi-trmnl` on the Pi |
+| Deployed at | `~/pi-trmnl` on the Pi (deploy files and `.env` only, no git checkout; see [Deploy](#deploy)) |
 | Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue` (see [Containers](#containers)) |
 | Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
 
@@ -26,7 +26,8 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 ## Files
 
 - `docker-compose.yml` – the stack, adapted from upstream's `compose.yml` (pinned version, no DB ports, smaller
-  memory limits, data and logs on pi-media).
+  memory limits, data and logs on pi-media). pi-desktop keeps a hand-synced reference copy that is never run (see
+  [Deploy](#deploy)).
 - `.env.example` – settings template. The real `.env` holds secrets, lives on the SD card at `~/pi-trmnl/.env` (mode 600) and is git-ignored.
 - `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL and uploads disk images + fstab entries.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
@@ -34,7 +35,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 
 ## Storage layout
 
-Nothing but the repo checkout and a small font cache is on the SD card. Everything else is under
+Nothing but the deploy files in `~/pi-trmnl` and a small font cache is on the SD card. Everything else is under
 `TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus`, following the same `containers/<name>/` convention as
 the other containers on the Pi:
 
@@ -81,11 +82,19 @@ Still on the SD card:
 
 ## Deploy
 
-From this repo on your Mac:
+The Pi holds only the deploy files: `docker-compose.yml`, `.env.example` and `scripts/`. There's no git checkout
+there. Copy them from an up-to-date `main` on your Mac. This never touches the Pi's `.env`:
 
 ```bash
-rsync -av --exclude .git --exclude .env --exclude backups --exclude .agent-docs ./ pi@pi-desktop:~/pi-trmnl/
+git switch main && git pull
+ssh pi@pi-desktop mkdir -p ~/pi-trmnl   # first time only
+scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/
+scp -rp scripts pi@pi-desktop:~/pi-trmnl/
 ```
+
+`-p` keeps the scripts executable. This repo's `docker-compose.yml` is the source of truth. pi-desktop keeps a
+reference copy at `docker/terminus/docker-compose.yml` for its inventory of the Pi's services. Copy any compose
+change there by hand. That copy is never run: the containers belong to the compose project in `~/pi-trmnl`.
 
 On the Pi, first time only:
 
@@ -113,7 +122,8 @@ cd ~/pi-trmnl && docker compose pull && docker compose up -d
 Database migrations run automatically when the `web` container starts. Watchtower on this Pi only updates
 labelled containers, so it leaves Terminus alone.
 
-If `docker-compose.yml` changed in the repo, rsync it over first (see Deploy).
+If `docker-compose.yml` or `scripts/` changed in the repo, copy them over with scp first (see Deploy), and update
+pi-desktop's reference copy.
 
 ## Backup and restore
 
