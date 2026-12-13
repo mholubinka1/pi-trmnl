@@ -6,7 +6,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Annotated
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 from pydantic import (
@@ -136,6 +136,18 @@ class Settings(_Strict):
     weather: dict[str, object] | None = None
     calendar: dict[str, object] | None = None
 
+    @field_validator("timezone", mode="before")
+    @classmethod
+    def _timezone_must_be_a_known_zone(cls, value: object) -> ZoneInfo:
+        # pydantic's own message quotes the rejected value, which could be a key
+        # pasted into the wrong field: refuse with a message that never does.
+        if isinstance(value, str):
+            try:
+                return ZoneInfo(value)
+            except (ZoneInfoNotFoundError, ValueError):
+                pass
+        raise ValueError("use an IANA time zone such as Europe/London")
+
 
 def get_settings(config_file_path: str | Path) -> Settings:
     """Load and validate config.yml."""
@@ -146,6 +158,9 @@ def get_settings(config_file_path: str | Path) -> Settings:
             )  # nosec B506 - SafeLoader subclass
     except OSError as error:
         logger.critical("Cannot read %s: %s", config_file_path, error.strerror)
+        sys.exit(1)
+    except UnicodeDecodeError:
+        logger.critical("Cannot read %s: it is not UTF-8 text", config_file_path)
         sys.exit(1)
     except _RepeatedKey as error:
         logger.critical(

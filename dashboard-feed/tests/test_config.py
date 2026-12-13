@@ -175,6 +175,12 @@ def test_feed_refuses_a_schedule_time_that_is_not_a_clock_time(
             "timezone: Mars/Olympus",
             "timezone",
         ),
+        (
+            "a time zone given as a number",
+            "timezone: Europe/London",
+            "timezone: 5",
+            "timezone",
+        ),
     ],
 )
 def test_feed_refuses_a_config_mistake_and_names_the_field(
@@ -195,3 +201,36 @@ def test_feed_refuses_a_config_mistake_and_names_the_field(
     # Then it names the field and exits 1
     assert exit_code == 1
     assert f"{field}:" in caplog.text
+
+
+def test_feed_refuses_a_config_that_is_not_utf8_text(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a config.yml holding bytes that are not UTF-8
+    config_file = tmp_path / "config.yml"
+    config_file.write_bytes(b"tfl:\n  app_key: \xff\n")
+
+    # When the feed starts
+    with pytest.raises(SystemExit) as exit_:
+        main(["--config-file", str(config_file)])
+
+    # Then it logs the file it could not read and exits 1
+    assert exit_.value.code == 1
+    assert str(config_file) in caplog.text
+
+
+def test_feed_never_logs_a_secret_pasted_into_the_wrong_field(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given an API key pasted into timezone by mistake
+    config = VALID_CONFIG.replace(
+        "timezone: Europe/London", "timezone: pasted-secret-key-0123456789"
+    )
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it names the field but not the value, and exits 1
+    assert exit_code == 1
+    assert "timezone:" in caplog.text
+    assert "pasted-secret-key-0123456789" not in caplog.text
