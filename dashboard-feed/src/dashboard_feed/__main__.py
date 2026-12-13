@@ -18,7 +18,8 @@ _LOOKUPS = {"find-stop": ("TfL", find_stop), "find-station": ("NaPTAN", find_sta
 def main(
     argv: list[str] | None = None, *, transport: httpx.BaseTransport | None = None
 ) -> int:
-    """Log the version, then run the chosen command and return the exit code."""
+    """Run the chosen command and return its exit code. A config that cannot be
+    loaded exits through SystemExit(1) from get_settings instead."""
     parser = argparse.ArgumentParser(prog="dashboard-feed")
     parser.add_argument("--config-file", default="/config/config.yml")
     commands = parser.add_subparsers(dest="command")

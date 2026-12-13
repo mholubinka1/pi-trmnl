@@ -129,3 +129,69 @@ def test_feed_refuses_a_key_given_twice(
     # Then it names the repeated key and exits 1
     assert exit_code == 1
     assert "timezone" in caplog.text
+
+
+@pytest.mark.parametrize("out_of_range", ["25:00", "06:75"])
+def test_feed_refuses_a_schedule_time_that_is_not_a_clock_time(
+    out_of_range: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a quoted schedule time past 23:59
+    config = VALID_CONFIG.replace('sleep_end: "06:30"', f'sleep_end: "{out_of_range}"')
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it is refused as not a clock time
+    assert exit_code == 1
+    assert "schedule.sleep_end" in caplog.text
+    assert "quoted clock time" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("mistake", "replace", "with_", "field"),
+    [
+        (
+            "a key left over from the old template",
+            "tfl:\n",
+            "tfl:\n  user: someone\n",
+            "tfl.user",
+        ),
+        ("a lower-case CRS code", "crs: PHJ", "crs: phj", "boards.0.crs"),
+        (
+            "a station with one direction",
+            "      - label: Southbound\n        destinations: [CCC]\n",
+            "",
+            "boards.0.directions",
+        ),
+        (
+            "a refresh of 0 seconds",
+            "refresh_seconds: 60",
+            "refresh_seconds: 0",
+            "schedule.refresh_seconds",
+        ),
+        (
+            "an unknown time zone",
+            "timezone: Europe/London",
+            "timezone: Mars/Olympus",
+            "timezone",
+        ),
+    ],
+)
+def test_feed_refuses_a_config_mistake_and_names_the_field(
+    mistake: str,
+    replace: str,
+    with_: str,
+    field: str,
+    start_feed: StartFeed,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given a config.yml with the mistake
+    assert replace in VALID_CONFIG, mistake
+    config = VALID_CONFIG.replace(replace, with_)
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it names the field and exits 1
+    assert exit_code == 1
+    assert f"{field}:" in caplog.text

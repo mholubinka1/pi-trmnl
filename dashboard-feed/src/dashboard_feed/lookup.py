@@ -15,13 +15,13 @@ _STOP_TYPES = {"NaptanPublicBusCoachTram", "NaptanMetroStation"}
 _MODES = {"bus", "tram"}
 
 
-def _bus_stops(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
+def _bus_and_tram_stops(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
     """Yield every bus stop and tram station in a StopPoint tree."""
     # Underground and DLR stations are metro stations too: keep only bus and tram.
     if node.get("stopType") in _STOP_TYPES and _MODES & set(node.get("modes", [])):
         yield node
     for child in node.get("children", []):
-        yield from _bus_stops(child)
+        yield from _bus_and_tram_stops(child)
 
 
 def _towards(node: dict[str, Any]) -> str:
@@ -46,7 +46,7 @@ def find_stop(name: str, transport: httpx.BaseTransport | None) -> int:
         for match in search.json()["matches"]:
             response = client.get(f"/StopPoint/{match['id']}")
             response.raise_for_status()
-            for stop in _bus_stops(response.json()):
+            for stop in _bus_and_tram_stops(response.json()):
                 found = True
                 towards = _towards(stop)
                 routes = ", ".join(line["name"] for line in stop.get("lines", []))
