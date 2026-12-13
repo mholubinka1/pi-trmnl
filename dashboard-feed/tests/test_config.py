@@ -105,3 +105,27 @@ def test_feed_starts_when_config_file_follows_the_serve_command(
     # Then settings load with no error
     assert exit_code == 0
     assert "Loaded settings" in caplog.text
+
+
+def test_feed_refuses_an_empty_config_and_says_so(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given an empty config.yml
+    # When the feed starts
+    exit_code = start_feed("")
+
+    # Then it says the config itself is wrong and exits 1
+    assert exit_code == 1
+    assert "config: " in caplog.text
+
+
+def test_feed_refuses_a_key_given_twice(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a config.yml whose timezone is given twice, so one would silently win
+    # When the feed starts
+    exit_code = start_feed(VALID_CONFIG + "timezone: UTC\n")
+
+    # Then it names the repeated key and exits 1
+    assert exit_code == 1
+    assert "timezone" in caplog.text

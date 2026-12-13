@@ -30,8 +30,27 @@ class _UnquotedClock(str):
     """An HH:MM the YAML wrote without quotes (YAML 1.1 may read it as a base-60 number)."""
 
 
+class _RepeatedKey(yaml.YAMLError):
+    """A mapping gives the same key twice; YAML would silently keep the last."""
+
+    def __init__(self, key: object, mark: yaml.Mark) -> None:
+        super().__init__(key)
+        self.key = key
+        self.mark = mark
+
+
 class _ConfigLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
-    """SafeLoader that marks unquoted HH:MM scalars so the schedule can refuse them."""
+    """SafeLoader that marks unquoted HH:MM scalars so the schedule can refuse them,
+    and refuses a key given twice."""
+
+    def construct_mapping(
+        self, node: yaml.MappingNode, deep: bool = False
+    ) -> dict[object, object]:
+        keys = [self.construct_object(key, deep=deep) for key, _ in node.value]
+        for index, key in enumerate(keys):
+            if key in keys[:index]:
+                raise _RepeatedKey(key, node.value[index][0].start_mark)
+        return super().construct_mapping(node, deep=deep)
 
 
 _ConfigLoader.add_implicit_resolver("!unquoted-clock", _CLOCK_TIME, list("0123456789"))
@@ -128,6 +147,14 @@ def get_settings(config_file_path: str | Path) -> Settings:
     except OSError as error:
         logger.critical("Cannot read %s: %s", config_file_path, error.strerror)
         sys.exit(1)
+    except _RepeatedKey as error:
+        logger.critical(
+            "Cannot load %s: %s is given twice (line %d)",
+            config_file_path,
+            error.key,
+            error.mark.line + 1,
+        )
+        sys.exit(1)
     except yaml.YAMLError as error:
         # Log the position only: a YAML error's message can quote a line of the file.
         mark = getattr(error, "problem_mark", None)
@@ -140,6 +167,7 @@ def get_settings(config_file_path: str | Path) -> Settings:
         return Settings.model_validate(raw)
     except ValidationError as error:
         for problem in error.errors(include_input=False, include_url=False):
-            location = ".".join(str(part) for part in problem["loc"])
+            # An empty or non-mapping file fails at the top, with no field to name.
+            location = ".".join(str(part) for part in problem["loc"]) or "config"
             logger.critical("%s: %s", location, problem["msg"])
         sys.exit(1)
