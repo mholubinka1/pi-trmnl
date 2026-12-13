@@ -1,0 +1,122 @@
+{
+  "generatedAt": "2026-12-14T08:00:12.1234567+00:00",
+  "locationName": "Riverside Low",
+  "crs": "RVL",
+  "platformAvailable": true,
+  "areServicesAvailable": true,
+  "trainServices": [
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Ashby Bridge",
+              "crs": "AAB",
+              "st": "08:09",
+              "et": "On time",
+              "isCancelled": false,
+              "length": 0,
+              "detachFront": false,
+              "affectedByDiversion": false,
+              "rerouteDelay": 0
+            },
+            {
+              "locationName": "Northgate Central",
+              "crs": "NTH",
+              "st": "08:21",
+              "et": "On time",
+              "isCancelled": false,
+              "length": 0,
+              "detachFront": false,
+              "affectedByDiversion": false,
+              "rerouteDelay": 0
+            }
+          ],
+          "serviceType": "train",
+          "serviceChangeRequired": false,
+          "assocIsCancelled": false
+        }
+      ],
+      "futureCancellation": false,
+      "futureDelay": false,
+      "origin": [
+        {
+          "locationName": "Westerton",
+          "crs": "WTN",
+          "assocIsCancelled": false
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Northgate Central",
+          "crs": "NTH",
+          "assocIsCancelled": false
+        }
+      ],
+      "std": "08:04",
+      "etd": "On time",
+      "isCircularRoute": false,
+      "isCancelled": false,
+      "filterLocationCancelled": false,
+      "operator": "Placeholder Rail",
+      "operatorCode": "XX",
+      "serviceType": "train",
+      "length": 8,
+      "detachFront": false,
+      "isReverseFormation": false,
+      "serviceID": "0000005XXXX____",
+      "platform": "1"
+    },
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Southport Lane",
+              "crs": "STH",
+              "st": "08:19",
+              "et": "On time",
+              "isCancelled": false,
+              "length": 0,
+              "detachFront": false,
+              "affectedByDiversion": false,
+              "rerouteDelay": 0
+            }
+          ],
+          "serviceType": "train",
+          "serviceChangeRequired": false,
+          "assocIsCancelled": false
+        }
+      ],
+      "futureCancellation": false,
+      "futureDelay": false,
+      "origin": [
+        {
+          "locationName": "Westerton",
+          "crs": "WTN",
+          "assocIsCancelled": false
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Southport Lane",
+          "crs": "STH",
+          "assocIsCancelled": false
+        }
+      ],
+      "std": "08:07",
+      "etd": "On time",
+      "isCircularRoute": false,
+      "isCancelled": false,
+      "filterLocationCancelled": false,
+      "operator": "Placeholder Rail",
+      "operatorCode": "XX",
+      "serviceType": "train",
+      "length": 8,
+      "detachFront": false,
+      "isReverseFormation": false,
+      "serviceID": "0000006XXXX____",
+      "platform": "2"
+    }
+  ]
+}

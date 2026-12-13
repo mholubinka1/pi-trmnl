@@ -1,0 +1,111 @@
+{
+  "generatedAt": "2026-12-14T08:00:12.1234567+00:00",
+  "locationName": "Placeholder Junction",
+  "crs": "PHJ",
+  "platformAvailable": true,
+  "areServicesAvailable": true,
+  "trainServices": [
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Westerton",
+              "crs": "WTN",
+              "st": "08:31",
+              "et": "On time",
+              "isCancelled": false,
+              "length": 0,
+              "detachFront": false,
+              "affectedByDiversion": false,
+              "rerouteDelay": 0
+            }
+          ],
+          "serviceType": "train",
+          "serviceChangeRequired": false,
+          "assocIsCancelled": false
+        }
+      ],
+      "futureCancellation": false,
+      "futureDelay": false,
+      "origin": [
+        {
+          "locationName": "Westerton",
+          "crs": "WTN",
+          "assocIsCancelled": false
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Westerton",
+          "crs": "WTN",
+          "assocIsCancelled": false
+        }
+      ],
+      "std": "08:22",
+      "etd": "On time",
+      "isCircularRoute": false,
+      "isCancelled": false,
+      "filterLocationCancelled": false,
+      "operator": "Placeholder Rail",
+      "operatorCode": "XX",
+      "serviceType": "train",
+      "length": 8,
+      "detachFront": false,
+      "isReverseFormation": false,
+      "serviceID": "0000015XXXX____",
+      "platform": "4"
+    },
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Southby",
+              "crs": "SBY",
+              "st": "08:33",
+              "et": "On time",
+              "isCancelled": false,
+              "length": 0,
+              "detachFront": false,
+              "affectedByDiversion": false,
+              "rerouteDelay": 0
+            }
+          ],
+          "serviceType": "train",
+          "serviceChangeRequired": false,
+          "assocIsCancelled": false
+        }
+      ],
+      "futureCancellation": false,
+      "futureDelay": false,
+      "origin": [
+        {
+          "locationName": "Westerton",
+          "crs": "WTN",
+          "assocIsCancelled": false
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Southby",
+          "crs": "SBY",
+          "assocIsCancelled": false
+        }
+      ],
+      "std": "08:24",
+      "etd": "On time",
+      "isCircularRoute": false,
+      "isCancelled": false,
+      "filterLocationCancelled": false,
+      "operator": "Placeholder Rail",
+      "operatorCode": "XX",
+      "serviceType": "train",
+      "length": 8,
+      "detachFront": false,
+      "isReverseFormation": false,
+      "serviceID": "0000016XXXX____",
+      "platform": "1"
+    }
+  ]
+}

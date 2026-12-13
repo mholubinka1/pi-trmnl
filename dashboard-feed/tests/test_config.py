@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 
 import pytest
-from conftest import VALID_CONFIG, StartFeed
+from conftest import VALID_CONFIG, StartFeed, no_server
 
 from dashboard_feed.__main__ import main
 
@@ -100,7 +100,7 @@ def test_feed_starts_when_config_file_follows_the_serve_command(
 
     # When the feed starts as `dashboard-feed serve --config-file <path>`
     with caplog.at_level(logging.INFO):
-        exit_code = main(["serve", "--config-file", str(config_file)])
+        exit_code = main(["serve", "--config-file", str(config_file)], serve=no_server)
 
     # Then settings load with no error
     assert exit_code == 0

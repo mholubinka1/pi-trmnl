@@ -41,13 +41,13 @@ destination CRS lists, with per-board failure isolation.
 
 ### Acceptance criteria
 
-- [ ] Given recorded boards for four stations, when Terminus GETs /dashboard.json, then each station appears with two directions, each departure having scheduled, expected, platform, destination and status, and the response validates against the schema.
-- [ ] Given a board with on-time, late, delayed, cancelled and no-report services, when the JSON is built, then each status is reported correctly.
-- [ ] Given a split train, when the JSON is built, then both portions' destinations are shown on the one departure.
-- [ ] Given a station with no departures, when the JSON is built, then its directions are present and empty, not missing.
-- [ ] Given one station's call times out (or returns 429, 5xx or bad JSON), when the JSON is built, then only that board has status unavailable and the others are intact.
-- [ ] Given any response, when I read it, then it has generated_at and each board has fetched_at in Europe/London.
-- [ ] Given the server is running with config loaded, when I GET /health, then it returns 200 OK; and any other path returns 404.
+- [x] Given recorded boards for four stations, when Terminus GETs /dashboard.json, then each station appears with two directions, each departure having scheduled, expected, platform, destination and status, and the response validates against the schema.
+- [x] Given a board with on-time, late, delayed, cancelled and no-report services, when the JSON is built, then each status is reported correctly.
+- [x] Given a split train, when the JSON is built, then both portions' destinations are shown on the one departure.
+- [x] Given a station with no departures, when the JSON is built, then its directions are present and empty, not missing.
+- [x] Given one station's call times out (or returns 429, 5xx or bad JSON), when the JSON is built, then only that board has status unavailable and the others are intact.
+- [x] Given any response, when I read it, then it has generated_at and each board has fetched_at in Europe/London.
+- [x] Given the server is running with config loaded, when I GET /health, then it returns 200 OK; and any other path returns 404.
 
 ---
 
