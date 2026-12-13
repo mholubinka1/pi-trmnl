@@ -87,7 +87,8 @@ and publishes it to Docker Hub from main.
   `sleep_end` (quoted "HH:MM") and `refresh_seconds`; `boards`, the rail stations in screen order, each with
   `name`, `crs` and exactly two `directions` of `{label, destinations: [CRS]}`; `bus_stops`, bus and tram
   stops in screen order as `{naptan_id}`; `timezone` (default Europe/London). `terminus`, `weather` and
-  `calendar` are optional and loosely typed until their own slices. Unknown keys are refused. PyYAML reads
+  `calendar` are optional and loosely typed until their own slices. Unknown keys are refused, and so is a CRS listed under both of a board's directions (#10: a
+  departure joins the first direction it matches, so the second would silently stay empty). PyYAML reads
   some unquoted times (`22:00`) as base-60 numbers and others (`06:30`) as strings, so the loader marks
   every unquoted HH:MM and the schedule refuses it, keeping one rule: always quote times.
 - **Image and compose**: multi-stage Dockerfile on `python:3.13-slim`, running as non-root uid 1000.

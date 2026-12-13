@@ -53,10 +53,14 @@ def _calling_crs(service: dict[str, Any]) -> set[str]:
     }
 
 
-def _split(board: Board, services: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    directions: list[dict[str, Any]] = [
+def _empty_directions(board: Board) -> list[dict[str, Any]]:
+    return [
         {"label": direction.label, "departures": []} for direction in board.directions
     ]
+
+
+def _split(board: Board, services: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    directions = _empty_directions(board)
     for service in services:
         calls = _calling_crs(service)
         for direction, out in zip(board.directions, directions):
@@ -71,7 +75,6 @@ async def fetch_board(
 ) -> dict[str, Any]:
     """One station's board split by direction. Never raises: a failure gives an
     unavailable board with empty directions."""
-    services: list[dict[str, Any]] = []
     status = "available"
     try:
         async with asyncio.timeout(BOARD_DEADLINE_SECONDS):
@@ -88,7 +91,7 @@ async def fetch_board(
             reason += f" {error.response.status_code}"
         logger.warning("Rail board %s unavailable: %s", board.crs, reason)
         status = "unavailable"
-        directions = [{"label": d.label, "departures": []} for d in board.directions]
+        directions = _empty_directions(board)
     return {
         "station": board.name,
         "crs": board.crs,

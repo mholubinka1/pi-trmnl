@@ -270,3 +270,18 @@ def test_serve_passes_the_port_to_the_server_and_defaults_to_8080(
 
     # Then the server got 9000, then the default 8080
     assert ports == [9000, 8080]
+
+
+def test_ctrl_c_stops_the_server_cleanly(tmp_path: Path) -> None:
+    # Given a running feed
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(VALID_CONFIG, encoding="utf-8")
+
+    def interrupted(*_: object) -> None:
+        raise KeyboardInterrupt
+
+    # When the operator presses Ctrl-C
+    exit_code = main(["--config-file", str(config_file)], serve=interrupted)
+
+    # Then the feed exits 0 without a traceback
+    assert exit_code == 0

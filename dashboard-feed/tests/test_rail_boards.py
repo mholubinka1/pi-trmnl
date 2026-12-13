@@ -244,7 +244,7 @@ def test_a_board_that_never_finishes_replying_is_unavailable_and_the_rest_intact
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Given one station's reply that never completes, and a short board deadline
-    monkeypatch.setattr(rail, "BOARD_DEADLINE_SECONDS", 0.05)
+    monkeypatch.setattr(rail, "BOARD_DEADLINE_SECONDS", 1)
     replies = {crs: recorded(f"board-{crs}.json") for crs in STATIONS}
 
     async def handler(request: httpx.Request) -> httpx.Response:

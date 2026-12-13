@@ -30,9 +30,9 @@ def main(
     parser = argparse.ArgumentParser(prog="dashboard-feed")
     parser.add_argument("--config-file", default="/config/config.yml")
     commands = parser.add_subparsers(dest="command")
-    # SUPPRESS keeps the top-level value when the option is not repeated after serve.
     parser.add_argument("--port", type=int, default=8080)
     serve_parser = commands.add_parser("serve")
+    # SUPPRESS keeps the top-level values when the options are not repeated after serve.
     serve_parser.add_argument("--config-file", default=argparse.SUPPRESS)
     serve_parser.add_argument("--port", type=int, default=argparse.SUPPRESS)
     commands.add_parser("find-stop").add_argument("name")
@@ -52,7 +52,10 @@ def main(
     settings = get_settings(args.config_file)
     logger.info("Loaded settings for %d boards", len(settings.boards))
     with Feed(settings, SystemClock()) as feed:
-        serve(feed, args.port)
+        try:
+            serve(feed, args.port)
+        except KeyboardInterrupt:
+            logger.info("Stopped")
     return 0
 
 
