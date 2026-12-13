@@ -4,6 +4,8 @@ from pathlib import Path
 import pytest
 from conftest import VALID_CONFIG, StartFeed
 
+from dashboard_feed.__main__ import main
+
 
 def test_feed_starts_with_a_valid_config(
     start_feed: StartFeed, caplog: pytest.LogCaptureFixture
@@ -32,12 +34,13 @@ def test_feed_refuses_to_start_and_names_a_missing_tfl_app_key(
     assert "tfl.app_key" in caplog.text
 
 
+@pytest.mark.parametrize("unquoted", ["06:30", "22:00"])
 def test_feed_refuses_an_unquoted_schedule_time_and_asks_for_a_quoted_one(
-    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+    unquoted: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Given a schedule time written unquoted as 06:30 (YAML 1.1 reads some such times,
-    # 22:00 for one, as base-60 numbers, so every time must be quoted)
-    config = VALID_CONFIG.replace('sleep_end: "06:30"', "sleep_end: 06:30")
+    # Given a schedule time written unquoted: YAML 1.1 reads 06:30 as text but 22:00 as
+    # the base-60 number 1320, so every time must be quoted
+    config = VALID_CONFIG.replace('sleep_end: "06:30"', f"sleep_end: {unquoted}")
 
     # When the feed starts
     exit_code = start_feed(config)
@@ -59,3 +62,46 @@ def test_feed_starts_with_the_placeholder_config_template(
 
     # Then the template's placeholders pass validation, so it stays in step with the schema
     assert exit_code == 0
+
+
+def test_feed_refuses_to_start_when_the_config_file_is_missing(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given no config.yml where --config-file points
+    missing = tmp_path / "config.yml"
+
+    # When the feed starts
+    with pytest.raises(SystemExit) as exit_:
+        main(["--config-file", str(missing)])
+
+    # Then it logs the file it could not read and exits 1
+    assert exit_.value.code == 1
+    assert str(missing) in caplog.text
+
+
+def test_feed_refuses_to_start_when_the_config_is_not_valid_yaml(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a config.yml that is not valid YAML
+    # When the feed starts
+    exit_code = start_feed("tfl: [\n")
+
+    # Then it logs the file it could not read and exits 1
+    assert exit_code == 1
+    assert "config.yml" in caplog.text
+
+
+def test_feed_starts_when_config_file_follows_the_serve_command(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a valid config.yml
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(VALID_CONFIG, encoding="utf-8")
+
+    # When the feed starts as `dashboard-feed serve --config-file <path>`
+    with caplog.at_level(logging.INFO):
+        exit_code = main(["serve", "--config-file", str(config_file)])
+
+    # Then settings load with no error
+    assert exit_code == 0
+    assert "Loaded settings" in caplog.text

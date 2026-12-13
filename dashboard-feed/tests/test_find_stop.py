@@ -7,9 +7,14 @@ from dashboard_feed.__main__ import main
 
 TFL_FIXTURES = Path(__file__).parent / "fixtures" / "tfl"
 
-RECORDED = {
-    "/StopPoint/Search/Example Station": "search-example-station.json",
-    "/StopPoint/Search/Example": "search-example.json",
+SEARCHES = {
+    "Example Station": "search-example-station.json",
+    "Example / Station": "search-example-station.json",
+    "Example": "search-example.json",
+    "Nowhere": "search-nowhere.json",
+}
+
+STOP_POINTS = {
     "/StopPoint/490G00009999": "stoppoint-490G00009999.json",
     "/StopPoint/490G00009998": "stoppoint-490G00009998.json",
     "/StopPoint/490G00009997": "stoppoint-490G00009997.json",
@@ -20,7 +25,10 @@ RECORDED = {
 def recorded_tfl(request: httpx.Request) -> httpx.Response:
     """Serve TfL responses captured once from api.tfl.gov.uk, with names, ids, places
     and routes swapped for placeholders and coordinates removed."""
-    fixture = RECORDED.get(request.url.path)
+    if request.url.path == "/StopPoint/Search":
+        fixture = SEARCHES.get(request.url.params.get("query", ""))
+    else:
+        fixture = STOP_POINTS.get(request.url.path)
     if request.url.host != "api.tfl.gov.uk" or fixture is None:
         return httpx.Response(404)
     return httpx.Response(200, content=(TFL_FIXTURES / fixture).read_bytes())
@@ -68,3 +76,29 @@ def test_find_stop_lists_the_tram_stop_found_through_its_interchange(
     tram = line_for("940GZZEXAMP", lines)
     for detail in ("Westgate", "Tram"):
         assert detail in tram
+
+
+def test_find_stop_says_so_when_no_stop_matches(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Given TfL finds no bus or tram stop for "Nowhere"
+    # When the operator runs find-stop "Nowhere"
+    exit_code = main(
+        ["find-stop", "Nowhere"], transport=httpx.MockTransport(recorded_tfl)
+    )
+
+    # Then it says so and exits 1
+    assert exit_code == 1
+    assert "Nowhere" in capsys.readouterr().err
+
+
+def test_find_stop_searches_a_name_containing_a_slash(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Given a stop name with a "/" in it, as in "King's Cross / St Pancras"
+    # When the operator runs find-stop with it
+    exit_code, lines = find_stop("Example / Station", capsys)
+
+    # Then TfL is asked for that name and its stops are listed
+    assert exit_code == 0
+    line_for("490009999BA", lines)

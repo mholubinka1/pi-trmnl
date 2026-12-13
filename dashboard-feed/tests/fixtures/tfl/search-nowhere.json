@@ -1,0 +1,6 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.SearchResponse, Tfl.Api.Presentation.Entities",
+  "query": "Nowhere",
+  "total": 0,
+  "matches": []
+}

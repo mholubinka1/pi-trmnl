@@ -1,5 +1,6 @@
 """Look up the TfL stop ids and rail CRS codes that config.yml needs."""
 
+import sys
 import tempfile
 from collections.abc import Iterator
 from typing import Any
@@ -34,19 +35,26 @@ def _towards(node: dict[str, Any]) -> str:
 
 def find_stop(name: str, transport: httpx.BaseTransport | None) -> int:
     """Print one line per bus or tram stop matching name."""
+    found = False
     with httpx.Client(base_url=TFL_API, transport=transport, timeout=10) as client:
-        search = client.get(f"/StopPoint/Search/{name}", params={"modes": "bus,tram"})
+        search = client.get(
+            "/StopPoint/Search", params={"query": name, "modes": "bus,tram"}
+        )
         search.raise_for_status()
         for match in search.json()["matches"]:
             response = client.get(f"/StopPoint/{match['id']}")
             response.raise_for_status()
             for stop in _bus_stops(response.json()):
+                found = True
                 towards = _towards(stop)
                 routes = ", ".join(line["name"] for line in stop.get("lines", []))
                 print(
                     f"{stop['commonName']}  {stop.get('stopLetter', '')}  "
                     f"towards {towards}  routes {routes}  {stop['naptanId']}"
                 )
+    if not found:
+        print(f"No bus or tram stop found matching {name!r}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -78,6 +86,6 @@ def find_station(name: str, transport: httpx.BaseTransport | None) -> int:
     for crs, station in sorted(stations.items()):
         print(f"{crs}  {station}")
     if not stations:
-        print(f"No rail station found matching {name!r}")
+        print(f"No rail station found matching {name!r}", file=sys.stderr)
         return 1
     return 0

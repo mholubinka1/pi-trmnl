@@ -120,10 +120,22 @@ class Settings(_Strict):
 
 def get_settings(config_file_path: str | Path) -> Settings:
     """Load and validate config.yml."""
-    with open(config_file_path, encoding="utf-8") as config_file:
-        raw = yaml.load(
-            config_file, Loader=_ConfigLoader
-        )  # nosec B506 - SafeLoader subclass
+    try:
+        with open(config_file_path, encoding="utf-8") as config_file:
+            raw = yaml.load(
+                config_file, Loader=_ConfigLoader
+            )  # nosec B506 - SafeLoader subclass
+    except OSError as error:
+        logger.critical("Cannot read %s: %s", config_file_path, error.strerror)
+        sys.exit(1)
+    except yaml.YAMLError as error:
+        # Log the position only: a YAML error's message can quote a line of the file.
+        mark = getattr(error, "problem_mark", None)
+        where = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+        logger.critical(
+            "Cannot parse %s: %s%s", config_file_path, type(error).__name__, where
+        )
+        sys.exit(1)
     try:
         return Settings.model_validate(raw)
     except ValidationError as error:

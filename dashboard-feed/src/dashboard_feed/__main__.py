@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import sys
 
 import httpx
 
@@ -11,6 +12,8 @@ from dashboard_feed.lookup import find_station, find_stop
 
 logger = logging.getLogger(__name__)
 
+_LOOKUPS = {"find-stop": ("TfL", find_stop), "find-station": ("NaPTAN", find_station)}
+
 
 def main(
     argv: list[str] | None = None, *, transport: httpx.BaseTransport | None = None
@@ -19,14 +22,22 @@ def main(
     parser = argparse.ArgumentParser(prog="dashboard-feed")
     parser.add_argument("--config-file", default="/config/config.yml")
     commands = parser.add_subparsers(dest="command")
-    commands.add_parser("serve")
+    # SUPPRESS keeps the top-level value when the option is not repeated after serve.
+    commands.add_parser("serve").add_argument(
+        "--config-file", default=argparse.SUPPRESS
+    )
     commands.add_parser("find-stop").add_argument("name")
     commands.add_parser("find-station").add_argument("name")
     args = parser.parse_args(argv)
-    if args.command == "find-station":
-        return find_station(args.name, transport)
-    if args.command == "find-stop":
-        return find_stop(args.name, transport)
+    if args.command in _LOOKUPS:
+        service, lookup = _LOOKUPS[args.command]
+        try:
+            return lookup(args.name, transport)
+        except httpx.HTTPError as error:
+            # str(error) of a status error spans two lines; keep the message to one.
+            reason = str(error).splitlines()[0] or type(error).__name__
+            print(f"{service} request failed: {reason}", file=sys.stderr)
+            return 1
     logging.basicConfig(level=logging.INFO)
     logger.info("dashboard-feed %s", __version__)
     settings = get_settings(args.config_file)

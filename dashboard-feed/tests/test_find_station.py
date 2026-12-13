@@ -35,3 +35,17 @@ def test_find_station_prints_the_stations_crs_code(
     # Then it prints KTH
     assert exit_code == 0
     assert "KTH" in capsys.readouterr().out
+
+
+def test_find_station_says_so_when_no_station_matches(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Given NaPTAN has no rail station matching "Nowhere"
+    # When the operator runs find-station "Nowhere"
+    exit_code = main(
+        ["find-station", "Nowhere"], transport=httpx.MockTransport(recorded_naptan)
+    )
+
+    # Then it says so and exits 1
+    assert exit_code == 1
+    assert "Nowhere" in capsys.readouterr().err
