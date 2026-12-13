@@ -234,3 +234,39 @@ def test_feed_never_logs_a_secret_pasted_into_the_wrong_field(
     assert exit_code == 1
     assert "timezone:" in caplog.text
     assert "pasted-secret-key-0123456789" not in caplog.text
+
+
+def test_feed_refuses_a_destination_listed_in_both_directions(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a board whose two directions both list CCC, so one would always be empty
+    config = VALID_CONFIG.replace(
+        "destinations: [AAA, BBB]", "destinations: [AAA, CCC]"
+    )
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it names the board and the rule, and exits 1
+    assert exit_code == 1
+    assert "boards.0: " in caplog.text
+    assert "a destination may belong to only one direction" in caplog.text
+
+
+def test_serve_passes_the_port_to_the_server_and_defaults_to_8080(
+    tmp_path: Path,
+) -> None:
+    # Given a valid config.yml and a stub that records the port it is served on
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(VALID_CONFIG, encoding="utf-8")
+    ports: list[int] = []
+
+    def record(_: object, port: int) -> None:
+        ports.append(port)
+
+    # When the feed starts with `serve --port 9000`, and with no port at all
+    main(["serve", "--config-file", str(config_file), "--port", "9000"], serve=record)
+    main(["--config-file", str(config_file)], serve=record)
+
+    # Then the server got 9000, then the default 8080
+    assert ports == [9000, 8080]

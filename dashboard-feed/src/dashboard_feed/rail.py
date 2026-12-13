@@ -1,5 +1,6 @@
 """Rail departure boards from the National Rail Data Marketplace."""
 
+import asyncio
 import logging
 import re
 from typing import Any
@@ -15,7 +16,8 @@ BOARD_URL = (
     "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2"
     "/LDBWS/api/20220120/GetDepBoardWithDetails/{crs}"
 )
-_CLOCK_TIME = re.compile(r"\d{2}:\d{2}$")
+BOARD_DEADLINE_SECONDS = 15
+_ETD_CLOCK = re.compile(r"\d{2}:\d{2}")
 
 
 def _status(service: dict[str, Any]) -> tuple[str, str | None]:
@@ -25,7 +27,7 @@ def _status(service: dict[str, Any]) -> tuple[str, str | None]:
         return "cancelled", None
     if etd == "On time":
         return "on_time", None
-    if _CLOCK_TIME.match(etd):
+    if _ETD_CLOCK.fullmatch(etd):
         return "late", etd
     if etd == "Delayed":
         return "delayed", None
@@ -72,14 +74,19 @@ async def fetch_board(
     services: list[dict[str, Any]] = []
     status = "available"
     try:
-        response = await client.get(
-            BOARD_URL.format(crs=board.crs), headers={"x-apikey": api_key}
-        )
-        response.raise_for_status()
-        services = response.json().get("trainServices") or []
-        directions = _split(board, services)
-    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as error:
-        logger.warning("Rail board %s unavailable: %s", board.crs, type(error).__name__)
+        async with asyncio.timeout(BOARD_DEADLINE_SECONDS):
+            response = await client.get(
+                BOARD_URL.format(crs=board.crs), headers={"x-apikey": api_key}
+            )
+            response.raise_for_status()
+            services = response.json().get("trainServices") or []
+            directions = _split(board, services)
+    except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        # The boundary: whatever one board hits must not 500 the whole document.
+        reason = type(error).__name__
+        if isinstance(error, httpx.HTTPStatusError):
+            reason += f" {error.response.status_code}"
+        logger.warning("Rail board %s unavailable: %s", board.crs, reason)
         status = "unavailable"
         directions = [{"label": d.label, "departures": []} for d in board.directions]
     return {

@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import json
 import threading
@@ -10,6 +11,7 @@ import httpx
 import jsonschema
 import pytest
 
+from dashboard_feed import rail
 from dashboard_feed.config import Settings
 from dashboard_feed.feed import Feed, make_server
 
@@ -216,6 +218,8 @@ def answers(status: int, content: bytes = b"") -> RailReply:
         pytest.param(answers(429), id="429"),
         pytest.param(answers(503), id="5xx"),
         pytest.param(answers(200, b"<html>not json"), id="bad JSON"),
+        pytest.param(answers(200, b"[]"), id="wrong shape"),
+        pytest.param(answers(200, b"[" * 100_000), id="too deeply nested"),
     ],
 )
 def test_one_failing_station_leaves_the_other_boards_intact(
@@ -234,6 +238,32 @@ def test_one_failing_station_leaves_the_other_boards_intact(
     for board in boards.values():
         assert board["status"] == "available"
         assert [d["scheduled"] for d in departures(board, "Northbound")] == ["08:04"]
+
+
+def test_a_board_that_never_finishes_replying_is_unavailable_and_the_rest_intact(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given one station's reply that never completes, and a short board deadline
+    monkeypatch.setattr(rail, "BOARD_DEADLINE_SECONDS", 0.05)
+    replies = {crs: recorded(f"board-{crs}.json") for crs in STATIONS}
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/QXA"):
+            await asyncio.sleep(3600)
+        return replies[request.url.path.rsplit("/", 1)[1]](request)
+
+    settings = settings_for(*STATIONS)
+    moment = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=LONDON)
+
+    # When the JSON is built
+    with Feed(settings, FixedClock(moment), httpx.MockTransport(handler)) as feed:
+        response = feed.get("/dashboard.json")
+
+    # Then only that board is unavailable and the others are intact
+    boards = {board["crs"]: board for board in json.loads(response.body)["rail"]}
+    assert boards.pop("QXA")["status"] == "unavailable"
+    for board in boards.values():
+        assert board["status"] == "available"
 
 
 def test_every_response_is_timestamped_in_london_time() -> None:
