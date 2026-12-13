@@ -76,7 +76,20 @@ and publishes it to Docker Hub from main.
   `generated_at`, `asleep`, `rail[]` (station, directions[{label, departures[]}], status), `buses[]` (stop,
   letter, arrivals[]), `trams[]`, plus `weather` and `calendar`, reserved as nullable.
 - **CLI**: the `dashboard-feed` entry point has the subcommands `serve` (default), `find-stop` and
-  `find-station`. find-station searches the Rail Data Marketplace station data by name.
+  `find-station`. Neither needs a config file or key. find-stop searches TfL `StopPoint/Search` (modes bus
+  and tram) and walks each match's `StopPoint/{id}` tree, printing bus stops (`NaptanPublicBusCoachTram`)
+  and tram stops (`NaptanMetroStation`, the id TfL arrivals use). find-station reads the station names and
+  `CrsRef` codes from NaPTAN's public national rail file (`naptan.api.dft.gov.uk`, ATCO area 910; about
+  27 MB, spooled to disk and parsed with defusedxml). This replaces the Rail Data Marketplace station
+  search the spec first named: no documented RDM search endpoint was found, and TfL carries no CRS codes
+  (agreed with the user while building #9).
+- **Config shape (#9)**: `tfl.app_key` and `rail.api_key` (secret strings); `schedule.sleep_start`,
+  `sleep_end` (quoted "HH:MM") and `refresh_seconds`; `boards`, the rail stations in screen order, each with
+  `name`, `crs` and exactly two `directions` of `{label, destinations: [CRS]}`; `bus_stops`, bus and tram
+  stops in screen order as `{naptan_id}`; `timezone` (default Europe/London). `terminus`, `weather` and
+  `calendar` are optional and loosely typed until their own slices. Unknown keys are refused. PyYAML reads
+  some unquoted times (`22:00`) as base-60 numbers and others (`06:30`) as strings, so the loader marks
+  every unquoted HH:MM and the schedule refuses it, keeping one rule: always quote times.
 - **Image and compose**: multi-stage Dockerfile on `python:3.13-slim`, running as non-root uid 1000.
   `docker-compose.yml` gains the `dashboard-feed` service (container name `terminus-dashboard-feed`, image
   `docker.io/${DOCKERHUB_USERNAME}/pi-trmnl-dashboard-feed:${DASHBOARD_FEED_VERSION:-latest}`, no ports,

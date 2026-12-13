@@ -16,12 +16,12 @@ and rail CRS codes by name.
 
 ### Acceptance criteria
 
-- [ ] Given a valid config.yml, when the feed starts with --config-file, then settings load with no error.
-- [ ] Given a config with a missing tfl.app_key, when the feed starts, then it logs the field name and exits non-zero.
-- [ ] Given a schedule time written unquoted as 06:30, when the feed starts, then validation fails with a message asking for a quoted string.
-- [ ] Given `find-stop "Birkbeck Station"` against recorded TfL search fixtures, when it runs, then it lists each bus and tram stop with letter, towards, routes and NaPTAN id.
-- [ ] Given `find-station "Kent House"`, when it runs, then it prints KTH.
-- [ ] Given config.yml.template, when gitleaks and a reviewer read it, then it holds only placeholders.
+- [x] Given a valid config.yml, when the feed starts with --config-file, then settings load with no error.
+- [x] Given a config with a missing tfl.app_key, when the feed starts, then it logs the field name and exits non-zero.
+- [x] Given a schedule time written unquoted as 06:30, when the feed starts, then validation fails with a message asking for a quoted string.
+- [x] Given `find-stop "Birkbeck Station"` against recorded TfL search fixtures, when it runs, then it lists each bus and tram stop with letter, towards, routes and NaPTAN id.
+- [x] Given `find-station "Kent House"`, when it runs, then it prints KTH.
+- [x] Given config.yml.template, when gitleaks and a reviewer read it, then it holds only placeholders.
 
 ---
 

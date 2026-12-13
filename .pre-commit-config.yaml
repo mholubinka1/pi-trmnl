@@ -33,7 +33,7 @@ repos:
       - id: mypy
         files: ^dashboard-feed/src/
         args: [--config-file=dashboard-feed/pyproject.toml]
-        additional_dependencies: [types-PyYAML, pydantic, httpx]
+        additional_dependencies: [types-PyYAML, types-defusedxml, defusedxml, pydantic, httpx]
   - repo: https://github.com/PyCQA/isort
     rev: 9.0.2
     hooks:

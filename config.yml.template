@@ -1,6 +1,41 @@
+# Copy to config.yml and fill in. Every value below is a placeholder.
+# Find stop and station ids from a checkout of this repo, in dashboard-feed/:
+#   uv run dashboard-feed find-stop "<name>"
+#   uv run dashboard-feed find-station "<name>"
+# Once the dashboard-feed service is in docker-compose.yml, on the Pi:
+#   docker compose run --rm dashboard-feed find-stop "<name>"
+
+# TfL Unified API key, for bus and tram arrivals.
 tfl:
-    user: <your-tfl-account-email>
-    api_key: <your-tfl-app-key>
+    app_key: <your-tfl-app-key>
+
+# National Rail Data Marketplace consumer key, for train boards.
 rail:
-    user: <your-rail-data-marketplace-email>
     api_key: <your-rail-data-marketplace-consumer-key>
+
+# The screen sleeps between sleep_start and sleep_end, and refreshes every refresh_seconds.
+# Times must be quoted: an unquoted 06:30 is refused.
+schedule:
+    sleep_start: "00:30"
+    sleep_end: "06:30"
+    refresh_seconds: 60
+
+# Rail stations in screen order. crs is the 3-letter code (find-station prints it).
+# Each station has exactly two directions. destinations: the CRS codes of the calling points
+# that mark a train as going this way.
+boards:
+    - name: Example Junction
+      crs: AAA
+      directions:
+          - label: Northbound
+            destinations: [BBB, CCC]
+          - label: Southbound
+            destinations: [DDD]
+
+# Bus and tram stops in screen order, by NaPTAN id (find-stop prints it).
+bus_stops:
+    - naptan_id: 490000000000A
+    - naptan_id: 940GZZEXAMPL
+
+# IANA time zone (optional, defaults to Europe/London).
+timezone: Europe/London

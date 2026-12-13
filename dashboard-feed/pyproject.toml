@@ -3,7 +3,12 @@ name = "dashboard-feed"
 version = "0.1.0"
 description = "Collects trains, trams, buses, weather and calendar into one JSON document for Terminus."
 requires-python = ">=3.13,<4.0"
-dependencies = []
+dependencies = [
+    "defusedxml>=0.7,<1.0",
+    "httpx>=0.28,<1.0",
+    "pydantic>=2.14,<3.0",
+    "pyyaml>=6.0,<7.0",
+]
 
 [project.scripts]
 dashboard-feed = "dashboard_feed.__main__:main"
@@ -14,6 +19,8 @@ dev = [
     "pylint>=4.2,<5.0",
     "pytest>=9.2,<10.0",
     "pytest-cov>=7.1,<8.0",
+    "types-defusedxml>=0.7,<1.0",
+    "types-pyyaml>=6.0,<7.0",
 ]
 
 [build-system]

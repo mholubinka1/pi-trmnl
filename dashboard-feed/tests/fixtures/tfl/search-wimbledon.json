@@ -1,0 +1,20 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.SearchResponse, Tfl.Api.Presentation.Entities",
+  "query": "Wimbledon",
+  "total": 1,
+  "matches": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1000272",
+      "modes": [
+        "national-rail",
+        "tube",
+        "tram",
+        "bus"
+      ],
+      "zone": "3",
+      "id": "HUBWIM",
+      "name": "Wimbledon"
+    }
+  ]
+}
