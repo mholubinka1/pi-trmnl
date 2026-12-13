@@ -28,6 +28,11 @@ bus_stops:
 timezone: Europe/London
 """
 
+
+def no_server(*_: object) -> None:
+    """Stand in for the HTTP server, so starting the feed returns once settings load."""
+
+
 StartFeed = Callable[[str], int | str | None]
 
 
@@ -39,7 +44,7 @@ def start_feed(tmp_path: Path) -> StartFeed:
         config_file = tmp_path / "config.yml"
         config_file.write_text(config_text, encoding="utf-8")
         try:
-            return main(["--config-file", str(config_file)])
+            return main(["--config-file", str(config_file)], serve=no_server)
         except SystemExit as exit_:
             return exit_.code
 

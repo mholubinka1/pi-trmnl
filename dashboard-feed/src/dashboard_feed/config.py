@@ -5,7 +5,7 @@ import logging
 import re
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
@@ -17,6 +17,7 @@ from pydantic import (
     StringConstraints,
     ValidationError,
     field_validator,
+    model_validator,
 )
 
 logger = logging.getLogger(__name__)
@@ -115,6 +116,13 @@ class Board(_Strict):
     name: str
     crs: Crs
     directions: list[Direction] = Field(min_length=2, max_length=2)
+
+    @model_validator(mode="after")
+    def _a_destination_belongs_to_one_direction(self) -> Self:
+        first, second = self.directions
+        if set(first.destinations) & set(second.destinations):
+            raise ValueError("a destination may belong to only one direction")
+        return self
 
 
 class BusStop(_Strict):

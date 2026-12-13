@@ -3,11 +3,15 @@
 import argparse
 import logging
 import sys
+from collections.abc import Callable
 
 import httpx
 
 from dashboard_feed import __version__
+from dashboard_feed.clock import SystemClock
 from dashboard_feed.config import get_settings
+from dashboard_feed.feed import Feed
+from dashboard_feed.feed import serve as serve_feed
 from dashboard_feed.lookup import find_station, find_stop
 
 logger = logging.getLogger(__name__)
@@ -16,17 +20,21 @@ _LOOKUPS = {"find-stop": ("TfL", find_stop), "find-station": ("NaPTAN", find_sta
 
 
 def main(
-    argv: list[str] | None = None, *, transport: httpx.BaseTransport | None = None
+    argv: list[str] | None = None,
+    *,
+    transport: httpx.BaseTransport | None = None,
+    serve: Callable[[Feed, int], None] = serve_feed,
 ) -> int:
     """Run the chosen command and return its exit code. A config that cannot be
     loaded exits through SystemExit(1) from get_settings instead."""
     parser = argparse.ArgumentParser(prog="dashboard-feed")
     parser.add_argument("--config-file", default="/config/config.yml")
     commands = parser.add_subparsers(dest="command")
-    # SUPPRESS keeps the top-level value when the option is not repeated after serve.
-    commands.add_parser("serve").add_argument(
-        "--config-file", default=argparse.SUPPRESS
-    )
+    parser.add_argument("--port", type=int, default=8080)
+    serve_parser = commands.add_parser("serve")
+    # SUPPRESS keeps the top-level values when the options are not repeated after serve.
+    serve_parser.add_argument("--config-file", default=argparse.SUPPRESS)
+    serve_parser.add_argument("--port", type=int, default=argparse.SUPPRESS)
     commands.add_parser("find-stop").add_argument("name")
     commands.add_parser("find-station").add_argument("name")
     args = parser.parse_args(argv)
@@ -43,6 +51,11 @@ def main(
     logger.info("dashboard-feed %s", __version__)
     settings = get_settings(args.config_file)
     logger.info("Loaded settings for %d boards", len(settings.boards))
+    with Feed(settings, SystemClock()) as feed:
+        try:
+            serve(feed, args.port)
+        except KeyboardInterrupt:
+            logger.info("Stopped")
     return 0
 
 
