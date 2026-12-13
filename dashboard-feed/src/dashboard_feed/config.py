@@ -1,0 +1,133 @@
+"""Validated settings loaded from config.yml."""
+
+import datetime
+import logging
+import re
+import sys
+from pathlib import Path
+from typing import Annotated
+from zoneinfo import ZoneInfo
+
+import yaml
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    StringConstraints,
+    ValidationError,
+    field_validator,
+)
+
+logger = logging.getLogger(__name__)
+
+Crs = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+
+_CLOCK_TIME = re.compile(r"(\d{1,2}):(\d{2})$")
+
+
+class _UnquotedClock(str):
+    """An HH:MM the YAML wrote without quotes (YAML 1.1 may read it as a base-60 number)."""
+
+
+class _ConfigLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
+    """SafeLoader that marks unquoted HH:MM scalars so the schedule can refuse them."""
+
+
+_ConfigLoader.add_implicit_resolver("!unquoted-clock", _CLOCK_TIME, list("0123456789"))
+
+
+def _construct_unquoted_clock(
+    loader: yaml.SafeLoader, node: yaml.ScalarNode
+) -> _UnquotedClock:
+    return _UnquotedClock(loader.construct_scalar(node))
+
+
+_ConfigLoader.add_constructor("!unquoted-clock", _construct_unquoted_clock)
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Tfl(_Strict):
+    """TfL API credentials."""
+
+    app_key: SecretStr
+
+
+class Rail(_Strict):
+    """National Rail Data Marketplace credentials."""
+
+    api_key: SecretStr
+
+
+class Schedule(_Strict):
+    """When the screen sleeps and how often it refreshes."""
+
+    sleep_start: datetime.time
+    sleep_end: datetime.time
+    refresh_seconds: int = Field(gt=0)
+
+    @field_validator("sleep_start", "sleep_end", mode="before")
+    @classmethod
+    def _time_must_be_a_quoted_clock_time(cls, value: object) -> datetime.time:
+        match = _CLOCK_TIME.fullmatch(value) if isinstance(value, str) else None
+        if (
+            isinstance(value, _UnquotedClock)
+            or match is None
+            or int(match[1]) > 23
+            or int(match[2]) > 59
+        ):
+            raise ValueError('use a quoted clock time such as "06:30"')
+        return datetime.time(int(match[1]), int(match[2]))
+
+
+class Direction(_Strict):
+    """One direction of travel at a station, and its destination CRS codes."""
+
+    label: str
+    destinations: list[Crs] = Field(min_length=1)
+
+
+class Board(_Strict):
+    """A rail station shown on the screen."""
+
+    name: str
+    crs: Crs
+    directions: list[Direction] = Field(min_length=2, max_length=2)
+
+
+class BusStop(_Strict):
+    """A bus or tram stop shown on the screen."""
+
+    naptan_id: str
+
+
+class Settings(_Strict):
+    """Everything config.yml holds."""
+
+    tfl: Tfl
+    rail: Rail
+    schedule: Schedule
+    boards: list[Board]
+    bus_stops: list[BusStop]
+    timezone: ZoneInfo = ZoneInfo("Europe/London")
+    terminus: dict[str, object] | None = None
+    weather: dict[str, object] | None = None
+    calendar: dict[str, object] | None = None
+
+
+def get_settings(config_file_path: str | Path) -> Settings:
+    """Load and validate config.yml."""
+    with open(config_file_path, encoding="utf-8") as config_file:
+        raw = yaml.load(
+            config_file, Loader=_ConfigLoader
+        )  # nosec B506 - SafeLoader subclass
+    try:
+        return Settings.model_validate(raw)
+    except ValidationError as error:
+        for problem in error.errors(include_input=False, include_url=False):
+            location = ".".join(str(part) for part in problem["loc"])
+            logger.critical("%s: %s", location, problem["msg"])
+        sys.exit(1)

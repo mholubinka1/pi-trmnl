@@ -1,0 +1,363 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "HUBEXA",
+  "modes": [
+    "bus",
+    "national-rail",
+    "tram"
+  ],
+  "icsCode": "1009995",
+  "stopType": "TransportInterchange",
+  "hubNaptanCode": "HUBEXA",
+  "lines": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "southern",
+      "name": "Southern",
+      "uri": "/Line/southern",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "tram",
+      "name": "Tram",
+      "uri": "/Line/tram",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    }
+  ],
+  "lineGroup": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "stationAtcoCode": "910GEXAMPLE",
+      "lineIdentifier": [
+        "southern"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "9400ZZEXAMP1",
+      "stationAtcoCode": "940GZZEXAMP",
+      "lineIdentifier": [
+        "tram"
+      ]
+    }
+  ],
+  "lineModeGroups": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+      "modeName": "national-rail",
+      "lineIdentifier": [
+        "southern"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+      "modeName": "tram",
+      "lineIdentifier": [
+        "tram"
+      ]
+    }
+  ],
+  "status": true,
+  "id": "HUBEXA",
+  "commonName": "Example",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "910GEXAMPLE",
+      "modes": [
+        "national-rail"
+      ],
+      "icsCode": "1009996",
+      "stopType": "NaptanRailStation",
+      "stationNaptan": "910GEXAMPLE",
+      "hubNaptanCode": "HUBEXA",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "southern",
+          "name": "Southern",
+          "uri": "/Line/southern",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "stationAtcoCode": "910GEXAMPLE",
+          "lineIdentifier": [
+            "southern"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "national-rail",
+          "lineIdentifier": [
+            "southern"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "910GEXAMPLE",
+      "commonName": "Example Rail Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "4900EXAMPLE0",
+          "indicator": "Entrance",
+          "modes": [],
+          "icsCode": "1009996",
+          "stopType": "NaptanRailEntrance",
+          "stationNaptan": "910GEXAMPLE",
+          "hubNaptanCode": "HUBEXA",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "4900EXAMPLE0",
+          "commonName": "Example Rail Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9100EXAMPLE",
+          "modes": [],
+          "icsCode": "1009996",
+          "stopType": "NaptanRailAccessArea",
+          "stationNaptan": "910GEXAMPLE",
+          "hubNaptanCode": "HUBEXA",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "9100EXAMPLE",
+          "commonName": "Example Rail Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9100EXAMPLE0",
+          "modes": [
+            "national-rail"
+          ],
+          "icsCode": "1009996",
+          "stopType": "NaptanRailAccessArea",
+          "stationNaptan": "910GEXAMPLE",
+          "hubNaptanCode": "HUBEXA",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "southern",
+              "name": "Southern",
+              "uri": "/Line/southern",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "stationAtcoCode": "910GEXAMPLE",
+              "lineIdentifier": [
+                "southern"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "national-rail",
+              "lineIdentifier": [
+                "southern"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "9100EXAMPLE0",
+          "commonName": "Example Rail Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZEXAMP",
+      "modes": [
+        "tram"
+      ],
+      "icsCode": "1009995",
+      "stopType": "NaptanMetroStation",
+      "stationNaptan": "940GZZEXAMP",
+      "hubNaptanCode": "HUBEXA",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "tram",
+          "name": "Tram",
+          "uri": "/Line/tram",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "9400ZZEXAMP1",
+          "stationAtcoCode": "940GZZEXAMP",
+          "lineIdentifier": [
+            "tram"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "tram",
+          "lineIdentifier": [
+            "tram"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "940GZZEXAMP",
+      "commonName": "Example Tram Stop",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "4900ZZEXAMP1",
+          "modes": [
+            "tram"
+          ],
+          "icsCode": "1009995",
+          "stopType": "NaptanMetroEntrance",
+          "stationNaptan": "940GZZEXAMP",
+          "hubNaptanCode": "HUBEXA",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "4900ZZEXAMP1",
+          "commonName": "Example",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZEXAMP",
+          "modes": [
+            "tram"
+          ],
+          "icsCode": "1009995",
+          "stopType": "NaptanMetroAccessArea",
+          "stationNaptan": "940GZZEXAMP",
+          "hubNaptanCode": "HUBEXA",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "9400ZZEXAMP",
+          "commonName": "Example Tram Stop",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZEXAMP1",
+          "modes": [
+            "tram"
+          ],
+          "icsCode": "1009995",
+          "stopType": "NaptanMetroPlatform",
+          "stationNaptan": "940GZZEXAMP",
+          "hubNaptanCode": "HUBEXA",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "tram",
+              "name": "Tram",
+              "uri": "/Line/tram",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "9400ZZEXAMP1",
+              "stationAtcoCode": "940GZZEXAMP",
+              "lineIdentifier": [
+                "tram"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "tram",
+              "lineIdentifier": [
+                "tram"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "9400ZZEXAMP1",
+          "commonName": "Example",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Westgate"
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

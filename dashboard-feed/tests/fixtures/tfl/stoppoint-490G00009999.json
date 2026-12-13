@@ -1,0 +1,233 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "490G00009999",
+  "modes": [
+    "bus"
+  ],
+  "icsCode": "1009999",
+  "stopType": "NaptanOnstreetBusCoachStopPair",
+  "stationNaptan": "490G00009999",
+  "lines": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "901",
+      "name": "901",
+      "uri": "/Line/901",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "902",
+      "name": "902",
+      "uri": "/Line/902",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    }
+  ],
+  "lineGroup": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490009999BA",
+      "stationAtcoCode": "490G00009999",
+      "lineIdentifier": [
+        "901",
+        "902"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490009999BB",
+      "stationAtcoCode": "490G00009999",
+      "lineIdentifier": [
+        "901",
+        "902"
+      ]
+    }
+  ],
+  "lineModeGroups": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+      "modeName": "bus",
+      "lineIdentifier": [
+        "901",
+        "902"
+      ]
+    }
+  ],
+  "status": true,
+  "id": "490G00009999",
+  "commonName": "Example Station",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490009999BA",
+      "indicator": "Stop BA",
+      "stopLetter": "BA",
+      "modes": [
+        "bus"
+      ],
+      "icsCode": "1009999",
+      "stopType": "NaptanPublicBusCoachTram",
+      "stationNaptan": "490G00009999",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "901",
+          "name": "901",
+          "uri": "/Line/901",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "902",
+          "name": "902",
+          "uri": "/Line/902",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490009999BA",
+          "stationAtcoCode": "490G00009999",
+          "lineIdentifier": [
+            "901",
+            "902"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "bus",
+          "lineIdentifier": [
+            "901",
+            "902"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "490009999BA",
+      "commonName": "Example Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "CompassPoint",
+          "sourceSystemKey": "Naptan490",
+          "value": "S"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "CountDown",
+          "value": "Northgate"
+        }
+      ],
+      "children": []
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490009999BB",
+      "indicator": "Stop BB",
+      "stopLetter": "BB",
+      "modes": [
+        "bus"
+      ],
+      "icsCode": "1009999",
+      "stopType": "NaptanPublicBusCoachTram",
+      "stationNaptan": "490G00009999",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "901",
+          "name": "901",
+          "uri": "/Line/901",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "902",
+          "name": "902",
+          "uri": "/Line/902",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490009999BB",
+          "stationAtcoCode": "490G00009999",
+          "lineIdentifier": [
+            "901",
+            "902"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "bus",
+          "lineIdentifier": [
+            "901",
+            "902"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "490009999BB",
+      "commonName": "Example Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "CompassPoint",
+          "sourceSystemKey": "Naptan490",
+          "value": "N"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "CountDown",
+          "value": "Southgate"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.SearchResponse, Tfl.Api.Presentation.Entities",
+  "query": "Example",
+  "total": 4,
+  "matches": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1009995",
+      "modes": [
+        "bus",
+        "national-rail",
+        "tram"
+      ],
+      "id": "HUBEXA",
+      "name": "Example"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1009999",
+      "topMostParentId": "490G00009999",
+      "modes": [
+        "bus"
+      ],
+      "id": "490G00009999",
+      "name": "Example Station"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1009998",
+      "topMostParentId": "490G00009998",
+      "modes": [
+        "bus"
+      ],
+      "id": "490G00009998",
+      "name": "Example Avenue"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.MatchedStop, Tfl.Api.Presentation.Entities",
+      "icsId": "1009997",
+      "topMostParentId": "490G00009997",
+      "modes": [
+        "bus"
+      ],
+      "id": "490G00009997",
+      "name": "Example Road"
+    }
+  ]
+}

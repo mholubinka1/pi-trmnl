@@ -1,9 +1,9 @@
 import logging
 
 import pytest
+from conftest import VALID_CONFIG, StartFeed
 
 import dashboard_feed
-from dashboard_feed.__main__ import main
 
 
 def test_dashboard_feed_reports_its_installed_version() -> None:
@@ -11,9 +11,9 @@ def test_dashboard_feed_reports_its_installed_version() -> None:
 
 
 def test_dashboard_feed_logs_its_version_when_it_starts(
-    caplog: pytest.LogCaptureFixture,
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
 ) -> None:
     with caplog.at_level(logging.INFO):
-        main()
+        start_feed(VALID_CONFIG)
 
     assert "dashboard-feed 0.1.0" in caplog.text
