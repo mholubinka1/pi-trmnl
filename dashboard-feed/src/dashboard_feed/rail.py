@@ -17,7 +17,7 @@ BOARD_URL = (
     "/LDBWS/api/20220120/GetDepBoardWithDetails/{crs}"
 )
 BOARD_DEADLINE_SECONDS = 15
-_ETD_CLOCK = re.compile(r"\d{2}:\d{2}")
+_CLOCK = re.compile(r"\d{2}:\d{2}")
 
 
 def _status(service: dict[str, Any]) -> tuple[str, str | None]:
@@ -27,7 +27,7 @@ def _status(service: dict[str, Any]) -> tuple[str, str | None]:
         return "cancelled", None
     if etd == "On time":
         return "on_time", None
-    if _ETD_CLOCK.fullmatch(etd):
+    if _CLOCK.fullmatch(etd):
         return "late", etd
     if etd == "Delayed":
         return "delayed", None
@@ -35,12 +35,26 @@ def _status(service: dict[str, Any]) -> tuple[str, str | None]:
 
 
 def _departure(service: dict[str, Any]) -> dict[str, Any]:
+    """A departure in the schema's shape. Raises ValueError on a scheduled time,
+    platform or destination the schema would refuse, so the board's boundary marks
+    it unavailable."""
     status, expected = _status(service)
+    scheduled = service["std"]
+    platform = service.get("platform")
+    destinations = [place["locationName"] for place in service["destination"]]
+    if (
+        not isinstance(scheduled, str)
+        or not _CLOCK.fullmatch(scheduled)
+        or not (platform is None or isinstance(platform, str))
+        or not destinations
+        or not all(isinstance(name, str) for name in destinations)
+    ):
+        raise ValueError("departure does not fit the schema")
     return {
-        "scheduled": service["std"],
+        "scheduled": scheduled,
         "expected": expected,
-        "platform": service.get("platform"),
-        "destinations": [place["locationName"] for place in service["destination"]],
+        "platform": platform,
+        "destinations": destinations,
         "status": status,
     }
 
@@ -82,7 +96,11 @@ async def fetch_board(
                 BOARD_URL.format(crs=board.crs), headers={"x-apikey": api_key}
             )
             response.raise_for_status()
-            services = response.json().get("trainServices") or []
+            services = response.json().get("trainServices")
+            if services is None:  # LDBWS leaves the key out when nothing departs
+                services = []
+            elif not isinstance(services, list):
+                raise ValueError("trainServices is not a list")
             directions = _split(board, services)
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.

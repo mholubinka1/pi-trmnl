@@ -211,6 +211,13 @@ def answers(status: int, content: bytes = b"") -> RailReply:
     return lambda _: httpx.Response(status, content=content)
 
 
+def a_board_whose_first_service_has(**fields: object) -> RailReply:
+    """QXA's recorded board with fields of its first (northbound) service replaced."""
+    board = json.loads((RAIL_FIXTURES / "board-QXA.json").read_text())
+    board["trainServices"][0].update(fields)
+    return answers(200, json.dumps(board).encode())
+
+
 @pytest.mark.parametrize(
     "failure",
     [
@@ -220,6 +227,21 @@ def answers(status: int, content: bytes = b"") -> RailReply:
         pytest.param(answers(200, b"<html>not json"), id="bad JSON"),
         pytest.param(answers(200, b"[]"), id="wrong shape"),
         pytest.param(answers(200, b"[" * 100_000), id="too deeply nested"),
+        pytest.param(answers(200, b'{"trainServices": {}}'), id="services not a list"),
+        pytest.param(a_board_whose_first_service_has(std=None), id="no scheduled time"),
+        pytest.param(
+            a_board_whose_first_service_has(std="8:04"), id="malformed scheduled time"
+        ),
+        pytest.param(
+            a_board_whose_first_service_has(destination=[{"locationName": None}]),
+            id="unnamed destination",
+        ),
+        pytest.param(
+            a_board_whose_first_service_has(platform=7), id="numeric platform"
+        ),
+        pytest.param(
+            a_board_whose_first_service_has(destination=[]), id="no destination"
+        ),
     ],
 )
 def test_one_failing_station_leaves_the_other_boards_intact(
