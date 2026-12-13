@@ -1,5 +1,9 @@
 # Tooling, CI and deploy-by-git for pi-trmnl
 
+> **Superseded in part:** the git-clone deploy described below (Problem Statement, Solution, stories 11–12, and
+> the Pi and README decisions) was replaced by `chore/deploy-compose-files-by-scp`. The Pi holds copied deploy
+> files, not a git clone.
+
 ## Problem Statement
 
 pi-trmnl is about to gain its first application code: the **dashboard-feed** service. Today the repo has no
@@ -37,9 +41,11 @@ and CI must pass. The Pi's `~/pi-trmnl` becomes a git clone, so deploying is `gi
    base image, so that pins stay current.
 10. As the repo owner, I want `main` to require a PR and green CI once this merges, so that nothing unchecked
     lands.
-11. As the operator, I want `~/pi-trmnl` on the Pi to be a git clone, with `.env` and the rest of the deployment
+11. *(Superseded by `chore/deploy-compose-files-by-scp`: the Pi holds copied deploy files, not a git clone.)*
+    As the operator, I want `~/pi-trmnl` on the Pi to be a git clone, with `.env` and the rest of the deployment
     kept, so that a deploy is `git pull`.
-12. As the operator, I want the README Deploy and Update sections to describe the git-based flow and the
+12. *(Superseded by `chore/deploy-compose-files-by-scp`.)*
+    As the operator, I want the README Deploy and Update sections to describe the git-based flow and the
     developer set-up, so that the docs match the Pi.
 
 ## Implementation Decisions

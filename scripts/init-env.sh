@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Create .env from .env.example with freshly generated secrets, in the repo checkout on the SD card with
+# Create .env from .env.example with freshly generated secrets, in ~/pi-trmnl on the SD card with
 # mode 600 (pi-media is NTFS and cannot keep it private). Refuses to overwrite an existing one, because
 # changing DATABASE_PASSWORD/KEYVALUE_PASSWORD after first start locks Terminus out of its data.
 set -euo pipefail

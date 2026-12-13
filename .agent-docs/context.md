@@ -23,3 +23,11 @@ _Avoid_: night mode, off hours
 **Board**:
 One block of departures on the screen: a rail station's direction, the tram stop, or a bus stop. Each board fails or goes stale independently.
 _Avoid_: panel, widget, tile
+
+**Deploy files**:
+The only repo files the Pi holds, in `~/pi-trmnl`: `docker-compose.yml`, `.env.example` and `scripts/`. The Pi has no git checkout.
+_Avoid_: the checkout, the clone, the repo on the Pi
+
+**Reference copy**:
+pi-desktop's hand-synced copy of this repo's `docker-compose.yml`, kept for its inventory of the Pi's services and never run. This repo's file is the source of truth.
+_Avoid_: mirror, deployed compose

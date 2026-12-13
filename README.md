@@ -7,7 +7,7 @@ old Kindle.
 | | |
 |---|---|
 | Web UI / device API | <http://192.168.0.10:2300> |
-| Deployed at | `~/pi-trmnl` on the Pi |
+| Deployed at | `~/pi-trmnl` on the Pi (deploy files and `.env` only, no git checkout; see [Deploy](#deploy)) |
 | Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue` (see [Containers](#containers)) |
 | Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
 
@@ -26,7 +26,8 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 ## Files
 
 - `docker-compose.yml` – the stack, adapted from upstream's `compose.yml` (pinned version, no DB ports, smaller
-  memory limits, data and logs on pi-media).
+  memory limits, data and logs on pi-media). pi-desktop keeps a hand-synced reference copy that is never run (see
+  [Deploy](#deploy)).
 - `.env.example` – settings template. The real `.env` holds secrets, lives on the SD card at `~/pi-trmnl/.env` (mode 600) and is git-ignored.
 - `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL and uploads disk images + fstab entries.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
@@ -34,7 +35,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 
 ## Storage layout
 
-Nothing but the repo checkout and a small font cache is on the SD card. Everything else is under
+Nothing but the deploy files and `.env` in `~/pi-trmnl` and a small font cache is on the SD card. Everything else is under
 `TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus`, following the same `containers/<name>/` convention as
 the other containers on the Pi:
 
@@ -81,11 +82,28 @@ Still on the SD card:
 
 ## Deploy
 
-From this repo on your Mac:
+The Pi holds only the deploy files: `docker-compose.yml`, `.env.example` and `scripts/`. There's no git checkout
+there. Copy them from your Mac once they match `origin/main` exactly. This never touches the Pi's `.env`:
 
 ```bash
-rsync -av --exclude .git --exclude .env --exclude backups --exclude .agent-docs ./ pi@pi-desktop:~/pi-trmnl/
+ssh pi@pi-desktop 'mkdir -p ~/pi-trmnl'   # first time only; quoted so ~ expands on the Pi
+git fetch &&
+  test -z "$(git diff origin/main -- docker-compose.yml .env.example scripts)" &&
+  test -z "$(git status --short --ignored scripts)" &&
+  scp -p docker-compose.yml .env.example pi@pi-desktop:~/pi-trmnl/ &&
+  scp -rp scripts pi@pi-desktop:~/pi-trmnl/ &&
+  echo "Deploy files copied"
 ```
+
+scp copies your working tree, not a commit. The two `test -z` checks stop the copy if anything isn't on
+`origin/main`: local edits, unpushed commits, or ignored files such as `.DS_Store`. If `Deploy files copied`
+isn't printed, run `git diff origin/main -- docker-compose.yml .env.example scripts` and
+`git status --short --ignored scripts` to see why. `-p` keeps the scripts executable. scp never deletes, so if
+a script is removed or renamed here, delete the old copy from `~/pi-trmnl/scripts` by hand.
+
+This repo's `docker-compose.yml` is the source of truth. pi-desktop keeps a reference copy at
+`docker/terminus/docker-compose.yml` for its inventory of the Pi's services. Copy any compose change there by hand.
+That copy is never run: the containers belong to the compose project in `~/pi-trmnl`.
 
 On the Pi, first time only:
 
@@ -103,7 +121,7 @@ Then open <http://192.168.0.10:2300> and create the first account (the first acc
 
 1. Pick a release from <https://github.com/usetrmnl/byos_hanami/releases> and read its notes.
 2. Back up (below).
-3. Set `TERMINUS_VERSION` in `.env` on the Pi (and in `.env.example` here, then commit).
+3. Set `TERMINUS_VERSION` in `.env` on the Pi (and in `.env.example` here, then merge it to main).
 4. Apply it:
 
 ```bash
@@ -113,7 +131,8 @@ cd ~/pi-trmnl && docker compose pull && docker compose up -d
 Database migrations run automatically when the `web` container starts. Watchtower on this Pi only updates
 labelled containers, so it leaves Terminus alone.
 
-If `docker-compose.yml` changed in the repo, rsync it over first (see Deploy).
+If any deploy file changed in the repo, copy the changed deploy files over with scp first (see Deploy). If
+`docker-compose.yml` changed, update pi-desktop's reference copy too.
 
 ## Backup and restore
 

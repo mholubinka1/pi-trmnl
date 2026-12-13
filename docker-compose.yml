@@ -11,6 +11,8 @@
 #   - web/worker only log to stdout, so their Docker logs are capped to keep SD card writes small
 #   - no init-certificates job: custom CA certificates (CERTIFICATE_URLS) aren't needed here
 #   - fixed container names that say what each one does
+# This file is the source of truth. pi-desktop keeps a reference copy at docker/terminus/docker-compose.yml:
+# sync it by hand, and never run that copy. The Pi runs this stack from ~/pi-trmnl (see README "Deploy").
 name: "terminus"
 
 x-logging: &logging
