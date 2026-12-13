@@ -12,6 +12,7 @@ SEARCHES = {
     "Example / Station": "search-example-station.json",
     "Example": "search-example.json",
     "Nowhere": "search-nowhere.json",
+    "Wimbledon": "search-wimbledon.json",
 }
 
 STOP_POINTS = {
@@ -19,6 +20,7 @@ STOP_POINTS = {
     "/StopPoint/490G00009998": "stoppoint-490G00009998.json",
     "/StopPoint/490G00009997": "stoppoint-490G00009997.json",
     "/StopPoint/HUBEXA": "stoppoint-HUBEXA.json",
+    "/StopPoint/HUBWIM": "stoppoint-HUBWIM.json",
 }
 
 
@@ -102,3 +104,18 @@ def test_find_stop_searches_a_name_containing_a_slash(
     # Then TfL is asked for that name and its stops are listed
     assert exit_code == 0
     line_for("490009999BA", lines)
+
+
+def test_find_stop_lists_an_interchanges_tram_stop_but_not_its_underground_station(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Given recorded TfL results for "Wimbledon", an interchange holding both a tram
+    # stop and an Underground station (trimmed to the interchange, coordinates removed)
+    # When the operator runs find-stop "Wimbledon"
+    exit_code, lines = find_stop("Wimbledon", capsys)
+
+    # Then the tram stop is listed and the Underground station, whose id tram
+    # arrivals cannot use, is not
+    assert exit_code == 0
+    line_for("940GZZCRWMB", lines)
+    assert not [line for line in lines if "940GZZLUWIM" in line]

@@ -12,11 +12,13 @@ TFL_API = "https://api.tfl.gov.uk"
 NAPTAN_API = "https://naptan.api.dft.gov.uk"
 _NAPTAN_NS = "{http://www.naptan.org.uk/}"
 _STOP_TYPES = {"NaptanPublicBusCoachTram", "NaptanMetroStation"}
+_MODES = {"bus", "tram"}
 
 
 def _bus_stops(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
     """Yield every bus stop and tram station in a StopPoint tree."""
-    if node.get("stopType") in _STOP_TYPES:
+    # Underground and DLR stations are metro stations too: keep only bus and tram.
+    if node.get("stopType") in _STOP_TYPES and _MODES & set(node.get("modes", [])):
         yield node
     for child in node.get("children", []):
         yield from _bus_stops(child)

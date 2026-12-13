@@ -34,8 +34,8 @@ def main(
         try:
             return lookup(args.name, transport)
         except httpx.HTTPError as error:
-            # str(error) of a status error spans two lines; keep the message to one.
-            reason = str(error).splitlines()[0] or type(error).__name__
+            # str(error) of a status error spans two lines and a timeout's is empty.
+            reason = next(iter(str(error).splitlines()), "") or type(error).__name__
             print(f"{service} request failed: {reason}", file=sys.stderr)
             return 1
     logging.basicConfig(level=logging.INFO)

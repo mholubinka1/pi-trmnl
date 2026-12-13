@@ -1,0 +1,1592 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "HUBWIM",
+  "modes": [
+    "bus",
+    "national-rail",
+    "tram",
+    "tube"
+  ],
+  "icsCode": "1000272",
+  "stopType": "TransportInterchange",
+  "hubNaptanCode": "HUBWIM",
+  "lines": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "156",
+      "name": "156",
+      "uri": "/Line/156",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "200",
+      "name": "200",
+      "uri": "/Line/200",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "493",
+      "name": "493",
+      "uri": "/Line/493",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "93",
+      "name": "93",
+      "uri": "/Line/93",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "district",
+      "name": "District",
+      "uri": "/Line/district",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "n87",
+      "name": "N87",
+      "uri": "/Line/n87",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "south-western-railway",
+      "name": "South Western Railway",
+      "uri": "/Line/south-western-railway",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "thameslink",
+      "name": "Thameslink",
+      "uri": "/Line/thameslink",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+      "id": "tram",
+      "name": "Tram",
+      "uri": "/Line/tram",
+      "type": "Line",
+      "crowding": {
+        "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+      },
+      "routeType": "Unknown",
+      "status": "Unknown"
+    }
+  ],
+  "lineGroup": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490014734A",
+      "stationAtcoCode": "490G000930",
+      "lineIdentifier": [
+        "156",
+        "493",
+        "n87"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490014734B",
+      "stationAtcoCode": "490G000930",
+      "lineIdentifier": [
+        "156",
+        "493",
+        "n87"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490014734R",
+      "stationAtcoCode": "490G00014734",
+      "lineIdentifier": [
+        "200",
+        "493",
+        "93"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490014734S",
+      "stationAtcoCode": "490G00014734",
+      "lineIdentifier": [
+        "200",
+        "493",
+        "93"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490014738J",
+      "stationAtcoCode": "490G00014738",
+      "lineIdentifier": [
+        "200"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "490014738K",
+      "stationAtcoCode": "490G00014738",
+      "lineIdentifier": [
+        "200"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "stationAtcoCode": "940GZZLUWIM",
+      "lineIdentifier": [
+        "district"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "stationAtcoCode": "910GWDON",
+      "lineIdentifier": [
+        "south-western-railway"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "stationAtcoCode": "910GWIMBLDN",
+      "lineIdentifier": [
+        "thameslink"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+      "naptanIdReference": "9400ZZCRWMB1",
+      "stationAtcoCode": "940GZZCRWMB",
+      "lineIdentifier": [
+        "tram"
+      ]
+    }
+  ],
+  "lineModeGroups": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+      "modeName": "bus",
+      "lineIdentifier": [
+        "156",
+        "200",
+        "493",
+        "93",
+        "n87"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+      "modeName": "tube",
+      "lineIdentifier": [
+        "district"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+      "modeName": "national-rail",
+      "lineIdentifier": [
+        "south-western-railway",
+        "thameslink"
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+      "modeName": "tram",
+      "lineIdentifier": [
+        "tram"
+      ]
+    }
+  ],
+  "status": true,
+  "id": "HUBWIM",
+  "commonName": "Wimbledon",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490G00014734",
+      "modes": [
+        "bus"
+      ],
+      "icsCode": "1014734",
+      "stopType": "NaptanOnstreetBusCoachStopPair",
+      "stationNaptan": "490G00014734",
+      "hubNaptanCode": "HUBWIM",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "200",
+          "name": "200",
+          "uri": "/Line/200",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "493",
+          "name": "493",
+          "uri": "/Line/493",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "93",
+          "name": "93",
+          "uri": "/Line/93",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490014734R",
+          "stationAtcoCode": "490G00014734",
+          "lineIdentifier": [
+            "200",
+            "493",
+            "93"
+          ]
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490014734S",
+          "stationAtcoCode": "490G00014734",
+          "lineIdentifier": [
+            "200",
+            "493",
+            "93"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "bus",
+          "lineIdentifier": [
+            "200",
+            "493",
+            "93"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "490G00014734",
+      "commonName": "Wimbledon Hill Road",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490014734R",
+          "indicator": "Stop R",
+          "stopLetter": "R",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1014734",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G00014734",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "200",
+              "name": "200",
+              "uri": "/Line/200",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "493",
+              "name": "493",
+              "uri": "/Line/493",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "93",
+              "name": "93",
+              "uri": "/Line/93",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "490014734R",
+              "stationAtcoCode": "490G00014734",
+              "lineIdentifier": [
+                "200",
+                "493",
+                "93"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "bus",
+              "lineIdentifier": [
+                "200",
+                "493",
+                "93"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "490014734R",
+          "commonName": "Wimbledon Hill Road",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "W"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Southfields, Putney Heath Or Raynes Park"
+            }
+          ],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490014734S",
+          "indicator": "Stop S",
+          "stopLetter": "S",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1014734",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G00014734",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "200",
+              "name": "200",
+              "uri": "/Line/200",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "493",
+              "name": "493",
+              "uri": "/Line/493",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "93",
+              "name": "93",
+              "uri": "/Line/93",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "490014734S",
+              "stationAtcoCode": "490G00014734",
+              "lineIdentifier": [
+                "200",
+                "493",
+                "93"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "bus",
+              "lineIdentifier": [
+                "200",
+                "493",
+                "93"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "490014734S",
+          "commonName": "Wimbledon Hill Road",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "E"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "South Wimbledon, Colliers Wood Or Tooting"
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490G00014738",
+      "modes": [
+        "bus"
+      ],
+      "icsCode": "1014738",
+      "stopType": "NaptanOnstreetBusCoachStopPair",
+      "stationNaptan": "490G00014738",
+      "hubNaptanCode": "HUBWIM",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "200",
+          "name": "200",
+          "uri": "/Line/200",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490014738J",
+          "stationAtcoCode": "490G00014738",
+          "lineIdentifier": [
+            "200"
+          ]
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490014738K",
+          "stationAtcoCode": "490G00014738",
+          "lineIdentifier": [
+            "200"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "bus",
+          "lineIdentifier": [
+            "200"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "490G00014738",
+      "commonName": "Wimbledon Police Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490014738J",
+          "indicator": "Stop J",
+          "stopLetter": "J",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1014738",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G00014738",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "200",
+              "name": "200",
+              "uri": "/Line/200",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "490014738J",
+              "stationAtcoCode": "490G00014738",
+              "lineIdentifier": [
+                "200"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "bus",
+              "lineIdentifier": [
+                "200"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "490014738J",
+          "commonName": "Wimbledon Police Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "N"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Colliers Wood"
+            }
+          ],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490014738K",
+          "indicator": "Stop K",
+          "stopLetter": "K",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1014738",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G00014738",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "200",
+              "name": "200",
+              "uri": "/Line/200",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "490014738K",
+              "stationAtcoCode": "490G00014738",
+              "lineIdentifier": [
+                "200"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "bus",
+              "lineIdentifier": [
+                "200"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "490014738K",
+          "commonName": "Wimbledon Police Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "S"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Wimbledon Village"
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490G000930",
+      "modes": [
+        "bus"
+      ],
+      "icsCode": "1019043",
+      "stopType": "NaptanOnstreetBusCoachStopPair",
+      "stationNaptan": "490G000930",
+      "hubNaptanCode": "HUBWIM",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "156",
+          "name": "156",
+          "uri": "/Line/156",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "493",
+          "name": "493",
+          "uri": "/Line/493",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "n87",
+          "name": "N87",
+          "uri": "/Line/n87",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490014734A",
+          "stationAtcoCode": "490G000930",
+          "lineIdentifier": [
+            "156",
+            "493",
+            "n87"
+          ]
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "490014734B",
+          "stationAtcoCode": "490G000930",
+          "lineIdentifier": [
+            "156",
+            "493",
+            "n87"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "bus",
+          "lineIdentifier": [
+            "156",
+            "493",
+            "n87"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "490G000930",
+      "commonName": "Alexandra Road / Wimbledon Stn",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490014734A",
+          "indicator": "Stop A",
+          "stopLetter": "A",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1019043",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G000930",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "156",
+              "name": "156",
+              "uri": "/Line/156",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "493",
+              "name": "493",
+              "uri": "/Line/493",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "n87",
+              "name": "N87",
+              "uri": "/Line/n87",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "490014734A",
+              "stationAtcoCode": "490G000930",
+              "lineIdentifier": [
+                "156",
+                "493",
+                "n87"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "bus",
+              "lineIdentifier": [
+                "156",
+                "493",
+                "n87"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "490014734A",
+          "commonName": "Alexandra Road / Wimbledon Stn",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "N"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Southfields Or Tooting"
+            }
+          ],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "490014734B",
+          "indicator": "Stop B",
+          "stopLetter": "B",
+          "modes": [
+            "bus"
+          ],
+          "icsCode": "1019043",
+          "stopType": "NaptanPublicBusCoachTram",
+          "stationNaptan": "490G000930",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "156",
+              "name": "156",
+              "uri": "/Line/156",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "493",
+              "name": "493",
+              "uri": "/Line/493",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "n87",
+              "name": "N87",
+              "uri": "/Line/n87",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "490014734B",
+              "stationAtcoCode": "490G000930",
+              "lineIdentifier": [
+                "156",
+                "493",
+                "n87"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "bus",
+              "lineIdentifier": [
+                "156",
+                "493",
+                "n87"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "490014734B",
+          "commonName": "Alexandra Road / Wimbledon Stn",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "CompassPoint",
+              "sourceSystemKey": "Naptan490",
+              "value": "S"
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Wimbledon Village"
+            }
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "910GWDON",
+      "modes": [
+        "national-rail"
+      ],
+      "icsCode": "1000272",
+      "stopType": "NaptanRailStation",
+      "stationNaptan": "910GWDON",
+      "hubNaptanCode": "HUBWIM",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "south-western-railway",
+          "name": "South Western Railway",
+          "uri": "/Line/south-western-railway",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "stationAtcoCode": "910GWDON",
+          "lineIdentifier": [
+            "south-western-railway"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "national-rail",
+          "lineIdentifier": [
+            "south-western-railway"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "910GWDON",
+      "commonName": "Wimbledon Rail Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9100WDON",
+          "modes": [],
+          "icsCode": "1000272",
+          "stopType": "NaptanRailAccessArea",
+          "stationNaptan": "910GWDON",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "9100WDON",
+          "commonName": "Wimbledon Rail Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9100WDON1",
+          "modes": [
+            "national-rail"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanRailAccessArea",
+          "stationNaptan": "910GWDON",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "south-western-railway",
+              "name": "South Western Railway",
+              "uri": "/Line/south-western-railway",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "stationAtcoCode": "910GWDON",
+              "lineIdentifier": [
+                "south-western-railway"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "national-rail",
+              "lineIdentifier": [
+                "south-western-railway"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "9100WDON1",
+          "commonName": "Wimbledon Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9100WDON2",
+          "modes": [
+            "national-rail"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanRailAccessArea",
+          "stationNaptan": "910GWDON",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "south-western-railway",
+              "name": "South Western Railway",
+              "uri": "/Line/south-western-railway",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "stationAtcoCode": "910GWDON",
+              "lineIdentifier": [
+                "south-western-railway"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "national-rail",
+              "lineIdentifier": [
+                "south-western-railway"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "9100WDON2",
+          "commonName": "Wimbledon Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "910GWIMBLDN",
+          "modes": [
+            "national-rail"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanRailStation",
+          "stationNaptan": "910GWIMBLDN",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "thameslink",
+              "name": "Thameslink",
+              "uri": "/Line/thameslink",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "stationAtcoCode": "910GWIMBLDN",
+              "lineIdentifier": [
+                "thameslink"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "national-rail",
+              "lineIdentifier": [
+                "thameslink"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "910GWIMBLDN",
+          "commonName": "Wimbledon Rail Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+              "naptanId": "4900WIMBLDN1",
+              "indicator": "Entrance",
+              "modes": [],
+              "icsCode": "1000272",
+              "stopType": "NaptanRailEntrance",
+              "stationNaptan": "910GWIMBLDN",
+              "hubNaptanCode": "HUBWIM",
+              "lines": [],
+              "lineGroup": [],
+              "lineModeGroups": [],
+              "status": true,
+              "id": "4900WIMBLDN1",
+              "commonName": "Wimbledon Station",
+              "placeType": "StopPoint",
+              "additionalProperties": [],
+              "children": []
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+              "naptanId": "4900WIMBLDN2",
+              "indicator": "Entrance",
+              "modes": [],
+              "icsCode": "1000272",
+              "stopType": "NaptanRailEntrance",
+              "stationNaptan": "910GWIMBLDN",
+              "hubNaptanCode": "HUBWIM",
+              "lines": [],
+              "lineGroup": [],
+              "lineModeGroups": [],
+              "status": true,
+              "id": "4900WIMBLDN2",
+              "commonName": "Wimbledon Station",
+              "placeType": "StopPoint",
+              "additionalProperties": [],
+              "children": []
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+              "naptanId": "9100WIMBLDN",
+              "modes": [],
+              "icsCode": "1000272",
+              "stopType": "NaptanRailAccessArea",
+              "stationNaptan": "910GWIMBLDN",
+              "hubNaptanCode": "HUBWIM",
+              "lines": [],
+              "lineGroup": [],
+              "lineModeGroups": [],
+              "status": true,
+              "id": "9100WIMBLDN",
+              "commonName": "Wimbledon Rail Station",
+              "placeType": "StopPoint",
+              "additionalProperties": [],
+              "children": []
+            },
+            {
+              "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+              "naptanId": "9100WIMBLDN1",
+              "modes": [
+                "national-rail"
+              ],
+              "icsCode": "1000272",
+              "stopType": "NaptanRailAccessArea",
+              "stationNaptan": "910GWIMBLDN",
+              "hubNaptanCode": "HUBWIM",
+              "lines": [
+                {
+                  "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+                  "id": "thameslink",
+                  "name": "Thameslink",
+                  "uri": "/Line/thameslink",
+                  "type": "Line",
+                  "crowding": {
+                    "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+                  },
+                  "routeType": "Unknown",
+                  "status": "Unknown"
+                }
+              ],
+              "lineGroup": [
+                {
+                  "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+                  "stationAtcoCode": "910GWIMBLDN",
+                  "lineIdentifier": [
+                    "thameslink"
+                  ]
+                }
+              ],
+              "lineModeGroups": [
+                {
+                  "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+                  "modeName": "national-rail",
+                  "lineIdentifier": [
+                    "thameslink"
+                  ]
+                }
+              ],
+              "status": true,
+              "id": "9100WIMBLDN1",
+              "commonName": "Wimbledon Station",
+              "placeType": "StopPoint",
+              "additionalProperties": [],
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZCRWMB",
+      "modes": [
+        "tram"
+      ],
+      "icsCode": "1000272",
+      "stopType": "NaptanMetroStation",
+      "stationNaptan": "940GZZCRWMB",
+      "hubNaptanCode": "HUBWIM",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "tram",
+          "name": "Tram",
+          "uri": "/Line/tram",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "naptanIdReference": "9400ZZCRWMB1",
+          "stationAtcoCode": "940GZZCRWMB",
+          "lineIdentifier": [
+            "tram"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "tram",
+          "lineIdentifier": [
+            "tram"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "940GZZCRWMB",
+      "commonName": "Wimbledon Tram Stop",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZCRWMB",
+          "modes": [
+            "tram"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanMetroAccessArea",
+          "stationNaptan": "940GZZCRWMB",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "9400ZZCRWMB",
+          "commonName": "Wimbledon Tram Stop",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZCRWMB1",
+          "modes": [
+            "tram"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanMetroPlatform",
+          "stationNaptan": "940GZZCRWMB",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "tram",
+              "name": "Tram",
+              "uri": "/Line/tram",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "naptanIdReference": "9400ZZCRWMB1",
+              "stationAtcoCode": "940GZZCRWMB",
+              "lineIdentifier": [
+                "tram"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "tram",
+              "lineIdentifier": [
+                "tram"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "9400ZZCRWMB1",
+          "commonName": "Wimbledon",
+          "placeType": "StopPoint",
+          "additionalProperties": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+              "category": "Direction",
+              "key": "Towards",
+              "sourceSystemKey": "CountDown",
+              "value": "Mitcham Junction / Croydon"
+            }
+          ],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZCRWMB2",
+          "modes": [
+            "tram"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanMetroPlatform",
+          "stationNaptan": "940GZZCRWMB",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "9400ZZCRWMB2",
+          "commonName": "Wimbledon Tram Stop",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "940GZZLUWIM",
+      "modes": [
+        "tube"
+      ],
+      "icsCode": "1000272",
+      "stopType": "NaptanMetroStation",
+      "stationNaptan": "940GZZLUWIM",
+      "hubNaptanCode": "HUBWIM",
+      "lines": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+          "id": "district",
+          "name": "District",
+          "uri": "/Line/district",
+          "type": "Line",
+          "crowding": {
+            "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+          },
+          "routeType": "Unknown",
+          "status": "Unknown"
+        }
+      ],
+      "lineGroup": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+          "stationAtcoCode": "940GZZLUWIM",
+          "lineIdentifier": [
+            "district"
+          ]
+        }
+      ],
+      "lineModeGroups": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+          "modeName": "tube",
+          "lineIdentifier": [
+            "district"
+          ]
+        }
+      ],
+      "status": true,
+      "id": "940GZZLUWIM",
+      "commonName": "Wimbledon Underground Station",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZLUWIM",
+          "modes": [
+            "tube"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanMetroAccessArea",
+          "stationNaptan": "940GZZLUWIM",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [],
+          "lineGroup": [],
+          "lineModeGroups": [],
+          "status": true,
+          "id": "9400ZZLUWIM",
+          "commonName": "Wimbledon Underground Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        },
+        {
+          "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+          "naptanId": "9400ZZLUWIM1",
+          "modes": [
+            "tube"
+          ],
+          "icsCode": "1000272",
+          "stopType": "NaptanMetroPlatform",
+          "stationNaptan": "940GZZLUWIM",
+          "hubNaptanCode": "HUBWIM",
+          "lines": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.Identifier, Tfl.Api.Presentation.Entities",
+              "id": "district",
+              "name": "District",
+              "uri": "/Line/district",
+              "type": "Line",
+              "crowding": {
+                "$type": "Tfl.Api.Presentation.Entities.Crowding, Tfl.Api.Presentation.Entities"
+              },
+              "routeType": "Unknown",
+              "status": "Unknown"
+            }
+          ],
+          "lineGroup": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineGroup, Tfl.Api.Presentation.Entities",
+              "stationAtcoCode": "940GZZLUWIM",
+              "lineIdentifier": [
+                "district"
+              ]
+            }
+          ],
+          "lineModeGroups": [
+            {
+              "$type": "Tfl.Api.Presentation.Entities.LineModeGroup, Tfl.Api.Presentation.Entities",
+              "modeName": "tube",
+              "lineIdentifier": [
+                "district"
+              ]
+            }
+          ],
+          "status": true,
+          "id": "9400ZZLUWIM1",
+          "commonName": "Wimbledon Underground Station",
+          "placeType": "StopPoint",
+          "additionalProperties": [],
+          "children": []
+        }
+      ]
+    }
+  ]
+}
