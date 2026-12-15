@@ -66,10 +66,15 @@ and publishes it to Docker Hub from main.
   and returns a typed board or a `SourceError`; it never raises past its boundary.
 - **Clock**: a `Clock` protocol (now in the configured timezone) injected everywhere. There are no direct
   `datetime.now()` calls.
-- **Fetch model**: fetch on request, through a per-source cache with a 30 s TTL for transport. Concurrent
-  requests share one in-flight refresh. Inside the quiet window (sleep start until 10 minutes before sleep end)
-  the feed serves the last result flagged `asleep: true` and makes no calls. This settles the plan's ambiguity
-  between "fetch when asked" and "a feed schedule".
+- **Fetch model**: fetch on request, through one cache for the whole refresh with a 60 s TTL counted from the
+  refresh's start, so no 60 s span holds more than one refresh (#12; the 30 s first planned allowed two a
+  minute). Concurrent requests share one refresh behind a lock. Failures are cached too, so a failing source
+  is retried a minute later. Each source keeps its last success time. Bus and tram minutes are worked out
+  per request, so they count down between refreshes. Inside the quiet window (sleep start until 10 minutes
+  before sleep end, in local wall time) the feed serves the last result flagged `asleep: true` and makes no
+  calls. Asleep, minutes keep counting down and an arrival over 2 minutes past its expected time is dropped.
+  Started inside the window, it serves every board unavailable with a null `fetched_at`. This settles the
+  plan's ambiguity between "fetch when asked" and "a feed schedule".
 - **HTTP server**: standard-library `ThreadingHTTPServer`, which runs the async refresh on a dedicated event
   loop. Only `GET /dashboard.json` and `GET /health` exist; everything else returns 404.
 - **Contract**: `dashboard-feed/schema/dashboard.schema.json`, validated in tests. Top-level keys:
@@ -78,6 +83,7 @@ and publishes it to Docker Hub from main.
   outbound then inbound: naptan_id, stop, direction, towards, status, fetched_at, arrivals[]), plus `weather`
   and `calendar`, reserved as nullable. Each arrival has route, destination, minutes and time ("Due" under a
   minute). A stop's stop, letter and towards come from its arrivals, so they are null when it has none (#11).
+  A board's or stop's `fetched_at` is its last successful fetch, or null if it has never had one (#12).
   The TfL key travels in an `app_key` header, never the URL, so the access log can't record it.
 - **CLI**: the `dashboard-feed` entry point has the subcommands `serve` (default), `find-stop` and
   `find-station`. Neither needs a config file or key. find-stop searches TfL `StopPoint/Search` (modes bus
@@ -135,7 +141,7 @@ and publishes it to Docker Hub from main.
 - Live check on 2026-12-15 against the Rail Data Marketplace:
   - The endpoint, the `x-apikey` header and the field names all match the fixtures.
   - The default of 10 rows could leave a direction empty, so every rail call now asks for 25, RDM's cap (#30).
-  - For #12, an open question: should an unavailable board's `fetched_at` be the time of the last successful
-    fetch rather than the failed attempt? That may need a schema change.
+  - For #12: an unavailable board's `fetched_at` is now its last successful fetch, null when there is none
+    (settled in #12's design).
   - For #13: the image needs time zone data, and the README must cover `config.yml`, `serve --port` and
     `find-stop` / `find-station`, as #13's README criterion details (including which keys go where).
