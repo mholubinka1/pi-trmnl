@@ -16,7 +16,7 @@ import httpx
 from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
 from dashboard_feed.rail import fetch_board, render_board
-from dashboard_feed.tfl import fetch_stop, render_stop
+from dashboard_feed.tfl import Prediction, fetch_stop, render_stop
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +34,11 @@ class Response:
 
 @dataclass(frozen=True)
 class _Round:
-    """One refresh's results by CRS or NaPTAN id; None where the call failed."""
+    """One refresh's results; None where the call failed."""
 
     started: datetime.datetime
-    data: dict[str, Any]
+    boards: dict[str, list[dict[str, Any]] | None]  # by CRS
+    stops: dict[str, list[Prediction] | None]  # by NaPTAN id
 
     def fresh_at(self, now: datetime.datetime) -> bool:
         """Whether now is within the TTL of the refresh's start. A clock set back
@@ -99,7 +100,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if asleep:
                 # Never call upstream asleep; with nothing fetched yet, every board
                 # and stop is a placeholder.
-                latest = self._latest or _Round(now, {})
+                latest = self._latest or _Round(now, {}, {})
             else:
                 if self._latest is None or not self._latest.fresh_at(now):
                     self._latest = await self._refresh(now)
@@ -110,16 +111,21 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         rail_key = self._settings.rail.api_key.get_secret_value()
         tfl_key = self._settings.tfl.app_key.get_secret_value()
         boards, stops = self._settings.boards, self._settings.bus_stops
-        results = await asyncio.gather(
-            *(fetch_board(self._client, rail_key, board) for board in boards),
-            *(fetch_stop(self._client, tfl_key, stop) for stop in stops),
+        board_results, stop_results = await asyncio.gather(
+            asyncio.gather(*(fetch_board(self._client, rail_key, b) for b in boards)),
+            asyncio.gather(*(fetch_stop(self._client, tfl_key, s) for s in stops)),
         )
-        keys = [*(b.crs for b in boards), *(s.naptan_id for s in stops)]
-        data = dict(zip(keys, results))
+        board_data = dict(zip((b.crs for b in boards), board_results))
+        stop_data = dict(zip((s.naptan_id for s in stops), stop_results))
         self._last_success.update(
-            {key: now for key, d in data.items() if d is not None}
+            {
+                key: now
+                for data in (board_data, stop_data)
+                for key, d in data.items()
+                if d is not None
+            }
         )
-        return _Round(now, data)
+        return _Round(now, board_data, stop_data)
 
     def _render(
         self, now: datetime.datetime, latest: _Round, asleep: bool
@@ -127,7 +133,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         rail = [
             render_board(
                 board,
-                latest.data.get(board.crs),
+                latest.boards.get(board.crs),
                 self._last_success.get(board.crs),
             )
             for board in self._settings.boards
@@ -137,7 +143,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         for stop in self._settings.bus_stops:
             entries = render_stop(
                 stop,
-                latest.data.get(stop.naptan_id),
+                latest.stops.get(stop.naptan_id),
                 self._last_success.get(stop.naptan_id),
                 now,
                 asleep,

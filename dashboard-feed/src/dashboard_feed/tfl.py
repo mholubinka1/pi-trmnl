@@ -27,7 +27,7 @@ TRAM_DIRECTIONS = ("outbound", "inbound")
 
 
 @dataclass(frozen=True)
-class _Prediction:
+class Prediction:
     """One TfL prediction, parsed once."""
 
     expected: datetime.datetime
@@ -72,7 +72,7 @@ class _Prediction:
 
 def render_stop(
     stop: BusStop,
-    predictions: list[_Prediction] | None,
+    predictions: list[Prediction] | None,
     fetched_at: datetime.datetime | None,
     now: datetime.datetime,
     asleep: bool = False,
@@ -89,7 +89,7 @@ def render_stop(
         "fetched_at": fetched_at.isoformat() if fetched_at else None,
     }
 
-    def side(of: list[_Prediction]) -> dict[str, Any]:
+    def side(of: list[Prediction]) -> dict[str, Any]:
         return {
             "towards": of[0].towards if of else None,
             "arrivals": [
@@ -114,7 +114,7 @@ def render_stop(
 
 async def fetch_stop(
     client: httpx.AsyncClient, app_key: str, stop: BusStop
-) -> list[_Prediction] | None:
+) -> list[Prediction] | None:
     """One stop's parsed predictions, or None on any failure."""
     try:
         async with asyncio.timeout(STOP_DEADLINE_SECONDS):
@@ -126,7 +126,7 @@ async def fetch_stop(
             predictions = response.json()
             if not isinstance(predictions, list):
                 raise TypeError("arrivals is not a list")
-            parsed = [_Prediction.parse(raw) for raw in predictions]
+            parsed = [Prediction.parse(raw) for raw in predictions]
             if stop.is_tram and any(p.direction not in TRAM_DIRECTIONS for p in parsed):
                 # A tram heading neither way marks the stop unavailable rather
                 # than vanishing from both directions.
