@@ -77,13 +77,16 @@ def recorded(fixture: str) -> RailReply:
 
 
 def rail_transport(replies: dict[str, RailReply]) -> httpx.MockTransport:
-    """Answer each station's board call from replies, keyed by CRS."""
+    """Answer each station's board call from replies, keyed by CRS. A call that
+    doesn't ask for RDM's maximum of 25 rows is refused, so every rail scenario
+    pins it: the real default of 10 can leave a busy station's direction empty."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         *_, operation, crs = request.url.path.split("/")
         if (
             request.url.host != "api1.raildata.org.uk"
             or operation != "GetDepBoardWithDetails"
+            or request.url.params.get("numRows") != "25"
             or request.headers.get("x-apikey") != RAIL_KEY
             or crs not in replies
         ):
