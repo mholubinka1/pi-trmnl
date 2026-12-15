@@ -128,7 +128,7 @@ and publishes it to Docker Hub from main.
   by any process on the Pi.
 - Budget correction: the waking window 06:30 to 00:30 is 18 h, so a day is about 6,480 TfL and 4,320 rail
   calls (the plan's table used 16 h). Both are far below the limits.
-- Live check on 2026-12-15 against the Rail Data Marketplace (handoff 5):
+- Live check on 2026-12-15 against the Rail Data Marketplace:
   - The endpoint, the `x-apikey` header and the field names all match the fixtures.
   - The default of 10 rows could leave a direction empty, so every rail call now asks for 25, RDM's cap (#30).
   - For #12, an open question: should an unavailable board's `fetched_at` be the time of the last successful

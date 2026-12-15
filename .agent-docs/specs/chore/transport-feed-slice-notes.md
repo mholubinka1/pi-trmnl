@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-Handoff 5 ends with notes for two unbuilt transport-feed slices. #12 is the brief cache and quiet window, and #13 is the container on the Pi. The notes live only in that handoff file. Whoever picks up those slices reads the issues file and the GitHub issues, not the handoff, so they would miss them.
+The previous session's handoff ends with notes for two unbuilt transport-feed slices. #12 is the brief cache and quiet window, and #13 is the container on the Pi. The notes live only in that handoff file. Whoever picks up those slices reads the issues file and the GitHub issues, not the handoff, so they would miss them.
 
 ## Solution
 
@@ -22,8 +22,8 @@ Issue #13 gets two new acceptance criteria. Issue #12 gets notes only, because i
 ## Implementation Decisions
 
 - **#12, a note under What to build:** today an unavailable board's `fetched_at` is the time of the failed attempt. With a cache, it should probably be the time of the last successful fetch. This is an open design question, and it may need a schema change, for example for a board that has never succeeded.
-- **#12, a second note:** each rail call returns at most 25 services. This was found live and fixed in #30.
-- **#13, a new criterion:** the container works out London time from time-zone data shipped in the image.
+- **#12, a second note:** each rail call asks for 25 services (`numRows=25`), the most RDM returns. This was found live and fixed in #30.
+- **#13, a new criterion:** the container resolves Europe/London from time-zone data shipped in the image (for example the tzdata package), with no host zoneinfo mounted.
 - **#13, a second new criterion:** the README covers `config.yml`, `serve --port` and `find-stop` / `find-station`. For `config.yml` that means copying it from the template, filling in the TfL `app_key`, and putting the RDM Live Departure Board consumer key in `rail.api_key`. The consumer secret is unused.
 - **GitHub issues #12 and #13:** their bodies get the same text, edited when the PR opens.
 
