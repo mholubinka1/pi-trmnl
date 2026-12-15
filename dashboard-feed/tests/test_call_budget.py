@@ -48,14 +48,14 @@ class SettableClock:
         self.moment += datetime.timedelta(seconds=seconds)
 
 
-def settings() -> Settings:
+def settings(sleep_start: str = "00:30", sleep_end: str = "06:30") -> Settings:
     return Settings.model_validate(
         {
             "tfl": {"app_key": "test-tfl-key"},
             "rail": {"api_key": "test-rail-key"},
             "schedule": {
-                "sleep_start": "00:30",
-                "sleep_end": "06:30",
+                "sleep_start": sleep_start,
+                "sleep_end": sleep_end,
                 "refresh_seconds": 60,
             },
             "boards": [
@@ -108,9 +108,11 @@ Get = Callable[[], dict[str, Any]]
 
 
 @contextmanager
-def running_feed(upstream: Upstream, clock: SettableClock) -> Iterator[Get]:
+def running_feed(
+    upstream: Upstream, clock: SettableClock, config: Settings | None = None
+) -> Iterator[Get]:
     """A started feed; yields a function that GETs /dashboard.json from it."""
-    with Feed(settings(), clock, upstream.transport()) as feed:
+    with Feed(config or settings(), clock, upstream.transport()) as feed:
 
         def get() -> dict[str, Any]:
             response = feed.get("/dashboard.json")
@@ -356,4 +358,20 @@ def test_a_clock_set_back_does_not_freeze_the_cache() -> None:
         get()
 
     # Then the feed refreshes instead of serving 08:00's result for an hour
+    assert upstream.calls == {"rail": 8, "tfl": 12}
+
+
+def test_the_repeated_hour_in_october_does_not_pass_for_the_same_minute() -> None:
+    # Given a screen that sleeps from 02:30, so the feed is awake through the
+    # repeated 01:00-02:00 hour, and a refresh at 01:30 BST
+    upstream = Upstream()
+    clock = SettableClock(datetime.datetime(2026, 10, 25, 0, 30, tzinfo=UTC))
+    with running_feed(upstream, clock, settings("02:30", "07:00")) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json at 01:30 GMT, an hour later
+        clock.moment = datetime.datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
+        get()
+
+    # Then the feed refreshes rather than serving an hour-old result
     assert upstream.calls == {"rail": 8, "tfl": 12}

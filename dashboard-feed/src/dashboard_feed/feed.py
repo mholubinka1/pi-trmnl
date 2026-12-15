@@ -43,7 +43,10 @@ class _Round:
     def fresh_at(self, now: datetime.datetime) -> bool:
         """Whether now is within the TTL of the refresh's start. A clock set back
         past the start counts as stale."""
-        return datetime.timedelta(0) <= now - self.started < CACHE_TTL
+        # In UTC: moments sharing a zone subtract as wall times, so the repeated
+        # October hour would otherwise read as no time at all.
+        elapsed = now.astimezone(datetime.UTC) - self.started.astimezone(datetime.UTC)
+        return datetime.timedelta(0) <= elapsed < CACHE_TTL
 
 
 class Feed:  # pylint: disable=too-many-instance-attributes
