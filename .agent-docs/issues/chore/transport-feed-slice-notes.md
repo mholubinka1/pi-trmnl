@@ -1,6 +1,6 @@
 # Issues: chore/transport-feed-slice-notes
 
-## Carry the session-5 notes into slices #12 and #13
+## Carry the live-check notes into slices #12 and #13
 
 **GitHub issue**: none. The user chose not to open one for this docs change.
 

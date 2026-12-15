@@ -134,4 +134,4 @@ and publishes it to Docker Hub from main.
   - For #12, an open question: should an unavailable board's `fetched_at` be the time of the last successful
     fetch rather than the failed attempt? That may need a schema change.
   - For #13: the image needs time zone data, and the README must cover `config.yml`, `serve --port` and
-    `find-stop` / `find-station`.
+    `find-stop` / `find-station`, as #13's README criterion details (including which keys go where).
