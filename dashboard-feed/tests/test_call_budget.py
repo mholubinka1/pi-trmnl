@@ -375,3 +375,54 @@ def test_the_repeated_hour_in_october_does_not_pass_for_the_same_minute() -> Non
 
     # Then the feed refreshes rather than serving an hour-old result
     assert upstream.calls == {"rail": 8, "tfl": 12}
+
+
+def test_a_slow_refresh_is_shown_as_of_when_it_finishes() -> None:
+    # Given a bus 65 s away at 08:00, and an upstream that takes 10 s to answer
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+    reply = arrivals_expected_at("08:01:05")
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.advance(10)
+        return reply(request)
+
+    upstream.replies["490000000001A"] = slow
+    with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json and the refresh ends at 08:00:10
+        document = get()
+
+    # Then the bus is shown as it is at 08:00:10: due
+    assert document["generated_at"] == "2026-12-14T08:00:10+00:00"
+    assert [a["time"] for a in document["buses"][0]["arrivals"]] == ["Due"]
+
+
+def test_a_stop_whose_arrivals_have_all_gone_by_overnight_has_no_labels() -> None:
+    # Given a refresh at 00:29 whose buses and trams are all due before 02:50
+    upstream = Upstream()
+    upstream.replies["490000000001A"] = arrivals_expected_at("01:00:00", "02:50:00")
+    tram, *_ = json.loads((FIXTURES / "tfl/arrivals-940GZZPLHALT.json").read_text())
+    trams = [{**tram, "expectedArrival": "2026-12-14T01:00:00Z"}]
+    upstream.replies["940GZZPLHALT"] = lambda _: httpx.Response(
+        200, content=json.dumps(trams).encode()
+    )
+    clock = SettableClock(at(0, 29))
+    with running_feed(upstream, clock) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json asleep at 03:00
+        clock.moment = at(3, 0)
+        document = get()
+
+    # Then the emptied stop and tram direction show no stop, letter or towards
+    bus = document["buses"][0]
+    assert (bus["stop"], bus["letter"], bus["towards"], bus["arrivals"]) == (
+        None,
+        None,
+        None,
+        [],
+    )
+    assert [(t["stop"], t["towards"], t["arrivals"]) for t in document["trams"]] == [
+        (None, None, []),
+        (None, None, []),
+    ]

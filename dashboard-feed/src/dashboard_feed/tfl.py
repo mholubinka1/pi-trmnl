@@ -82,6 +82,8 @@ def render_stop(
     since no refresh is coming to replace it."""
     status = "available" if predictions is not None else "unavailable"
     predictions = sorted(predictions or [], key=lambda p: p.expected)
+    if asleep:
+        predictions = [p for p in predictions if now - p.expected <= STALE_AFTER]
     shared = {
         "naptan_id": stop.naptan_id,
         "stop": predictions[0].stop if predictions else None,
@@ -92,11 +94,7 @@ def render_stop(
     def side(of: list[Prediction]) -> dict[str, Any]:
         return {
             "towards": of[0].towards if of else None,
-            "arrivals": [
-                p.arrival(now)
-                for p in of
-                if not asleep or now - p.expected <= STALE_AFTER
-            ],
+            "arrivals": [p.arrival(now) for p in of],
         }
 
     if not stop.is_tram:

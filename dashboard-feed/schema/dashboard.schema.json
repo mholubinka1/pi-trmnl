@@ -8,7 +8,10 @@
   "additionalProperties": false,
   "properties": {
     "generated_at": { "$ref": "#/$defs/timestamp" },
-    "asleep": { "type": "boolean" },
+    "asleep": {
+      "description": "True from the sleep start until 10 minutes before the sleep end. No upstream calls are made; the last refresh is served, with bus and tram arrivals over 2 minutes past due left out.",
+      "type": "boolean"
+    },
     "rail": { "type": "array", "items": { "$ref": "#/$defs/rail_board" } },
     "buses": { "type": "array", "items": { "$ref": "#/$defs/bus_stop" } },
     "trams": { "type": "array", "items": { "$ref": "#/$defs/tram_direction" } },
@@ -21,6 +24,10 @@
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?[+-]\\d{2}:\\d{2}$"
     },
+    "fetched_at": {
+      "description": "When this board or stop last answered successfully, or null if it never has. An unavailable one keeps the time of its last success.",
+      "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
+    },
     "clock_time": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
     "rail_board": {
       "description": "One station's departures, split into its two configured directions. An unavailable board keeps its directions, each with no departures.",
@@ -31,7 +38,7 @@
         "station": { "type": "string" },
         "crs": { "type": "string", "pattern": "^[A-Z]{3}$" },
         "status": { "enum": ["available", "unavailable"] },
-        "fetched_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "fetched_at": { "$ref": "#/$defs/fetched_at" },
         "directions": {
           "type": "array",
           "minItems": 2,
@@ -83,7 +90,7 @@
         "letter": { "type": ["string", "null"] },
         "towards": { "type": ["string", "null"] },
         "status": { "enum": ["available", "unavailable"] },
-        "fetched_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "fetched_at": { "$ref": "#/$defs/fetched_at" },
         "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }
       }
     },
@@ -98,7 +105,7 @@
         "direction": { "enum": ["outbound", "inbound"] },
         "towards": { "type": ["string", "null"] },
         "status": { "enum": ["available", "unavailable"] },
-        "fetched_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
+        "fetched_at": { "$ref": "#/$defs/fetched_at" },
         "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }
       }
     },

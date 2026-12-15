@@ -116,6 +116,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             else:
                 if self._latest is None or not self._latest.fresh_at(now):
                     self._latest = await self._refresh(now)
+                    # Show what the refresh found as of when it finished.
+                    now = self._clock.now()
+                    asleep = self._settings.schedule.is_quiet(now.time())
                 latest = self._latest
             return self._render(now, latest, asleep)
 
