@@ -161,7 +161,8 @@ The feed follows the `latest` tag by default. To update it:
 cd ~/pi-trmnl && docker compose pull dashboard-feed && docker compose up -d dashboard-feed
 ```
 
-To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a commit on main: `publish` tags each build with it.
+To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a commit on main that has a tag on Docker Hub.
+`publish` tags the commit it builds, but a commit merged while another publish is still waiting can be skipped.
 
 ## Dashboard feed
 
