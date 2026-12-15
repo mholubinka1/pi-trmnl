@@ -178,7 +178,8 @@ Copy `config.yml.template` to `config.yml` (on the Pi: `$DASHBOARD_FEED_ROOT/con
 - `boards`: rail stations in screen order, each with two directions and the destination CRS codes for each.
 - `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.
 
-A bad field stops the container with a message that names it (`docker compose logs dashboard-feed`). The file is read
+A bad field makes the container exit with a message that names it, and Docker keeps restarting it until the file is
+fixed (`docker compose logs dashboard-feed`). The file is read
 at start, so run `docker compose restart dashboard-feed` after editing it.
 
 ### Find stop and station ids

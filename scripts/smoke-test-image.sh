@@ -34,7 +34,8 @@ cleanup() {
 trap cleanup EXIT
 
 "${compose[@]}" up --detach --no-deps --pull never dashboard-feed
-container=$("${compose[@]}" ps --quiet dashboard-feed)
+# --all: a container that crashed at start is still found, so its logs can be shown.
+container=$("${compose[@]}" ps --all --quiet dashboard-feed)
 
 health=starting
 for _ in $(seq 90); do

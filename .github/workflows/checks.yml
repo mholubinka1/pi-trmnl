@@ -111,6 +111,7 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
         run: |
+          : "${DOCKERHUB_USERNAME:?set the DOCKERHUB_USERNAME repo secret}"
           docker load --input "$RUNNER_TEMP/image.tar"
           repo="docker.io/$DOCKERHUB_USERNAME/pi-trmnl-dashboard-feed"
           docker tag "docker.io/ci/pi-trmnl-dashboard-feed:$GITHUB_SHA" "$repo:$GITHUB_SHA"
