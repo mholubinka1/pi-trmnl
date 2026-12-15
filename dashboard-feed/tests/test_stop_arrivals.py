@@ -1,6 +1,7 @@
 import asyncio
 import datetime
 import json
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -81,7 +82,8 @@ def recorded(path: str) -> Reply:
 
 def transport(stops: dict[str, Reply], boards: dict[str, Reply]) -> httpx.MockTransport:
     """Answer each stop's Arrivals call from stops, keyed by NaPTAN id, and each
-    station's board from boards, keyed by CRS. A call without its key is refused."""
+    station's board from boards, keyed by CRS. A call without its key in a header is
+    refused, and so is a TfL key in the URL, where the access log would record it."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         url = request.url
@@ -90,7 +92,8 @@ def transport(stops: dict[str, Reply], boards: dict[str, Reply]) -> httpx.MockTr
             if (
                 kind == "StopPoint"
                 and operation == "Arrivals"
-                and url.params.get("app_key") == TFL_KEY
+                and request.headers.get("app_key") == TFL_KEY
+                and "app_key" not in url.params
                 and stop in stops
             ):
                 return stops[stop](request)
@@ -360,3 +363,15 @@ def test_a_stop_that_never_finishes_replying_is_unavailable_and_the_rest_intact(
         "available",
         "available",
     ]
+
+
+def test_the_tfl_key_never_reaches_the_logs(caplog: pytest.LogCaptureFixture) -> None:
+    # Given recorded arrivals, and every logger recording at INFO
+    caplog.set_level(logging.INFO)
+
+    # When Terminus GETs /dashboard.json
+    dashboard(recorded_stops())
+
+    # Then every stop's call was logged, and none of them with the TfL key
+    assert caplog.text.count("api.tfl.gov.uk") == 6
+    assert TFL_KEY not in caplog.text

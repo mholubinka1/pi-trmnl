@@ -108,7 +108,7 @@ async def fetch_stop(
         async with asyncio.timeout(STOP_DEADLINE_SECONDS):
             response = await client.get(
                 ARRIVALS_URL.format(naptan_id=stop.naptan_id),
-                params={"app_key": app_key},
+                headers={"app_key": app_key},
             )
             response.raise_for_status()
             predictions = response.json()
