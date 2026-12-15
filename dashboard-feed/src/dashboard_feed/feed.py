@@ -37,8 +37,8 @@ class _Round:
     """One refresh's results; None where the call failed."""
 
     started: datetime.datetime
-    boards: dict[str, list[dict[str, Any]] | None]  # by CRS
-    stops: dict[str, list[Prediction] | None]  # by NaPTAN id
+    boards: list[list[dict[str, Any]] | None]  # in config order
+    stops: list[list[Prediction] | None]  # in config order
 
     def fresh_at(self, now: datetime.datetime) -> bool:
         """Whether now is within the TTL of the refresh's start. A clock set back
@@ -60,7 +60,12 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._client = httpx.AsyncClient(transport=transport, timeout=10)
-        self._last_success: dict[str, datetime.datetime] = {}
+        self._board_success: list[datetime.datetime | None] = [None] * len(
+            settings.boards
+        )
+        self._stop_success: list[datetime.datetime | None] = [None] * len(
+            settings.bus_stops
+        )
         self._lock = asyncio.Lock()
         self._latest: _Round | None = None
 
@@ -100,7 +105,11 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if asleep:
                 # Never call upstream asleep; with nothing fetched yet, every board
                 # and stop is a placeholder.
-                latest = self._latest or _Round(now, {}, {})
+                latest = self._latest or _Round(
+                    now,
+                    [None] * len(self._settings.boards),
+                    [None] * len(self._settings.bus_stops),
+                )
             else:
                 if self._latest is None or not self._latest.fresh_at(now):
                     self._latest = await self._refresh(now)
@@ -115,39 +124,30 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             asyncio.gather(*(fetch_board(self._client, rail_key, b) for b in boards)),
             asyncio.gather(*(fetch_stop(self._client, tfl_key, s) for s in stops)),
         )
-        board_data = dict(zip((b.crs for b in boards), board_results))
-        stop_data = dict(zip((s.naptan_id for s in stops), stop_results))
-        self._last_success.update(
-            {
-                key: now
-                for data in (board_data, stop_data)
-                for key, d in data.items()
-                if d is not None
-            }
-        )
-        return _Round(now, board_data, stop_data)
+        for successes, results in (
+            (self._board_success, board_results),
+            (self._stop_success, stop_results),
+        ):
+            for index, result in enumerate(results):
+                if result is not None:
+                    successes[index] = now
+        return _Round(now, list(board_results), list(stop_results))
 
     def _render(
         self, now: datetime.datetime, latest: _Round, asleep: bool
     ) -> dict[str, Any]:
         rail = [
-            render_board(
-                board,
-                latest.boards.get(board.crs),
-                self._last_success.get(board.crs),
+            render_board(board, data, fetched_at)
+            for board, data, fetched_at in zip(
+                self._settings.boards, latest.boards, self._board_success
             )
-            for board in self._settings.boards
         ]
         buses: list[dict[str, Any]] = []
         trams: list[dict[str, Any]] = []
-        for stop in self._settings.bus_stops:
-            entries = render_stop(
-                stop,
-                latest.stops.get(stop.naptan_id),
-                self._last_success.get(stop.naptan_id),
-                now,
-                asleep,
-            )
+        for stop, data, fetched_at in zip(
+            self._settings.bus_stops, latest.stops, self._stop_success
+        ):
+            entries = render_stop(stop, data, fetched_at, now, asleep)
             (trams if stop.is_tram else buses).extend(entries)
         return {
             "generated_at": now.isoformat(),

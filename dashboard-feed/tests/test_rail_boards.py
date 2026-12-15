@@ -42,29 +42,31 @@ class FixedClock:
 
 
 def settings_for(*stations: str) -> Settings:
-    return Settings.model_validate(
-        {
-            "tfl": {"app_key": "test-tfl-key"},
-            "rail": {"api_key": RAIL_KEY},
-            "schedule": {
-                "sleep_start": "00:30",
-                "sleep_end": "06:30",
-                "refresh_seconds": 60,
-            },
-            "boards": [
-                {
-                    "name": STATIONS[crs],
-                    "crs": crs,
-                    "directions": [
-                        {"label": "Northbound", "destinations": ["NTH"]},
-                        {"label": "Southbound", "destinations": ["STH", "SBY"]},
-                    ],
-                }
-                for crs in stations
-            ],
-            "bus_stops": [],
-        }
-    )
+    return Settings.model_validate(config_for(*stations))
+
+
+def config_for(*stations: str) -> dict[str, Any]:
+    return {
+        "tfl": {"app_key": "test-tfl-key"},
+        "rail": {"api_key": RAIL_KEY},
+        "schedule": {
+            "sleep_start": "00:30",
+            "sleep_end": "06:30",
+            "refresh_seconds": 60,
+        },
+        "boards": [
+            {
+                "name": STATIONS[crs],
+                "crs": crs,
+                "directions": [
+                    {"label": "Northbound", "destinations": ["NTH"]},
+                    {"label": "Southbound", "destinations": ["STH", "SBY"]},
+                ],
+            }
+            for crs in stations
+        ],
+        "bus_stops": [],
+    }
 
 
 def recorded(fixture: str) -> RailReply:
@@ -204,6 +206,33 @@ def test_a_departure_going_neither_configured_way_is_left_off() -> None:
     # Then only the SBY train shows, under the direction listing SBY
     assert departures(board, "Northbound") == []
     assert [d["scheduled"] for d in departures(board, "Southbound")] == ["08:24"]
+
+
+def test_a_station_configured_twice_splits_by_each_boards_own_directions() -> None:
+    # Given one station configured twice, its directions labelled differently
+    config = config_for("PHJ")
+    config["boards"].append(
+        {
+            "name": "Placeholder Junction",
+            "crs": "PHJ",
+            "directions": [
+                {"label": "Up", "destinations": ["STH", "SBY"]},
+                {"label": "Down", "destinations": ["NTH"]},
+            ],
+        }
+    )
+    settings = Settings.model_validate(config)
+    replies = {"PHJ": recorded("board-PHJ.json")}
+    moment = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=LONDON)
+
+    # When Terminus GETs /dashboard.json
+    with Feed(settings, FixedClock(moment), rail_transport(replies)) as feed:
+        document = json.loads(feed.get("/dashboard.json").body)
+
+    # Then each board shows its own directions
+    labels = [[d["label"] for d in board["directions"]] for board in document["rail"]]
+    assert labels == [["Northbound", "Southbound"], ["Up", "Down"]]
+    assert [d["scheduled"] for d in departures(document["rail"][1], "Up")] == ["08:07"]
 
 
 def times_out(request: httpx.Request) -> httpx.Response:

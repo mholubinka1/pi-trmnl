@@ -75,7 +75,7 @@ def render_stop(
     predictions: list[Prediction] | None,
     fetched_at: datetime.datetime | None,
     now: datetime.datetime,
-    asleep: bool = False,
+    asleep: bool,
 ) -> list[dict[str, Any]]:
     """A stop's entries in the schema's shape, as seen at now; None predictions
     render it unavailable. Asleep, an arrival over STALE_AFTER past due is left out,

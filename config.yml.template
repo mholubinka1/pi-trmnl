@@ -14,6 +14,7 @@ rail:
     api_key: <your-rail-data-marketplace-consumer-key>
 
 # The screen sleeps between sleep_start and sleep_end, and refreshes every refresh_seconds.
+# The feed makes no upstream calls from sleep_start until 10 minutes before sleep_end.
 # Times must be quoted: an unquoted 06:30 is refused.
 schedule:
     sleep_start: "00:30"
