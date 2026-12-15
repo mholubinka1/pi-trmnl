@@ -88,6 +88,10 @@ def _entries(
     if not stop.is_tram:
         letter = predictions[0].letter if predictions else None
         return [{**shared, "letter": letter, **side(predictions)}]
+    if any(p.direction not in TRAM_DIRECTIONS for p in predictions):
+        # Inside fetch_stop's boundary: a tram heading neither way marks the stop
+        # unavailable rather than vanishing from both directions.
+        raise ValueError("tram direction is neither outbound nor inbound")
     return [
         {
             **shared,

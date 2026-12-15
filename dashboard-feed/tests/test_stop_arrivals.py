@@ -323,10 +323,28 @@ def test_one_failing_stop_leaves_rail_and_the_other_stops_intact(
     assert [board["status"] for board in document["rail"]] == ["available"]
 
 
-def test_a_failing_tram_stop_marks_both_its_directions_unavailable() -> None:
+def a_tram_reply_whose_first_arrival_heads(direction: str) -> Reply:
+    """The tram stop's recorded reply with its first arrival's direction replaced."""
+    arrivals = json.loads((FIXTURES / f"tfl/arrivals-{TRAM_STOP}.json").read_text())
+    arrivals[0]["direction"] = direction
+    return answers(200, json.dumps(arrivals).encode())
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(answers(503), id="5xx"),
+        pytest.param(
+            a_tram_reply_whose_first_arrival_heads("sideways"), id="unknown direction"
+        ),
+    ],
+)
+def test_a_failing_tram_stop_marks_both_its_directions_unavailable(
+    failure: Reply,
+) -> None:
     # Given the tram stop's call fails
     stops = recorded_stops()
-    stops[TRAM_STOP] = answers(503)
+    stops[TRAM_STOP] = failure
 
     # When the JSON is built
     document = dashboard(stops)
