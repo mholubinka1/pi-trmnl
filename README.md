@@ -8,8 +8,9 @@ old Kindle.
 |---|---|
 | Web UI / device API | <http://192.168.0.10:2300> |
 | Deployed at | `~/pi-trmnl` on the Pi (deploy files and `.env` only, no git checkout; see [Deploy](#deploy)) |
-| Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue` (see [Containers](#containers)) |
+| Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue`, `terminus-dashboard-feed` (see [Containers](#containers)) |
 | Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
+| Dashboard feed config | `/mnt/media/pi-media/containers/terminus-dashboard-feed/config/config.yml` (see [Dashboard feed](#dashboard-feed)) |
 
 PostgreSQL and Valkey are only reachable inside the compose network; nothing but port 2300 is published.
 Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack.
@@ -22,6 +23,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 | `terminus-renderer` | Runs Terminus's background jobs with Sidekiq, mainly turning screens into e-ink images with headless Chromium and saving them to the uploads folder on pi-media for the server to hand out. |
 | `terminus-postgres` | PostgreSQL database holding all Terminus state (accounts, devices, screens and playlists), with its data in an ext4 disk image loop-mounted from pi-media and reachable only from inside the stack. |
 | `terminus-queue` | Valkey (an open-source Redis fork) holding the job queue that the server fills and the renderer works through, plus a short-term cache, saved to a snapshot on pi-media and reachable only from inside the stack. |
+| `terminus-dashboard-feed` | Collects trains, trams and buses for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
 
 ## Files
 
@@ -31,6 +33,9 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 - `.env.example` – settings template. The real `.env` holds secrets, lives on the SD card at `~/pi-trmnl/.env` (mode 600) and is git-ignored.
 - `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL and uploads disk images + fstab entries.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
+- `dashboard-feed/` – the dashboard-feed service (Python source, tests and its `Dockerfile`).
+- `config.yml.template` – template for the feed's `config.yml` (see [Dashboard feed](#dashboard-feed)).
+- `scripts/smoke-test-image.sh` – runs a built dashboard-feed image through its compose service and checks it.
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
 
 ## Storage layout
@@ -72,6 +77,11 @@ sudo truncate -s +1G "$TERMINUS_ROOT/data/uploads.img" && sudo losetup -c "$dev"
 
 Valkey works fine on NTFS directly. Everything on pi-media is world-readable (mode 777), which is why `.env`
 is not kept there.
+
+The feed has its own folder, following the same `containers/<container name>/config` convention:
+`/mnt/media/pi-media/containers/terminus-dashboard-feed/config/config.yml` (`DASHBOARD_FEED_ROOT` in `.env`).
+That is the only file there. It is mounted read-only at `/config`. Like everything on pi-media it is
+world-readable, so any process on the Pi can read the API keys in it. That risk is accepted.
 
 Still on the SD card:
 
@@ -115,6 +125,17 @@ docker compose up -d
 docker compose ps            # web and worker show (healthy) after ~1–2 minutes
 ```
 
+The dashboard feed needs a few more steps the first time (`init-env.sh` only creates a new `.env`, so on an
+existing Pi do these by hand). Compose refuses to start any service until `DASHBOARD_FEED_ROOT` and
+`DOCKERHUB_USERNAME` are set:
+
+1. Append `DASHBOARD_FEED_ROOT`, `DOCKERHUB_USERNAME` and `DASHBOARD_FEED_VERSION` from `.env.example` to
+   `~/pi-trmnl/.env`, and set `DOCKERHUB_USERNAME` to the real account.
+2. Run `./scripts/setup-storage.sh`. It creates the config folder.
+3. Copy `config.yml` into `$DASHBOARD_FEED_ROOT/config/` (see [Dashboard feed](#dashboard-feed)).
+4. `docker compose pull dashboard-feed && docker compose up -d`
+5. Check it from inside the stack: `docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json`
+
 Then open <http://192.168.0.10:2300> and create the first account (the first account registered becomes the admin).
 
 ## Update
@@ -133,6 +154,47 @@ labelled containers, so it leaves Terminus alone.
 
 If any deploy file changed in the repo, copy the changed deploy files over with scp first (see Deploy). If
 `docker-compose.yml` changed, update pi-desktop's reference copy too.
+
+The feed follows the `latest` tag by default. To update it:
+
+```bash
+cd ~/pi-trmnl && docker compose pull dashboard-feed && docker compose up -d dashboard-feed
+```
+
+To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a commit on main: `publish` tags each build with it.
+
+## Dashboard feed
+
+`terminus-dashboard-feed` builds the screen's data and serves it to Terminus. Terminus reaches it at
+`http://dashboard-feed:8080/dashboard.json`.
+
+### Set up config.yml
+
+Copy `config.yml.template` to `config.yml` (on the Pi: `$DASHBOARD_FEED_ROOT/config/config.yml`) and fill it in:
+
+- `tfl.app_key`: your TfL Unified API key.
+- `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
+- `schedule`: times must be quoted, for example `"06:30"`.
+- `boards`: rail stations in screen order, each with two directions and the destination CRS codes for each.
+- `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.
+
+A bad field stops the container with a message that names it (`docker compose logs dashboard-feed`). The file is read
+at start, so run `docker compose restart dashboard-feed` after editing it.
+
+### Find stop and station ids
+
+Neither command needs a config file or keys:
+
+- `find-stop "<name>"` lists bus and tram stops with letter, direction, routes and NaPTAN id.
+- `find-station "<name>"` prints the CRS code. It downloads about 27 MB of NaPTAN data on every call.
+
+On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<name>"`. On a dev machine, run
+`uv run dashboard-feed find-stop "<name>"` in `dashboard-feed/`.
+
+### Commands
+
+`serve` is the default. It takes `--port` (default 8080) and `--config-file` (default `/config/config.yml`). If you change
+`--port`, change the healthcheck URL in `docker-compose.yml` too.
 
 ## Backup and restore
 
@@ -166,10 +228,24 @@ spelling, gitleaks (plus a rule for config keys in `.gitleaks.toml`) and the tes
 titled after the PR, and CI's `pr-title` job checks them against the same hook. Run every hook by hand with
 `uv run pre-commit run --all-files`.
 
-CI (`.github/workflows/checks.yml`) runs `lint` (the same hooks, plus gitleaks over the git history), `test` (pytest, failing under 80% coverage) and
-`compose` (`docker compose config` against `.env.example`) on every pull request and push to main, plus
-`pr-title` on pull requests only. `main` must be protected by hand in the repo settings: a pull request is
-required, and `lint`, `test`, `compose` and `pr-title` must pass.
+CI (`.github/workflows/checks.yml`) runs `lint` (the same hooks, plus gitleaks over the git history), `test` (pytest, failing under 80% coverage),
+`compose` (`docker compose config` against `.env.example`) and `image` on every pull request and push to main, plus
+`pr-title` on pull requests only. `image` builds the dashboard-feed image on arm64, runs
+`scripts/smoke-test-image.sh` against it and runs Trivy, which fails on any fixable HIGH or CRITICAL vulnerability.
+`publish` runs on pushes to main only, after the other jobs pass, and pushes
+`docker.io/<user>/pi-trmnl-dashboard-feed` as `:<sha>` and `:latest`. It needs the repo secrets
+`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token with read and write access), and no other job reads them.
+`main` must be protected by hand in the repo settings: a pull request is
+required, and `lint`, `test`, `compose`, `image` and `pr-title` must pass.
+
+The smoke test runs anywhere with Docker. Build the image first, then run the script:
+
+```bash
+docker build -t docker.io/<user>/pi-trmnl-dashboard-feed:dev dashboard-feed
+scripts/smoke-test-image.sh docker.io/<user>/pi-trmnl-dashboard-feed:dev
+```
+
+Stop any running dashboard-feed first: the service has a fixed container name.
 
 ## Troubleshooting
 

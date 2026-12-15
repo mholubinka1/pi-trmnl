@@ -118,18 +118,19 @@ Notes from the live Rail Data Marketplace check on 2026-12-15:
 
 ### What to build
 
-A multi-stage non-root Dockerfile, the `dashboard-feed` compose service (no ports, `/config` read-only,
-128 MB), the new variables in `.env.example`, and CI `image` (arm64 build plus Trivy) and `publish` (main only,
+A multi-stage non-root Dockerfile, the `dashboard-feed` compose service (no ports, its own
+`containers/terminus-dashboard-feed/config` folder on pi-media mounted read-only at `/config`, 128 MB), the new
+variables in `.env.example`, and CI `image` (arm64 build plus Trivy) and `publish` (main only,
 Docker Hub, SHA and latest) jobs. Deployed to the Pi.
 
 ### Acceptance criteria
 
-- [ ] Given a PR, when the image job runs, then it builds natively on arm64 and fails on a fixable HIGH or CRITICAL CVE.
-- [ ] Given a merge to main, when publish runs, then `docker.io/<user>/pi-trmnl-dashboard-feed` has `:<sha>` and `:latest`, and no other job can read the Docker Hub secrets.
-- [ ] Given the Pi after `docker compose pull dashboard-feed && docker compose up -d`, when I `docker compose exec web curl http://dashboard-feed:<port>/dashboard.json`, then it returns live transport JSON.
-- [ ] Given the running stack, when I list host ports, then dashboard-feed publishes none.
-- [ ] Given the container, when I inspect it, then it runs as uid 1000 with a 128 MB limit and config mounted read-only.
-- [ ] Given the container, when it works out London time, then it resolves Europe/London from time zone data shipped in the image (for example the tzdata package), with no host zoneinfo mounted.
-- [ ] Given the README, when someone sets up dashboard-feed, then it covers config.yml (copied from the template, with the TfL app_key and the RDM Live Departure Board consumer key as rail.api_key; the consumer secret is unused), serve --port, and find-stop / find-station.
+- [x] Given a PR, when the image job runs, then it builds natively on arm64 and fails on a fixable HIGH or CRITICAL CVE.
+- [x] Given a merge to main, when publish runs, then `docker.io/<user>/pi-trmnl-dashboard-feed` has `:<sha>` and `:latest`, and no other job can read the Docker Hub secrets.
+- [x] Given the Pi after `docker compose pull dashboard-feed && docker compose up -d`, when I `docker compose exec web curl http://dashboard-feed:<port>/dashboard.json`, then it returns live transport JSON.
+- [x] Given the running stack, when I list host ports, then dashboard-feed publishes none.
+- [x] Given the container, when I inspect it, then it runs as uid 1000 with a 128 MB limit and config mounted read-only.
+- [x] Given the container, when it works out London time, then it resolves Europe/London from time zone data shipped in the image (for example the tzdata package), with no host zoneinfo mounted.
+- [x] Given the README, when someone sets up dashboard-feed, then it covers config.yml (copied from the template, with the TfL app_key and the RDM Live Departure Board consumer key as rail.api_key; the consumer secret is unused), serve --port, and find-stop / find-station.
 
 ---

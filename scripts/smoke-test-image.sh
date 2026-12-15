@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# SC2329: cleanup and the checks are called indirectly, through trap and check.
+# shellcheck disable=SC2329
+#
+# Smoke-test a built dashboard-feed image through its docker-compose.yml service:
+#   scripts/smoke-test-image.sh docker.io/<user>/pi-trmnl-dashboard-feed:<tag>
+#
+# The image must already be built locally under the name the compose service uses. The service runs
+# alone, in its own compose project, against config.yml.template in a temporary folder, and never
+# calls an upstream API. The service has a fixed container name, so stop a running dashboard-feed first.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+image=${1:?usage: $0 docker.io/<user>/pi-trmnl-dashboard-feed:<tag>}
+if [[ ! $image =~ ^docker\.io/([^/]+)/pi-trmnl-dashboard-feed:(.+)$ ]]; then
+  echo "$image is not named docker.io/<user>/pi-trmnl-dashboard-feed:<tag>" >&2
+  exit 2
+fi
+export DOCKERHUB_USERNAME=${BASH_REMATCH[1]} DASHBOARD_FEED_VERSION=${BASH_REMATCH[2]}
+
+DASHBOARD_FEED_ROOT=$(mktemp -d)
+export DASHBOARD_FEED_ROOT
+mkdir "$DASHBOARD_FEED_ROOT/config"
+cp config.yml.template "$DASHBOARD_FEED_ROOT/config/config.yml"
+# The container runs as uid 1000, which need not own these files.
+chmod 755 "$DASHBOARD_FEED_ROOT" "$DASHBOARD_FEED_ROOT/config"
+chmod 644 "$DASHBOARD_FEED_ROOT/config/config.yml"
+
+compose=(docker compose --env-file .env.example --project-name dashboard-feed-smoke)
+cleanup() {
+  "${compose[@]}" down --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$DASHBOARD_FEED_ROOT"
+}
+trap cleanup EXIT
+
+"${compose[@]}" up --detach --no-deps --pull never dashboard-feed
+container=$("${compose[@]}" ps --quiet dashboard-feed)
+
+health=starting
+for _ in $(seq 90); do
+  health=$(docker inspect --format '{{.State.Health.Status}}' "$container")
+  [[ $health == starting ]] || break
+  sleep 1
+done
+if [[ $health != healthy ]]; then
+  echo "FAIL: dashboard-feed answers its health check (status: $health)"
+  "${compose[@]}" logs dashboard-feed
+  exit 1
+fi
+echo "PASS: dashboard-feed answers its health check"
+
+failed=0
+check() {
+  local scenario=$1
+  shift
+  if "$@"; then
+    echo "PASS: $scenario"
+  else
+    echo "FAIL: $scenario"
+    failed=1
+  fi
+}
+
+runs_as_uid_1000() {
+  [[ $("${compose[@]}" exec -T dashboard-feed id -u) == 1000 ]]
+}
+
+limited_to_128_mb() {
+  [[ $(docker inspect --format '{{.HostConfig.Memory}}' "$container") == $((128 * 1024 * 1024)) ]]
+}
+
+only_config_mounted_read_only() {
+  [[ $(docker inspect --format '{{range .Mounts}}{{.Destination}}:{{.RW}} {{end}}' "$container") == "/config:false " ]]
+}
+
+publishes_no_host_port() {
+  [[ -z $(docker port "$container") ]]
+}
+
+resolves_london_from_image() {
+  "${compose[@]}" exec -T dashboard-feed python -c 'from zoneinfo import ZoneInfo; ZoneInfo("Europe/London")'
+}
+
+offers_the_lookup_commands() {
+  local help
+  help=$("${compose[@]}" run --rm --no-deps dashboard-feed --help)
+  [[ $help == *find-stop* && $help == *find-station* ]]
+}
+
+check "it runs as uid 1000" runs_as_uid_1000
+check "it is limited to 128 MB" limited_to_128_mb
+check "only its config folder is mounted, read-only at /config" only_config_mounted_read_only
+check "it publishes no host port" publishes_no_host_port
+check "it resolves Europe/London from time zone data in the image" resolves_london_from_image
+check "it offers find-stop and find-station through compose run" offers_the_lookup_commands
+exit "$failed"

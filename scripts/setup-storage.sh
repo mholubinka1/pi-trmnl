@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Prepare Terminus storage on the pi-media USB disk (run on the Pi with sudo rights; safe to re-run):
+# Prepare Terminus and dashboard-feed storage on the pi-media USB disk (run on the Pi with sudo rights; safe to re-run):
 #
 #   $TERMINUS_ROOT/data/postgres.img  ext4 image, loop-mounted at data/postgres via /etc/fstab
 #   $TERMINUS_ROOT/data/uploads.img   ext4 image, loop-mounted at data/uploads via /etc/fstab
 #   $TERMINUS_ROOT/data/valkey
 #   $TERMINUS_ROOT/log/{postgres,valkey}
 #   $TERMINUS_ROOT/backups/
+#   $DASHBOARD_FEED_ROOT/config/      holds the dashboard-feed's config.yml (you put it there)
 #
 # pi-media is NTFS (ntfs-3g), which cannot chmod/chown: every file there is owned by root.
 # - PostgreSQL refuses a data directory it does not own with mode 0700.
@@ -17,6 +18,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 root=$(sed -n 's/^TERMINUS_ROOT=//p' .env.example)
+feed_root=$(sed -n 's/^DASHBOARD_FEED_ROOT=//p' .env.example)
 media_mount=/mnt/media/pi-media
 
 if ! mountpoint -q "$media_mount"; then
@@ -25,6 +27,7 @@ if ! mountpoint -q "$media_mount"; then
 fi
 
 mkdir -p "$root"/backups "$root"/data/{postgres,valkey,uploads} "$root"/log/{postgres,valkey}
+mkdir -p "$feed_root"/config
 
 # Create (once) a sparse ext4 image at $root/data/<name>.img, add it to /etc/fstab, and mount it
 # at $root/data/<name>. Anything that already exists is left alone.

@@ -58,7 +58,10 @@ and publishes it to Docker Hub from main.
   `calendar`, `timezone`), and logs the bad field and exits non-zero on error. The `weather` and `calendar`
   blocks are optional until their specs land. The path comes from `--config-file` (default
   `/config/config.yml`). Times use home-monitoring's quoted-string validator.
-- **Config location (agreed)**: `$TERMINUS_ROOT/config.yml` on pi-media, mounted read-only. `.env` keeps only
+- **Config location (agreed, moved in #13)**: `containers/terminus-dashboard-feed/config/config.yml` on
+  pi-media, the only file in that folder, which is mounted read-only at `/config`. This follows the Pi's
+  `containers/<container name>/config` convention and keeps the Terminus data, logs and backups out of the
+  feed container. `.env` keeps only
   what Compose needs. The keys are not in `.env`; this corrects the plan's "Before PR 2" line.
 - **Sources**: one module per upstream. **tfl** calls `StopPoint/{id}/Arrivals`, once per stop. **rail** calls
   the Rail Data Marketplace Live Departure Board detailed board, once per station, and splits it into two
@@ -101,13 +104,19 @@ and publishes it to Docker Hub from main.
   departure joins the first direction it matches, so the second would silently stay empty). PyYAML reads
   some unquoted times (`22:00`) as base-60 numbers and others (`06:30`) as strings, so the loader marks
   every unquoted HH:MM and the schedule refuses it, keeping one rule: always quote times.
-- **Image and compose**: multi-stage Dockerfile on `python:3.13-slim`, running as non-root uid 1000.
+- **Image and compose**: multi-stage Dockerfile on `python:3.13-slim`, running as non-root uid 1000. Time zone
+  data comes from the base image's Debian `tzdata` package, which `zoneinfo` reads first, so no PyPI `tzdata` is
+  needed (#13). The runtime stage applies Debian's security updates, because the newest base digest lagged them,
+  and removes the base image's unused pip, whose vendored packages Trivy flagged.
   `docker-compose.yml` gains the `dashboard-feed` service (container name `terminus-dashboard-feed`, image
   `docker.io/${DOCKERHUB_USERNAME}/pi-trmnl-dashboard-feed:${DASHBOARD_FEED_VERSION:-latest}`, no ports,
-  `${TERMINUS_ROOT}:/config:ro`, 128 MB, the shared logging anchor). `.env.example` gains these variables.
+  `${DASHBOARD_FEED_ROOT}/config:/config:ro`, 128 MB, the shared logging anchor). `.env.example` gains these
+  variables, and `setup-storage.sh` creates the config folder.
 - **CI**: the `checks` workflow gains an `image` job (native arm64 build plus Trivy, `--ignore-unfixed`,
   severity HIGH and CRITICAL) and a `publish` job that runs on main only and is the only job given the
-  Docker Hub secrets.
+  Docker Hub secrets, which are plain repo secrets (agreed in #13). The image job also starts the built
+  container against `config.yml.template` and checks `/health`, uid 1000 and Europe/London. Publish pushes
+  the image that job built and scanned, rather than building it again.
 
 ## Testing Decisions
 
