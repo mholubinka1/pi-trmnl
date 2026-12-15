@@ -132,7 +132,8 @@ existing Pi do these by hand). Compose refuses to start any service until `DASHB
 1. Append `DASHBOARD_FEED_ROOT`, `DOCKERHUB_USERNAME` and `DASHBOARD_FEED_VERSION` from `.env.example` to
    `~/pi-trmnl/.env`, and set `DOCKERHUB_USERNAME` to the real account.
 2. Run `./scripts/setup-storage.sh`. It creates the config folder.
-3. Copy `config.yml` into `$DASHBOARD_FEED_ROOT/config/` (see [Dashboard feed](#dashboard-feed)).
+3. Fill in `config.yml` from `config.yml.template` in your checkout (see [Dashboard feed](#dashboard-feed)), then copy
+   it over: `scp -p config.yml pi@pi-desktop:/mnt/media/pi-media/containers/terminus-dashboard-feed/config/`.
 4. `docker compose pull dashboard-feed && docker compose up -d`
 5. Check it from inside the stack: `docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json`
 
@@ -171,7 +172,8 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 
 ### Set up config.yml
 
-Copy `config.yml.template` to `config.yml` (on the Pi: `$DASHBOARD_FEED_ROOT/config/config.yml`) and fill it in:
+Copy `config.yml.template` to `config.yml` in your checkout (it is git-ignored), fill it in, and copy it to
+`$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (Deploy step 3):
 
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
