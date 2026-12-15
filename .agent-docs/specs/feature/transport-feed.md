@@ -73,8 +73,12 @@ and publishes it to Docker Hub from main.
 - **HTTP server**: standard-library `ThreadingHTTPServer`, which runs the async refresh on a dedicated event
   loop. Only `GET /dashboard.json` and `GET /health` exist; everything else returns 404.
 - **Contract**: `dashboard-feed/schema/dashboard.schema.json`, validated in tests. Top-level keys:
-  `generated_at`, `asleep`, `rail[]` (station, directions[{label, departures[]}], status), `buses[]` (stop,
-  letter, arrivals[]), `trams[]`, plus `weather` and `calendar`, reserved as nullable.
+  `generated_at`, `asleep`, `rail[]` (station, directions[{label, departures[]}], status), `buses[]`
+  (naptan_id, stop, letter, towards, status, fetched_at, arrivals[]), `trams[]` (two entries per tram stop,
+  outbound then inbound: naptan_id, stop, direction, towards, status, fetched_at, arrivals[]), plus `weather`
+  and `calendar`, reserved as nullable. Each arrival has route, destination, minutes and time ("Due" under a
+  minute). A stop's stop, letter and towards come from its arrivals, so they are null when it has none (#11).
+  The TfL key travels in an `app_key` header, never the URL, so the access log can't record it.
 - **CLI**: the `dashboard-feed` entry point has the subcommands `serve` (default), `find-stop` and
   `find-station`. Neither needs a config file or key. find-stop searches TfL `StopPoint/Search` (modes bus
   and tram) and walks each match's `StopPoint/{id}` tree, printing bus stops (`NaptanPublicBusCoachTram`)

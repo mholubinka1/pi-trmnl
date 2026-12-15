@@ -15,6 +15,7 @@ import httpx
 from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
 from dashboard_feed.rail import fetch_board
+from dashboard_feed.tfl import fetch_stop
 
 logger = logging.getLogger(__name__)
 
@@ -73,19 +74,30 @@ class Feed:
         return Response(200, body, "application/json")
 
     async def _dashboard(self) -> dict[str, Any]:
-        key = self._settings.rail.api_key.get_secret_value()
-        rail = await asyncio.gather(
+        rail_key = self._settings.rail.api_key.get_secret_value()
+        tfl_key = self._settings.tfl.app_key.get_secret_value()
+        rail, *stops = await asyncio.gather(
+            asyncio.gather(
+                *(
+                    fetch_board(self._client, rail_key, board, self._clock)
+                    for board in self._settings.boards
+                )
+            ),
             *(
-                fetch_board(self._client, key, board, self._clock)
-                for board in self._settings.boards
-            )
+                fetch_stop(self._client, tfl_key, stop, self._clock)
+                for stop in self._settings.bus_stops
+            ),
         )
+        buses: list[dict[str, Any]] = []
+        trams: list[dict[str, Any]] = []
+        for stop, entries in zip(self._settings.bus_stops, stops):
+            (trams if stop.is_tram else buses).extend(entries)
         return {
             "generated_at": self._clock.now().isoformat(),
             "asleep": False,
             "rail": list(rail),
-            "buses": [],
-            "trams": [],
+            "buses": buses,
+            "trams": trams,
             "weather": None,
             "calendar": None,
         }
