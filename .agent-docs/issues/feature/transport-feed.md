@@ -1,5 +1,3 @@
-> Work complete — PR ready to merge.
-
 # Issues: feature/transport-feed
 
 ## Validated config and the find-stop / find-station commands
