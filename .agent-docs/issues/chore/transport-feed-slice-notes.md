@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/transport-feed-slice-notes
 
 ## Carry the live-check notes into slices #12 and #13
