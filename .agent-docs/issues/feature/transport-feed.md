@@ -96,15 +96,15 @@ Notes from the live Rail Data Marketplace check on 2026-12-15:
 
 ### Acceptance criteria
 
-- [ ] Given two GETs to /dashboard.json within 60 s, when both complete, then exactly 4 rail and 6 TfL upstream calls were made.
-- [ ] Given two concurrent GETs, when both complete, then they share one refresh.
-- [ ] Given the clock at 03:00, when Terminus GETs /dashboard.json, then no upstream call is made and the response has asleep true.
-- [ ] Given the clock at 06:20 with sleep ending at 06:30, when Terminus GETs /dashboard.json, then fresh calls are made.
-- [ ] Given the March and October clock-change nights, when the clock crosses 00:30 and 06:20 local time, then the window starts and ends at the right local times.
-- [ ] Given a refresh at which a board's call fails, when Terminus GETs /dashboard.json, then that board is unavailable with fetched_at the time of its last success, or null if it has never had one.
-- [ ] Given a cached refresh, when Terminus GETs /dashboard.json 40 s later, then bus and tram minutes have counted down.
-- [ ] Given the quiet window, when an arrival's expected time is over 2 minutes past, then it is left out, and arrivals before that count down to "Due".
-- [ ] Given the feed started inside the quiet window, when Terminus GETs /dashboard.json, then no upstream call is made and every board and stop is unavailable with fetched_at null.
+- [x] Given two GETs to /dashboard.json within 60 s, when both complete, then exactly 4 rail and 6 TfL upstream calls were made.
+- [x] Given two concurrent GETs, when both complete, then they share one refresh.
+- [x] Given the clock at 03:00, when Terminus GETs /dashboard.json, then no upstream call is made and the response has asleep true.
+- [x] Given the clock at 06:20 with sleep ending at 06:30, when Terminus GETs /dashboard.json, then fresh calls are made.
+- [x] Given the March and October clock-change nights, when the clock crosses 00:30 and 06:20 local time, then the window starts and ends at the right local times.
+- [x] Given a refresh at which a board's call fails, when Terminus GETs /dashboard.json, then that board is unavailable with fetched_at the time of its last success, or null if it has never had one.
+- [x] Given a cached refresh, when Terminus GETs /dashboard.json 40 s later, then bus and tram minutes have counted down.
+- [x] Given the quiet window, when an arrival's expected time is over 2 minutes past, then it is left out, and arrivals before that count down to "Due".
+- [x] Given the feed started inside the quiet window, when Terminus GETs /dashboard.json, then no upstream call is made and every board and stop is unavailable with fetched_at null.
 
 ---
 

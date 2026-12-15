@@ -1,13 +1,13 @@
 """Rail departure boards from the National Rail Data Marketplace."""
 
 import asyncio
+import datetime
 import logging
 import re
 from typing import Any
 
 import httpx
 
-from dashboard_feed.clock import Clock
 from dashboard_feed.config import Board
 
 logger = logging.getLogger(__name__)
@@ -86,11 +86,9 @@ def _split(board: Board, services: list[dict[str, Any]]) -> list[dict[str, Any]]
 
 
 async def fetch_board(
-    client: httpx.AsyncClient, api_key: str, board: Board, clock: Clock
-) -> dict[str, Any]:
-    """One station's board split by direction. Never raises: a failure gives an
-    unavailable board with empty directions."""
-    status = "available"
+    client: httpx.AsyncClient, api_key: str, board: Board
+) -> list[dict[str, Any]] | None:
+    """One station's departures split by direction, or None on any failure."""
     try:
         async with asyncio.timeout(BOARD_DEADLINE_SECONDS):
             response = await client.get(
@@ -104,19 +102,28 @@ async def fetch_board(
                 services = []
             elif not isinstance(services, list):
                 raise ValueError("trainServices is not a list")
-            directions = _split(board, services)
+            return _split(board, services)
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.
         reason = type(error).__name__
         if isinstance(error, httpx.HTTPStatusError):
             reason += f" {error.response.status_code}"
         logger.warning("Rail board %s unavailable: %s", board.crs, reason)
-        status = "unavailable"
-        directions = _empty_directions(board)
+        return None
+
+
+def render_board(
+    board: Board,
+    directions: list[dict[str, Any]] | None,
+    fetched_at: datetime.datetime | None,
+) -> dict[str, Any]:
+    """A board in the schema's shape; None directions render it unavailable."""
     return {
         "station": board.name,
         "crs": board.crs,
-        "status": status,
-        "fetched_at": clock.now().isoformat(),
-        "directions": directions,
+        "status": "available" if directions is not None else "unavailable",
+        "fetched_at": fetched_at.isoformat() if fetched_at else None,
+        "directions": (
+            directions if directions is not None else _empty_directions(board)
+        ),
     }

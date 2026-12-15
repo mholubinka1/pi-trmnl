@@ -314,7 +314,7 @@ def test_one_failing_stop_leaves_rail_and_the_other_stops_intact(
         "letter": None,
         "towards": None,
         "status": "unavailable",
-        "fetched_at": "2026-12-14T08:00:00+00:00",
+        "fetched_at": None,
         "arrivals": [],
     }
     assert all(stop["status"] == "available" for stop in buses.values())

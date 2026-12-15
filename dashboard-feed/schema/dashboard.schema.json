@@ -31,7 +31,7 @@
         "station": { "type": "string" },
         "crs": { "type": "string", "pattern": "^[A-Z]{3}$" },
         "status": { "enum": ["available", "unavailable"] },
-        "fetched_at": { "$ref": "#/$defs/timestamp" },
+        "fetched_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
         "directions": {
           "type": "array",
           "minItems": 2,
@@ -83,7 +83,7 @@
         "letter": { "type": ["string", "null"] },
         "towards": { "type": ["string", "null"] },
         "status": { "enum": ["available", "unavailable"] },
-        "fetched_at": { "$ref": "#/$defs/timestamp" },
+        "fetched_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
         "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }
       }
     },
@@ -98,7 +98,7 @@
         "direction": { "enum": ["outbound", "inbound"] },
         "towards": { "type": ["string", "null"] },
         "status": { "enum": ["available", "unavailable"] },
-        "fetched_at": { "$ref": "#/$defs/timestamp" },
+        "fetched_at": { "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }] },
         "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }
       }
     },
