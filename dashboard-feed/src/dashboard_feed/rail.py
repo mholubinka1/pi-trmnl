@@ -16,6 +16,7 @@ BOARD_URL = (
     "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2"
     "/LDBWS/api/20220120/GetDepBoardWithDetails/{crs}"
 )
+BOARD_ROWS = 25  # RDM's maximum; its default of 10 can leave one direction empty
 BOARD_DEADLINE_SECONDS = 15
 _CLOCK = re.compile(r"\d{2}:\d{2}")
 
@@ -93,7 +94,9 @@ async def fetch_board(
     try:
         async with asyncio.timeout(BOARD_DEADLINE_SECONDS):
             response = await client.get(
-                BOARD_URL.format(crs=board.crs), headers={"x-apikey": api_key}
+                BOARD_URL.format(crs=board.crs),
+                params={"numRows": BOARD_ROWS},
+                headers={"x-apikey": api_key},
             )
             response.raise_for_status()
             services = response.json().get("trainServices")
