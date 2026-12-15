@@ -35,7 +35,8 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
 - `dashboard-feed/` – the dashboard-feed service (Python source, tests and its `Dockerfile`).
 - `config.yml.template` – template for the feed's `config.yml` (see [Dashboard feed](#dashboard-feed)).
-- `scripts/smoke-test-image.sh` – runs a built dashboard-feed image through its compose service and checks it.
+- `scripts/smoke-test-image.sh` – runs a built dashboard-feed image through its compose service and checks it (CI and dev
+  machines; it needs a checkout, so it is not run on the Pi).
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
 
 ## Storage layout
@@ -197,8 +198,8 @@ On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<nam
 
 ### Commands
 
-`serve` is the default. It takes `--port` (default 8080) and `--config-file` (default `/config/config.yml`). If you change
-`--port`, change the healthcheck URL in `docker-compose.yml` too.
+`serve` is the default. It takes `--port` (default 8080) and `--config-file` (default `/config/config.yml`). Compose runs it
+on 8080. To use another port, give the service `command: [serve, --port, <port>]` and change its healthcheck URL to match.
 
 ## Backup and restore
 
@@ -207,7 +208,8 @@ cd ~/pi-trmnl && ./scripts/backup.sh
 ```
 
 This writes `terminus.dump` and `uploads.tar.gz` to `/mnt/media/pi-media/containers/terminus/backups/<timestamp>/`.
-They're on the same disk as the live data, so copy them, and `~/pi-trmnl/.env`, somewhere else.
+They're on the same disk as the live data, so copy them, and `~/pi-trmnl/.env`, somewhere else. The script doesn't
+back up the feed's `config.yml`: keep your copy in your checkout.
 
 Restore into a running stack:
 
