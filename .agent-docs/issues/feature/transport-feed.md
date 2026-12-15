@@ -86,6 +86,13 @@ A per-source cache (30 s TTL for transport) shared by concurrent requests, and t
 start to 10 minutes before sleep end, in which the last result is served with `asleep: true` and no calls are
 made.
 
+Notes from the live Rail Data Marketplace check on 2026-12-15:
+
+- **Open design question for this slice:** an unavailable board's `fetched_at` is currently the time of the
+  failed attempt. With a cache, it should probably be the time of the last successful fetch. That may need a
+  schema change, for example for a board that has never succeeded.
+- **Each rail call asks for 25 services** (`numRows=25`), the most RDM returns (#30).
+
 ### Acceptance criteria
 
 - [ ] Given two GETs to /dashboard.json in the same minute, when both complete, then exactly 4 rail and 6 TfL upstream calls were made.
@@ -117,5 +124,7 @@ Docker Hub, SHA and latest) jobs. Deployed to the Pi.
 - [ ] Given the Pi after `docker compose pull dashboard-feed && docker compose up -d`, when I `docker compose exec web curl http://dashboard-feed:<port>/dashboard.json`, then it returns live transport JSON.
 - [ ] Given the running stack, when I list host ports, then dashboard-feed publishes none.
 - [ ] Given the container, when I inspect it, then it runs as uid 1000 with a 128 MB limit and config mounted read-only.
+- [ ] Given the container, when it works out London time, then it resolves Europe/London from time zone data shipped in the image (for example the tzdata package), with no host zoneinfo mounted.
+- [ ] Given the README, when someone sets up dashboard-feed, then it covers config.yml (copied from the template, with the TfL app_key and the RDM Live Departure Board consumer key as rail.api_key; the consumer secret is unused), serve --port, and find-stop / find-station.
 
 ---
