@@ -1,0 +1,33 @@
+[
+  {
+    "$type": "Tfl.Api.Presentation.Entities.Prediction, Tfl.Api.Presentation.Entities",
+    "id": "-899767226",
+    "operationType": 1,
+    "vehicleId": "PH01ABC",
+    "naptanId": "490000000003C",
+    "stationName": "Riverside Low",
+    "lineId": "901",
+    "lineName": "901",
+    "platformName": "R",
+    "direction": "inbound",
+    "bearing": "90",
+    "destinationNaptanId": "",
+    "destinationName": "Westerton",
+    "timestamp": "2026-12-14T07:59:58.1234567Z",
+    "timeToStation": 0,
+    "currentLocation": "",
+    "towards": "Westerton",
+    "expectedArrival": "2026-12-14T08:04:59Z",
+    "timeToLive": "2026-12-14T08:30:00Z",
+    "modeName": "bus",
+    "timing": {
+      "$type": "Tfl.Api.Presentation.Entities.PredictionTiming, Tfl.Api.Presentation.Entities",
+      "countdownServerAdjustment": "00:00:00",
+      "source": "0001-01-01T00:00:00",
+      "insert": "0001-01-01T00:00:00",
+      "read": "2026-12-14T07:59:58Z",
+      "sent": "2026-12-14T07:59:58Z",
+      "received": "0001-01-01T00:00:00"
+    }
+  }
+]

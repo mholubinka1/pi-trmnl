@@ -10,8 +10,8 @@
     "generated_at": { "$ref": "#/$defs/timestamp" },
     "asleep": { "type": "boolean" },
     "rail": { "type": "array", "items": { "$ref": "#/$defs/rail_board" } },
-    "buses": { "type": "array" },
-    "trams": { "type": "array" },
+    "buses": { "type": "array", "items": { "$ref": "#/$defs/bus_stop" } },
+    "trams": { "type": "array", "items": { "$ref": "#/$defs/tram_direction" } },
     "weather": { "type": "null" },
     "calendar": { "type": "null" }
   },
@@ -70,6 +70,56 @@
           "items": { "type": "string" }
         },
         "status": { "enum": ["on_time", "late", "delayed", "cancelled", "no_report"] }
+      }
+    },
+    "bus_stop": {
+      "description": "One bus stop's next arrivals. Its name, letter and towards come from the arrivals, so they are null when it has none or its call failed.",
+      "type": "object",
+      "required": ["naptan_id", "stop", "letter", "towards", "status", "fetched_at", "arrivals"],
+      "additionalProperties": false,
+      "properties": {
+        "naptan_id": { "type": "string" },
+        "stop": { "type": ["string", "null"] },
+        "letter": { "type": ["string", "null"] },
+        "towards": { "type": ["string", "null"] },
+        "status": { "enum": ["available", "unavailable"] },
+        "fetched_at": { "$ref": "#/$defs/timestamp" },
+        "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }
+      }
+    },
+    "tram_direction": {
+      "description": "One direction of travel at a tram stop. Each tram stop gives two, outbound then inbound, even when one has no arrivals.",
+      "type": "object",
+      "required": ["naptan_id", "stop", "direction", "towards", "status", "fetched_at", "arrivals"],
+      "additionalProperties": false,
+      "properties": {
+        "naptan_id": { "type": "string" },
+        "stop": { "type": ["string", "null"] },
+        "direction": { "enum": ["outbound", "inbound"] },
+        "towards": { "type": ["string", "null"] },
+        "status": { "enum": ["available", "unavailable"] },
+        "fetched_at": { "$ref": "#/$defs/timestamp" },
+        "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }
+      }
+    },
+    "arrival": {
+      "description": "A bus or tram on its way. A stop's arrivals are soonest first.",
+      "type": "object",
+      "required": ["route", "destination", "minutes", "time"],
+      "additionalProperties": false,
+      "properties": {
+        "route": { "type": "string" },
+        "destination": { "type": "string" },
+        "minutes": {
+          "description": "Whole minutes until it arrives; 0 when it is due.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "time": {
+          "description": "\"Due\" when under a minute away, otherwise \"<minutes> min\".",
+          "type": "string",
+          "pattern": "^(Due|\\d+ min)$"
+        }
       }
     }
   }

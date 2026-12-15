@@ -1,0 +1,33 @@
+[
+  {
+    "$type": "Tfl.Api.Presentation.Entities.Prediction, Tfl.Api.Presentation.Entities",
+    "id": "-298241272",
+    "operationType": 1,
+    "vehicleId": "PH01ABC",
+    "naptanId": "490000000002B",
+    "stationName": "Quayside Abbey",
+    "lineId": "903",
+    "lineName": "903",
+    "platformName": "Q",
+    "direction": "outbound",
+    "bearing": "90",
+    "destinationNaptanId": "",
+    "destinationName": "Southport Lane",
+    "timestamp": "2026-12-14T07:59:58.1234567Z",
+    "timeToStation": 0,
+    "currentLocation": "",
+    "towards": "Southport",
+    "expectedArrival": "2026-12-14T08:12:00Z",
+    "timeToLive": "2026-12-14T08:30:00Z",
+    "modeName": "bus",
+    "timing": {
+      "$type": "Tfl.Api.Presentation.Entities.PredictionTiming, Tfl.Api.Presentation.Entities",
+      "countdownServerAdjustment": "00:00:00",
+      "source": "0001-01-01T00:00:00",
+      "insert": "0001-01-01T00:00:00",
+      "read": "2026-12-14T07:59:58Z",
+      "sent": "2026-12-14T07:59:58Z",
+      "received": "0001-01-01T00:00:00"
+    }
+  }
+]

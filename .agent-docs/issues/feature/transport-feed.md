@@ -66,9 +66,9 @@ next arrivals with route, destination and minutes away, in the configured board 
 
 ### Acceptance criteria
 
-- [ ] Given recorded arrivals for 5 bus stops and the tram stop, when Terminus GETs /dashboard.json, then each stop shows its next arrivals with route, destination and minutes, in config order.
-- [ ] Given an arrival under 60 s away, when the JSON is built, then its time is "Due".
-- [ ] Given one stop's call fails, when the JSON is built, then only that stop is unavailable and rail and other stops are intact.
+- [x] Given recorded arrivals for 5 bus stops and the tram stop, when Terminus GETs /dashboard.json, then each stop shows its next arrivals with route, destination and minutes, in config order.
+- [x] Given an arrival under 60 s away, when the JSON is built, then its time is "Due".
+- [x] Given one stop's call fails, when the JSON is built, then only that stop is unavailable and rail and other stops are intact.
 
 ---
 
