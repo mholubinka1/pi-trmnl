@@ -82,6 +82,14 @@ class Rail(_Strict):
     api_key: SecretStr
 
 
+WAKE_LEAD_MINUTES = 10  # the feed wakes this long before the screen does
+_DAY_MINUTES = 24 * 60
+
+
+def _minutes(moment: datetime.time) -> int:
+    return moment.hour * 60 + moment.minute
+
+
 class Schedule(_Strict):
     """When the screen sleeps and how often it refreshes."""
 
@@ -101,6 +109,14 @@ class Schedule(_Strict):
         ):
             raise ValueError('use a quoted clock time such as "06:30"')
         return datetime.time(int(match[1]), int(match[2]))
+
+    def is_quiet(self, moment: datetime.time) -> bool:
+        """Whether moment, in local wall time, is in [sleep_start, sleep_end minus
+        the lead), which may cross midnight. Empty when shorter than the lead."""
+        minutes = _minutes(moment)
+        start = _minutes(self.sleep_start)
+        length = (_minutes(self.sleep_end) - start) % _DAY_MINUTES - WAKE_LEAD_MINUTES
+        return (minutes - start) % _DAY_MINUTES < length
 
 
 class Direction(_Strict):

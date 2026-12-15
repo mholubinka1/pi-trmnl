@@ -8,7 +8,6 @@ from typing import Any, Self
 
 import httpx
 
-from dashboard_feed.clock import Clock
 from dashboard_feed.config import BusStop
 
 logger = logging.getLogger(__name__)
@@ -23,11 +22,12 @@ STRING_FIELDS = (
     "towards",
     "direction",
 )
+STALE_AFTER = datetime.timedelta(minutes=2)
 TRAM_DIRECTIONS = ("outbound", "inbound")
 
 
 @dataclass(frozen=True)
-class _Prediction:
+class Prediction:
     """One TfL prediction, parsed once."""
 
     expected: datetime.datetime
@@ -45,8 +45,11 @@ class _Prediction:
         for field in STRING_FIELDS:
             if not isinstance(raw.get(field), str):
                 raise TypeError(f"{field} is not a string")
+        expected = datetime.datetime.fromisoformat(raw["expectedArrival"])
+        if expected.tzinfo is None:
+            raise ValueError("expectedArrival has no zone")
         return cls(
-            expected=datetime.datetime.fromisoformat(raw["expectedArrival"]),
+            expected=expected,
             route=raw["lineName"],
             destination=raw["destinationName"],
             stop=raw["stationName"],
@@ -67,19 +70,28 @@ class _Prediction:
         }
 
 
-def _entries(
-    stop: BusStop, predictions: list[_Prediction], status: str, clock: Clock
+def render_stop(
+    stop: BusStop,
+    predictions: list[Prediction] | None,
+    fetched_at: datetime.datetime | None,
+    now: datetime.datetime,
+    asleep: bool,
 ) -> list[dict[str, Any]]:
-    now = clock.now()
-    predictions = sorted(predictions, key=lambda p: p.expected)
+    """A stop's entries in the schema's shape, as seen at now; None predictions
+    render it unavailable. Asleep, an arrival over STALE_AFTER past due is left out,
+    since no refresh is coming to replace it."""
+    status = "available" if predictions is not None else "unavailable"
+    predictions = sorted(predictions or [], key=lambda p: p.expected)
+    if asleep:
+        predictions = [p for p in predictions if now - p.expected <= STALE_AFTER]
     shared = {
         "naptan_id": stop.naptan_id,
         "stop": predictions[0].stop if predictions else None,
         "status": status,
-        "fetched_at": now.isoformat(),
+        "fetched_at": fetched_at.isoformat() if fetched_at else None,
     }
 
-    def side(of: list[_Prediction]) -> dict[str, Any]:
+    def side(of: list[Prediction]) -> dict[str, Any]:
         return {
             "towards": of[0].towards if of else None,
             "arrivals": [p.arrival(now) for p in of],
@@ -88,10 +100,6 @@ def _entries(
     if not stop.is_tram:
         letter = predictions[0].letter if predictions else None
         return [{**shared, "letter": letter, **side(predictions)}]
-    if any(p.direction not in TRAM_DIRECTIONS for p in predictions):
-        # Inside fetch_stop's boundary: a tram heading neither way marks the stop
-        # unavailable rather than vanishing from both directions.
-        raise ValueError("tram direction is neither outbound nor inbound")
     return [
         {
             **shared,
@@ -103,11 +111,9 @@ def _entries(
 
 
 async def fetch_stop(
-    client: httpx.AsyncClient, app_key: str, stop: BusStop, clock: Clock
-) -> list[dict[str, Any]]:
-    """One stop's next arrivals: a bus_stop entry, or for a tram stop an outbound and
-    an inbound tram_direction entry. Never raises: a failure gives unavailable
-    entries with no arrivals."""
+    client: httpx.AsyncClient, app_key: str, stop: BusStop
+) -> list[Prediction] | None:
+    """One stop's parsed predictions, or None on any failure."""
     try:
         async with asyncio.timeout(STOP_DEADLINE_SECONDS):
             response = await client.get(
@@ -118,12 +124,16 @@ async def fetch_stop(
             predictions = response.json()
             if not isinstance(predictions, list):
                 raise TypeError("arrivals is not a list")
-            parsed = [_Prediction.parse(raw) for raw in predictions]
-            return _entries(stop, parsed, "available", clock)
+            parsed = [Prediction.parse(raw) for raw in predictions]
+            if stop.is_tram and any(p.direction not in TRAM_DIRECTIONS for p in parsed):
+                # A tram heading neither way marks the stop unavailable rather
+                # than vanishing from both directions.
+                raise ValueError("tram direction is neither outbound nor inbound")
+            return parsed
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one stop hits must not 500 the whole document.
         reason = type(error).__name__
         if isinstance(error, httpx.HTTPStatusError):
             reason += f" {error.response.status_code}"
         logger.warning("Stop %s unavailable: %s", stop.naptan_id, reason)
-        return _entries(stop, [], "unavailable", clock)
+        return None

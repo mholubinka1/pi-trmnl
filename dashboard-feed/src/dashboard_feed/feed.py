@@ -1,6 +1,7 @@
 """Builds dashboard.json and serves it over HTTP."""
 
 import asyncio
+import datetime
 import json
 import logging
 import threading
@@ -14,10 +15,12 @@ import httpx
 
 from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
-from dashboard_feed.rail import fetch_board
-from dashboard_feed.tfl import fetch_stop
+from dashboard_feed.rail import fetch_board, render_board
+from dashboard_feed.tfl import Prediction, fetch_stop, render_stop
 
 logger = logging.getLogger(__name__)
+
+CACHE_TTL = datetime.timedelta(seconds=60)
 
 
 @dataclass(frozen=True)
@@ -29,7 +32,24 @@ class Response:
     content_type: str
 
 
-class Feed:
+@dataclass(frozen=True)
+class _Round:
+    """One refresh's results; None where the call failed."""
+
+    started: datetime.datetime
+    boards: list[list[dict[str, Any]] | None]  # in config order
+    stops: list[list[Prediction] | None]  # in config order
+
+    def fresh_at(self, now: datetime.datetime) -> bool:
+        """Whether now is within the TTL of the refresh's start. A clock set back
+        past the start counts as stale."""
+        # In UTC: moments sharing a zone subtract as wall times, so the repeated
+        # October hour would otherwise read as no time at all.
+        elapsed = now.astimezone(datetime.UTC) - self.started.astimezone(datetime.UTC)
+        return datetime.timedelta(0) <= elapsed < CACHE_TTL
+
+
+class Feed:  # pylint: disable=too-many-instance-attributes
     """Owns an HTTP client on a dedicated event-loop thread and answers GETs."""
 
     def __init__(
@@ -43,6 +63,14 @@ class Feed:
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._client = httpx.AsyncClient(transport=transport, timeout=10)
+        self._board_success: list[datetime.datetime | None] = [None] * len(
+            settings.boards
+        )
+        self._stop_success: list[datetime.datetime | None] = [None] * len(
+            settings.bus_stops
+        )
+        self._lock = asyncio.Lock()
+        self._latest: _Round | None = None
 
     def __enter__(self) -> Self:
         self._thread.start()
@@ -74,28 +102,63 @@ class Feed:
         return Response(200, body, "application/json")
 
     async def _dashboard(self) -> dict[str, Any]:
+        async with self._lock:  # re-check freshness once we hold it
+            now = self._clock.now()
+            asleep = self._settings.schedule.is_quiet(now.time())
+            if asleep:
+                # Never call upstream asleep; with nothing fetched yet, every board
+                # and stop is a placeholder.
+                latest = self._latest or _Round(
+                    now,
+                    [None] * len(self._settings.boards),
+                    [None] * len(self._settings.bus_stops),
+                )
+            else:
+                if self._latest is None or not self._latest.fresh_at(now):
+                    self._latest = await self._refresh(now)
+                    # Show what the refresh found as of when it finished.
+                    now = self._clock.now()
+                    asleep = self._settings.schedule.is_quiet(now.time())
+                latest = self._latest
+            return self._render(now, latest, asleep)
+
+    async def _refresh(self, now: datetime.datetime) -> _Round:
         rail_key = self._settings.rail.api_key.get_secret_value()
         tfl_key = self._settings.tfl.app_key.get_secret_value()
-        rail, *stops = await asyncio.gather(
-            asyncio.gather(
-                *(
-                    fetch_board(self._client, rail_key, board, self._clock)
-                    for board in self._settings.boards
-                )
-            ),
-            *(
-                fetch_stop(self._client, tfl_key, stop, self._clock)
-                for stop in self._settings.bus_stops
-            ),
+        boards, stops = self._settings.boards, self._settings.bus_stops
+        board_results, stop_results = await asyncio.gather(
+            asyncio.gather(*(fetch_board(self._client, rail_key, b) for b in boards)),
+            asyncio.gather(*(fetch_stop(self._client, tfl_key, s) for s in stops)),
         )
+        for successes, results in (
+            (self._board_success, board_results),
+            (self._stop_success, stop_results),
+        ):
+            for index, result in enumerate(results):
+                if result is not None:
+                    successes[index] = now
+        return _Round(now, list(board_results), list(stop_results))
+
+    def _render(
+        self, now: datetime.datetime, latest: _Round, asleep: bool
+    ) -> dict[str, Any]:
+        rail = [
+            render_board(board, data, fetched_at)
+            for board, data, fetched_at in zip(
+                self._settings.boards, latest.boards, self._board_success
+            )
+        ]
         buses: list[dict[str, Any]] = []
         trams: list[dict[str, Any]] = []
-        for stop, entries in zip(self._settings.bus_stops, stops):
+        for stop, data, fetched_at in zip(
+            self._settings.bus_stops, latest.stops, self._stop_success
+        ):
+            entries = render_stop(stop, data, fetched_at, now, asleep)
             (trams if stop.is_tram else buses).extend(entries)
         return {
-            "generated_at": self._clock.now().isoformat(),
-            "asleep": False,
-            "rail": list(rail),
+            "generated_at": now.isoformat(),
+            "asleep": asleep,
+            "rail": rail,
             "buses": buses,
             "trams": trams,
             "weather": None,

@@ -82,24 +82,29 @@ next arrivals with route, destination and minutes away, in the configured board 
 
 ### What to build
 
-A per-source cache (30 s TTL for transport) shared by concurrent requests, and the quiet window, from sleep
-start to 10 minutes before sleep end, in which the last result is served with `asleep: true` and no calls are
-made.
+One cache for the whole refresh (60 s TTL from the refresh's start) shared by concurrent requests, and the
+quiet window, from sleep start to 10 minutes before sleep end, in which the last result is served with
+`asleep: true` and no calls are made.
 
 Notes from the live Rail Data Marketplace check on 2026-12-15:
 
-- **Open design question for this slice:** an unavailable board's `fetched_at` is currently the time of the
-  failed attempt. With a cache, it should probably be the time of the last successful fetch. That may need a
-  schema change, for example for a board that has never succeeded.
+- **Settled in design:** an unavailable board's or stop's `fetched_at` is the time of its last successful
+  fetch, or null if it has never had one (a schema change). The TTL is 60 s, not 30 s, so the budget holds
+  however often Terminus asks. Asleep, bus and tram minutes keep counting down and an arrival over 2 minutes
+  past its expected time is dropped.
 - **Each rail call asks for 25 services** (`numRows=25`), the most RDM returns (#30).
 
 ### Acceptance criteria
 
-- [ ] Given two GETs to /dashboard.json in the same minute, when both complete, then exactly 4 rail and 6 TfL upstream calls were made.
-- [ ] Given two concurrent GETs, when both complete, then they share one refresh.
-- [ ] Given the clock at 03:00, when Terminus GETs /dashboard.json, then no upstream call is made and the response has asleep true.
-- [ ] Given the clock at 06:20 with sleep ending at 06:30, when Terminus GETs /dashboard.json, then fresh calls are made.
-- [ ] Given the March and October clock-change nights, when the clock crosses 00:30 and 06:20 local time, then the window starts and ends at the right local times.
+- [x] Given two GETs to /dashboard.json within 60 s, when both complete, then exactly 4 rail and 6 TfL upstream calls were made.
+- [x] Given two concurrent GETs, when both complete, then they share one refresh.
+- [x] Given the clock at 03:00, when Terminus GETs /dashboard.json, then no upstream call is made and the response has asleep true.
+- [x] Given the clock at 06:20 with sleep ending at 06:30, when Terminus GETs /dashboard.json, then fresh calls are made.
+- [x] Given the March and October clock-change nights, when the clock crosses 00:30 and 06:20 local time, then the window starts and ends at the right local times.
+- [x] Given a refresh at which a board's call fails, when Terminus GETs /dashboard.json, then that board is unavailable with fetched_at the time of its last success, or null if it has never had one.
+- [x] Given a cached refresh, when Terminus GETs /dashboard.json 40 s later, then bus and tram minutes have counted down.
+- [x] Given the quiet window, when an arrival's expected time is over 2 minutes past, then it is left out, and arrivals before that count down to "Due".
+- [x] Given the feed started inside the quiet window, when Terminus GETs /dashboard.json, then no upstream call is made and every board and stop is unavailable with fetched_at null.
 
 ---
 
