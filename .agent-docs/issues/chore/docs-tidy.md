@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/docs-tidy
 
 ## Correct the .env comment and group the glossary
