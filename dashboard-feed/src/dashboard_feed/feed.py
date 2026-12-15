@@ -15,7 +15,7 @@ import httpx
 from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
 from dashboard_feed.rail import fetch_board
-from dashboard_feed.tfl import TRAM_PREFIX, fetch_stop
+from dashboard_feed.tfl import fetch_stop
 
 logger = logging.getLogger(__name__)
 
@@ -91,8 +91,7 @@ class Feed:
         buses: list[dict[str, Any]] = []
         trams: list[dict[str, Any]] = []
         for stop, entries in zip(self._settings.bus_stops, stops):
-            is_tram = stop.naptan_id.startswith(TRAM_PREFIX)
-            (trams if is_tram else buses).extend(entries)
+            (trams if stop.is_tram else buses).extend(entries)
         return {
             "generated_at": self._clock.now().isoformat(),
             "asleep": False,

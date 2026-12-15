@@ -130,6 +130,11 @@ class BusStop(_Strict):
 
     naptan_id: str
 
+    @property
+    def is_tram(self) -> bool:
+        """Whether this is a tram stop: TfL tram stops' NaPTAN ids start 940."""
+        return self.naptan_id.startswith("940")
+
 
 class Settings(_Strict):
     """Everything config.yml holds."""

@@ -15,7 +15,6 @@ logger = logging.getLogger(__name__)
 
 ARRIVALS_URL = "https://api.tfl.gov.uk/StopPoint/{naptan_id}/Arrivals"
 STOP_DEADLINE_SECONDS = 15
-TRAM_PREFIX = "940"
 STRING_FIELDS = (
     "lineName",
     "destinationName",
@@ -86,7 +85,7 @@ def _entries(
             "arrivals": [p.arrival(now) for p in of],
         }
 
-    if not stop.naptan_id.startswith(TRAM_PREFIX):
+    if not stop.is_tram:
         letter = predictions[0].letter if predictions else None
         return [{**shared, "letter": letter, **side(predictions)}]
     return [
@@ -105,7 +104,6 @@ async def fetch_stop(
     """One stop's next arrivals: a bus_stop entry, or for a tram stop an outbound and
     an inbound tram_direction entry. Never raises: a failure gives unavailable
     entries with no arrivals."""
-    status = "available"
     try:
         async with asyncio.timeout(STOP_DEADLINE_SECONDS):
             response = await client.get(
@@ -117,7 +115,7 @@ async def fetch_stop(
             if not isinstance(predictions, list):
                 raise TypeError("arrivals is not a list")
             parsed = [_Prediction.parse(raw) for raw in predictions]
-            return _entries(stop, parsed, status, clock)
+            return _entries(stop, parsed, "available", clock)
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one stop hits must not 500 the whole document.
         reason = type(error).__name__
