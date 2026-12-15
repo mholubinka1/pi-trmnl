@@ -42,8 +42,8 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 ## Storage layout
 
 Nothing but the deploy files and `.env` in `~/pi-trmnl` and a small font cache is on the SD card. Everything else is under
-`TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus`, following the same `containers/<name>/` convention as
-the other containers on the Pi:
+`TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus`, except the feed's config (below), following the same
+`containers/<name>/` convention as the other containers on the Pi:
 
 | Path | Contents |
 |---|---|
@@ -116,27 +116,30 @@ This repo's `docker-compose.yml` is the source of truth. pi-desktop keeps a refe
 `docker/terminus/docker-compose.yml` for its inventory of the Pi's services. Copy any compose change there by hand.
 That copy is never run: the containers belong to the compose project in `~/pi-trmnl`.
 
-On the Pi, first time only:
+On the Pi, first time only, after copying the deploy files over (above):
 
-```bash
-cd ~/pi-trmnl
-./scripts/setup-storage.sh   # needs pi-media mounted; uses sudo for mkfs, /etc/fstab and mount
-./scripts/init-env.sh        # check HANAMI_PORT and API_URI in .env afterwards
-docker compose up -d
-docker compose ps            # web and worker show (healthy) after ~1–2 minutes
-```
+1. `cd ~/pi-trmnl && ./scripts/setup-storage.sh` (needs pi-media mounted; uses sudo for mkfs, /etc/fstab and mount).
+   It also creates the feed's config folder.
+2. `./scripts/init-env.sh`, then edit `.env`: check `HANAMI_PORT` and `API_URI`, and replace the `DOCKERHUB_USERNAME`
+   placeholder with the real account (otherwise the pull fails and nothing starts).
+3. On your Mac, fill in `config.yml` from `config.yml.template` in your checkout (see [Dashboard feed](#dashboard-feed)) and copy it
+   over from there: `scp -p config.yml pi@pi-desktop:/mnt/media/pi-media/containers/terminus-dashboard-feed/config/`.
+   Without it the feed exits and keeps restarting.
+4. `docker compose up -d`
+5. Wait until `docker compose ps` shows web, worker and dashboard-feed as (healthy), after about 1–2 minutes, then
+   check the feed from inside the stack: `docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json`
 
-The dashboard feed needs a few more steps the first time (`init-env.sh` only creates a new `.env`, so on an
-existing Pi do these by hand). Compose refuses to start any service until `DASHBOARD_FEED_ROOT` and
-`DOCKERHUB_USERNAME` are set:
+To add the feed to a Pi that already runs Terminus (`init-env.sh` won't touch an existing `.env`, and Compose refuses
+to start any service until `DASHBOARD_FEED_ROOT` and `DOCKERHUB_USERNAME` are set in it):
 
-1. Append `DASHBOARD_FEED_ROOT`, `DOCKERHUB_USERNAME` and `DASHBOARD_FEED_VERSION` from `.env.example` to
+1. Copy the deploy files over (above), so the Pi has the new `docker-compose.yml`, `.env.example` and `scripts/`.
+2. Append `DASHBOARD_FEED_ROOT`, `DOCKERHUB_USERNAME` and `DASHBOARD_FEED_VERSION` from `.env.example` to
    `~/pi-trmnl/.env`, and set `DOCKERHUB_USERNAME` to the real account.
-2. Run `./scripts/setup-storage.sh`. It creates the config folder.
-3. Fill in `config.yml` from `config.yml.template` in your checkout (see [Dashboard feed](#dashboard-feed)), then copy
-   it over: `scp -p config.yml pi@pi-desktop:/mnt/media/pi-media/containers/terminus-dashboard-feed/config/`.
-4. `docker compose pull dashboard-feed && docker compose up -d`
-5. Check it from inside the stack: `docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json`
+3. Run `./scripts/setup-storage.sh`. It creates the config folder.
+4. Copy `config.yml` over from your Mac, as in the first-time step 3 above.
+5. `docker compose pull dashboard-feed && docker compose up -d`
+6. Once `docker compose ps` shows dashboard-feed as (healthy), check it:
+   `docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json`
 
 Then open <http://192.168.0.10:2300> and create the first account (the first account registered becomes the admin).
 
@@ -174,7 +177,7 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 ### Set up config.yml
 
 Copy `config.yml.template` to `config.yml` in your checkout (it is git-ignored), fill it in, and copy it to
-`$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (Deploy step 3):
+`$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see [Deploy](#deploy)):
 
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.

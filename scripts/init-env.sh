@@ -20,4 +20,4 @@ sed -e "s/^APP_SECRET=.*/APP_SECRET=${app_secret}/" \
     -e "s/^KEYVALUE_PASSWORD=.*/KEYVALUE_PASSWORD=${kv_password}/" \
     .env.example > .env
 chmod 600 .env
-echo "Wrote .env with generated secrets. Check HANAMI_PORT and API_URI before starting."
+echo "Wrote .env with generated secrets. Check HANAMI_PORT and API_URI, and set DOCKERHUB_USERNAME, before starting."
