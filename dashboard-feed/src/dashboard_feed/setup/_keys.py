@@ -16,6 +16,6 @@ def missing_key(config_file: Path) -> tuple[str | None, dict[str, Any]]:
     for section, name in _KEYS:
         block = config.get(section)
         value = block.get(name) if isinstance(block, dict) else None
-        if not isinstance(value, str) or value.startswith("<"):
+        if not isinstance(value, str) or not value.strip() or value.startswith("<"):
             return f"{section}.{name}", config
     return None, config

@@ -131,8 +131,9 @@ def test_setup_without_a_config_file_says_to_copy_the_template_and_asks_nothing(
             "tfl.app_key",
         ),
         ("tfl:\n    app_key: test-tfl-key\n", "rail.api_key"),
+        (KEYS_ONLY.replace("test-rail-key", '" "'), "rail.api_key"),
     ],
-    ids=["rail placeholder", "tfl placeholder", "rail missing"],
+    ids=["rail placeholder", "tfl placeholder", "rail missing", "rail blank"],
 )
 def test_setup_with_a_key_not_filled_in_names_it_and_asks_nothing(
     tmp_path: Path, config_text: str, key: str
@@ -308,3 +309,57 @@ def test_setup_on_the_template_as_is_says_to_fill_in_the_keys(tmp_path: Path) ->
     assert exit_code != 0
     assert "tfl.app_key" in console.output
     assert console.questions == []
+
+
+def test_setup_interrupted_during_the_postcode_lookup_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    # Given a keys-only config.yml, and Ctrl-C arrives while postcodes.io is asked
+    config_file = keys_only_config(tmp_path)
+
+    def interrupted(_: httpx.Request) -> httpx.Response:
+        raise KeyboardInterrupt
+
+    console = ScriptedConsole("ZZ1 1ZZ")
+
+    # When the user enters a postcode
+    exit_code = run_setup(config_file, console, interrupted)
+
+    # Then setup says it was cancelled, exits non-zero and writes nothing
+    assert exit_code != 0
+    assert "Setup cancelled; nothing written" in console.output
+    assert config_file.read_text(encoding="utf-8") == KEYS_ONLY
+    assert not config_file.with_name("config.yml.bak").exists()
+
+
+def test_setup_keeps_the_permissions_of_the_config_file(tmp_path: Path) -> None:
+    # Given a keys-only config.yml readable by its owner alone
+    config_file = keys_only_config(tmp_path)
+    config_file.chmod(0o600)
+
+    # When the user runs setup
+    exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then config.yml and its backup are still readable by the owner alone
+    assert exit_code == 0
+    assert config_file.stat().st_mode & 0o777 == 0o600
+    assert config_file.with_name("config.yml.bak").stat().st_mode & 0o777 == 0o600
+
+
+def test_setup_writes_only_the_two_keys_from_the_key_sections(tmp_path: Path) -> None:
+    # Given a keys-only config.yml with an extra field under tfl
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(
+        KEYS_ONLY.replace(
+            "    app_key: test-tfl-key\n", "    app_key: test-tfl-key\n    note: x\n"
+        ),
+        encoding="utf-8",
+    )
+
+    # When the user runs setup
+    exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then it succeeds and the written tfl block holds only the app key
+    assert exit_code == 0
+    written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert written["tfl"] == {"app_key": "test-tfl-key"}

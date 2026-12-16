@@ -35,7 +35,7 @@ def run_setup(
     console.say(f"Setup writes {config_file}")
     try:
         return _setup(config_file, transport, console)
-    except SetupCancelled:
+    except (SetupCancelled, KeyboardInterrupt):
         console.say("Setup cancelled; nothing written")
         return 1
 
