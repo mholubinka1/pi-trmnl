@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/readme-config-scp
 
 ## Copy config.yml to pi-media without scp -p
