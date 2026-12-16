@@ -17,9 +17,9 @@ ADR if a fallback is needed.
 
 ### Acceptance criteria
 
-- [ ] Given a throwaway extension polling dashboard-feed every minute, when I watch for 5 minutes, then it renders 5 times, or the spec records the fallback chosen.
-- [ ] Given the Terminus API docs and a test call, when I try create/update for extension, screen, playlist and device settings, then each confirmed call is listed in the spec.
-- [ ] Given 10 renders, when I time them from worker logs, then the median and maximum are recorded and the :10 Kindle slot is confirmed or adjusted.
+- [x] Given a throwaway extension polling dashboard-feed every minute, when I watch for 5 minutes, then it renders 5 times, or the spec records the fallback chosen.
+- [x] Given the Terminus API docs and a test call, when I try create/update for extension, screen, playlist and device settings, then each confirmed call is listed in the spec.
+- [x] Given 10 renders, when I time them from worker logs, then the median and maximum are recorded and the :10 Kindle slot is confirmed or adjusted.
 
 ---
 
@@ -60,6 +60,17 @@ quantises to 16 greys, attaches the PNG and fails on errors or overflow.
 `dashboard-feed provision`: an idempotent TerminusClient that creates or updates the extension (with
 the template and every-minute schedule), the screen, the "Home" playlist and the Kindle's assignment, and writes
 the config's sleep window and refresh rate to the device. Also `scripts/smoke-check.sh` and README deploy steps.
+
+From the #15 spike (see the spec's Spike findings for the full call list):
+
+- `PATCH /api/extensions/:id` replaces `model_ids` and `device_ids`, `[]` when left out. Always send them.
+- `PATCH /api/playlists/:id` needs `name` every time, and `items` replaces the whole list.
+- The extension renders into its own screen, `extension-<name>`. Look it up by name rather than creating one.
+  It first appears when the extension's first scheduled run finishes, so on a fresh Terminus poll for it (up
+  to about 2 minutes) before building the playlist.
+- A device's `playlist_id` can't be set back to null through the API.
+- The smoke check re-measures render time with the real template. Renders ending after about :25 move the
+  Kindle's :30 slot (feature/kindle-sync).
 
 ### Acceptance criteria
 

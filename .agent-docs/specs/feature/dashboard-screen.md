@@ -21,8 +21,8 @@ Until the calendar lands, the calendar strip shows weather only.
 1. As the developer, I want a short spike to confirm that Terminus supports an every-minute extension schedule,
    that its API can create and update extensions, playlists and device settings, and that its renderer can
    fetch `http://dashboard-feed:<port>/dashboard.json`, so that a "no" is found before the template is built.
-2. As the developer, I want the render time on the Pi measured, so that the :00 fetch to :10 Kindle slot is
-   known to fit, or the offset is changed in config.
+2. As the developer, I want the render time on the Pi measured, so that the time from the :00 fetch to the
+   Kindle's fetch slot (first planned as :10) is known to fit, or the offset is changed in config.
 3. As a household member, I want one screen at 1448x1072 showing the rail boards by direction, trams, buses
    and a weather strip in the agreed order, so that I can see everything at a glance.
 4. As a household member, I want unavailable or stale boards shown as such rather than blank or wrong, so that
@@ -53,8 +53,10 @@ Until the calendar lands, the calendar strip shows weather only.
   result with Playwright Chromium at 1448x1072, quantises it to 16 greys, uploads it as an artifact, and fails
   on a Liquid error or any element whose `scrollHeight` is greater than its `clientHeight`.
 - **provision module**: a `TerminusClient` (httpx) wrapping only the API calls the spike confirmed. It is
-  idempotent: it looks things up by name ("Dashboard", "Home") and patches rather than creates. Login details
-  come from the `terminus` block in `config.yml`.
+  idempotent: it looks things up by name ("Dashboard", "Home") and patches rather than creates.
+  The screen is the one the extension renders into, `extension-<name>`, never one of its own. It first appears
+  when the extension's first scheduled run finishes, so on a fresh Terminus provision polls for it (up to about
+  2 minutes) before building the playlist. Login details come from the `terminus` block in `config.yml`.
 - **Smoke check**: `scripts/smoke-check.sh`, run on the Pi. It runs `curl` against `/health` through
   `docker compose exec`, and checks the screen's updated time through the Terminus API.
 
@@ -77,3 +79,44 @@ Until the calendar lands, the calendar strip shows weather only.
 
 - Blocked by: feature/weather.
 - Render CPU use on the Pi is checked after the first deploy (the worker's limit is 1 GB and 1 CPU).
+
+### Spike findings (#15, 16 Dec 2026, Terminus 0.86.0 on the Pi)
+
+No fallback is needed, so there is no ADR. Every call was tried with a throwaway "spike" extension, screen and
+playlist on model 5 (Kindle PW 7th Gen, 1448x1072, 8-bit), all deleted afterwards.
+
+**Schedule.** Observed: with `unit: "minute"` and `interval: 1` it rendered 12 times in 12 minutes. From the
+0.86.0 source: that setting becomes the sidekiq-scheduler cron `*/1 * * * *` (`interval` 0..59 means every N
+minutes), and each run re-fetches every exchange before rendering (`Generators::Poll`), so the screen never shows
+stale cached data unless the fetch fails. A failed fetch keeps the last data and records the failure under the
+exchange's `errors`.
+
+**Internal hostname.** An exchange with `template: http://dashboard-feed:8080/dashboard.json` fetched in under
+1 s with no errors. The fetcher is a plain HTTP client with no host allowlist. The JSON is exposed to Liquid as
+`source_1`.
+
+**Render time.** Measured from the :00 tick to the screen upsert, in second-resolution worker logs, over 12
+renders of a trivial template (14, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16 and 19 s): median 15 s, max 19 s,
+min 14 s. The first scheduled run after the extension was created was cold and took 23 s. The fetch takes under
+1 s, so nearly all of it is the Chromium screenshot. The renderer used about 540 MiB of its 1 GiB limit. The :10
+Kindle slot does not fit, so it moves to **:30** (see feature/kindle-sync, Further Notes). #17's smoke check
+re-measures with the real template and moves the slot again if renders end later than about :25, so that the
+fetch keeps a 5 s margin.
+
+**Confirmed API calls.** All take the `Authorization` header with the bare access token (no `Bearer`).
+`POST /login` returns `access_token` (30 min) and `refresh_token` (14 days). `POST /api/jwt` needs both:
+the access token in the header and `refresh_token` in the body. It returns a new pair.
+
+| Resource | Call | Body and notes |
+|---|---|---|
+| Any | `GET /api/devices`, `/api/extensions`, `/api/screens`, `/api/playlists` | Each returns `{"data": [..]}` with every record. No name filter was tried, so provision lists them and matches `name` itself. |
+| Model | `GET /api/models` | Look up the Kindle's model by `name` (`amazon_kindle_paperwhite_7th_gen`), not by id. |
+| Extension | `POST /api/extensions` | `{"model_ids": [..], "extension": {"name", "label", "kind": "poll", "mode": "text", "unit": "minute", "interval": 1, "template"}}`. Creating it also creates its schedule. |
+| Extension | `PATCH /api/extensions/:id` | Replaces `model_ids` and `device_ids` with what is sent, `[]` when left out, which silently stops rendering. Always send them. |
+| Extension | `DELETE /api/extensions/:id` | Removes the schedule, but leaves the extension's screen behind. |
+| Exchange | `POST /api/extensions/:id/exchanges` | `{"exchange": {"template": "<url>"}}`. Fetches straight away. `GET .../exchanges` shows `data`, `errors` and `refreshed_at`. |
+| Screen | `POST`, `PATCH /api/screens/:id` | `{"screen": {"model_id", "name", "label", "content"}}`. An extension renders into its own screen, named `extension-<name>`, which first appears when the first scheduled run finishes, not at creation. Provision finds that screen by name rather than creating one. |
+| Playlist | `POST /api/playlists` | `{"playlist": {"name", "label", "items": [{"screen_id"}]}}` |
+| Playlist | `PATCH /api/playlists/:id` | `name` is required on every PATCH, despite the docs. `items` replaces the whole list. |
+| Screen, playlist | `DELETE /api/screens/:id`, `DELETE /api/playlists/:id` | Both return 200. Used in the spike's cleanup. |
+| Device | `PATCH /api/devices/:id` | `{"device": {"refresh_rate": 60, "sleep_start_at": "00:30", "sleep_stop_at": "06:30"}}`. `HH:MM` is accepted and stored as `HH:MM:SS`. `playlist_id` assigns a playlist. `playlist_id: null` is refused (422). The only way to unassign is to delete the playlist (FK `on_delete: set_null`). |
