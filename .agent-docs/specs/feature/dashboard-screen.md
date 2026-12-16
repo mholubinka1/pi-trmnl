@@ -96,7 +96,7 @@ exchange's `errors`.
 
 **Render time.** Measured from the :00 tick to the screen upsert, in second-resolution worker logs, over 12
 renders of a trivial template (14, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16 and 19 s): median 15 s, max 19 s,
-min 14 s. A separate first render, cold, just after the extension was created, took 23 s. The fetch takes under
+min 14 s. The first scheduled run after the extension was created was cold and took 23 s. The fetch takes under
 1 s, so nearly all of it is the Chromium screenshot. The renderer used about 540 MiB of its 1 GiB limit. The :10
 Kindle slot does not fit, so it moves to **:30** (see feature/kindle-sync, Further Notes). #17's smoke check
 re-measures with the real template and moves the slot again if renders end later than about :25, so that the
@@ -113,7 +113,7 @@ the access token in the header and `refresh_token` in the body. It returns a new
 | Extension | `PATCH /api/extensions/:id` | Replaces `model_ids` and `device_ids` with what is sent, `[]` when left out, which silently stops rendering. Always send them. |
 | Extension | `DELETE /api/extensions/:id` | Removes the schedule, but leaves the extension's screen behind. |
 | Exchange | `POST /api/extensions/:id/exchanges` | `{"exchange": {"template": "<url>"}}`. Fetches straight away. `GET .../exchanges` shows `data`, `errors` and `refreshed_at`. |
-| Screen | `POST`, `PATCH /api/screens/:id` | `{"screen": {"model_id", "name", "label", "content"}}`. An extension renders into its own screen, named `extension-<name>`. Provision finds that screen by name rather than creating one. |
+| Screen | `POST`, `PATCH /api/screens/:id` | `{"screen": {"model_id", "name", "label", "content"}}`. An extension renders into its own screen, named `extension-<name>`, which first appears when the first scheduled run finishes, not at creation. Provision finds that screen by name rather than creating one. |
 | Playlist | `POST /api/playlists` | `{"playlist": {"name", "label", "items": [{"screen_id"}]}}` |
 | Playlist | `PATCH /api/playlists/:id` | `name` is required on every PATCH, despite the docs. `items` replaces the whole list. |
 | Device | `PATCH /api/devices/:id` | `{"device": {"refresh_rate": 60, "sleep_start_at": "00:30", "sleep_stop_at": "06:30"}}`. `HH:MM` is accepted and stored as `HH:MM:SS`. `playlist_id` assigns a playlist. `playlist_id: null` is refused (422). The only way to unassign is to delete the playlist (FK `on_delete: set_null`). |
