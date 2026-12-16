@@ -1,16 +1,14 @@
 """Look up the TfL stop ids and rail CRS codes that config.yml needs."""
 
 import sys
-import tempfile
 from collections.abc import Iterator
 from typing import Any
 
 import httpx
-from defusedxml import ElementTree
+
+from dashboard_feed.naptan import rail_stations
 
 TFL_API = "https://api.tfl.gov.uk"
-NAPTAN_API = "https://naptan.api.dft.gov.uk"
-_NAPTAN_NS = "{http://www.naptan.org.uk/}"
 _STOP_TYPES = {"NaptanPublicBusCoachTram", "NaptanMetroStation"}
 _MODES = {"bus", "tram"}
 
@@ -63,30 +61,11 @@ def find_stop(name: str, transport: httpx.BaseTransport | None) -> int:
 def find_station(name: str, transport: httpx.BaseTransport | None) -> int:
     """Print the CRS code and name of each rail station whose name contains name."""
     stations: dict[str, str] = {}
-    with (
-        httpx.Client(base_url=NAPTAN_API, transport=transport, timeout=60) as client,
-        tempfile.TemporaryFile() as xml_file,
-    ):
-        # The national file is ~27 MB: spool it to disk and parse it incrementally.
-        with client.stream(
-            "GET",
-            "/v1/access-nodes",
-            params={"dataFormat": "xml", "atcoAreaCodes": "910"},
-        ) as response:
-            response.raise_for_status()
-            for chunk in response.iter_bytes():
-                xml_file.write(chunk)
-        xml_file.seek(0)
-        for _, element in ElementTree.iterparse(xml_file, events=("end",)):
-            if element.tag == f"{_NAPTAN_NS}AnnotatedRailRef":
-                crs = element.findtext(f"{_NAPTAN_NS}CrsRef") or ""
-                station = element.findtext(f"{_NAPTAN_NS}StationName") or ""
-                if name.lower() in station.lower():
-                    stations.setdefault(crs, station)
-            elif element.tag == f"{_NAPTAN_NS}StopPoint":
-                element.clear()
-    for crs, station in sorted(stations.items()):
-        print(f"{crs}  {station}")
+    for station in rail_stations(transport):
+        if name.lower() in station.name.lower():
+            stations.setdefault(station.crs, station.name)
+    for crs, station_name in sorted(stations.items()):
+        print(f"{crs}  {station_name}")
     if not stations:
         print(f"No rail station found matching {name!r}", file=sys.stderr)
         return 1

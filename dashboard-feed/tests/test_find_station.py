@@ -5,7 +5,8 @@ import pytest
 
 from dashboard_feed.__main__ import main
 
-# Four real StopPoints cut from NaPTAN's national rail file (ATCO area 910).
+# Invented StopPoints in the shape of NaPTAN's national rail file (ATCO area 910):
+# Alder Park ZZB, Alder Green ZZA, Cedar Vale ZZC (inactive) and Elm Road ZZD.
 NAPTAN_EXCERPT = (
     Path(__file__).parent / "fixtures" / "naptan" / "naptan-910-excerpt.xml"
 )
@@ -23,18 +24,34 @@ def recorded_naptan(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, content=NAPTAN_EXCERPT.read_bytes())
 
 
-def test_find_station_prints_the_stations_crs_code(
+def test_find_station_prints_each_matching_station_by_crs_code(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Given NaPTAN's national rail stops
-    # When the operator runs find-station "Kent House"
+    # Given NaPTAN's national rail stops, two of them named Alder
+    # When the operator runs find-station "alder"
     exit_code = main(
-        ["find-station", "Kent House"], transport=httpx.MockTransport(recorded_naptan)
+        ["find-station", "alder"], transport=httpx.MockTransport(recorded_naptan)
     )
 
-    # Then it prints KTH
+    # Then it prints one line per station, CRS code then name, in CRS order
     assert exit_code == 0
-    assert "KTH" in capsys.readouterr().out
+    assert capsys.readouterr().out == (
+        "ZZA  Alder Green Rail Station\nZZB  Alder Park Rail Station\n"
+    )
+
+
+def test_find_station_still_lists_an_inactive_station(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # Given NaPTAN marks Cedar Vale inactive
+    # When the operator runs find-station "Cedar Vale"
+    exit_code = main(
+        ["find-station", "Cedar Vale"], transport=httpx.MockTransport(recorded_naptan)
+    )
+
+    # Then it is listed as any other station
+    assert exit_code == 0
+    assert capsys.readouterr().out == "ZZC  Cedar Vale Rail Station\n"
 
 
 def test_find_station_says_so_when_no_station_matches(

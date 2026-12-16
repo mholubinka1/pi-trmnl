@@ -1,28 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<NaPTAN xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.naptan.org.uk/" CreationDateTime="2016-05-18T10:25:45" ModificationDateTime="2025-05-25T13:00:00" Modification="revise" RevisionNumber="13" FileName="NaPTAN910.xml" SchemaVersion="2.1" xsi:schemaLocation="http://www.naptan.org.uk/ http://www.naptan.org.uk/schema/2.1/NaPTAN.xsd">
+<!-- Invented rail stations in the shape of NaPTAN's national rail file (ATCO area 910). -->
+<NaPTAN xmlns="http://www.naptan.org.uk/" FileName="NaPTAN910.xml" SchemaVersion="2.1">
   <StopPoints>
-    <StopPoint CreationDateTime="2006-09-08T14:30:00" ModificationDateTime="2010-05-10T19:35:00" Modification="revise" RevisionNumber="3" Status="active">
-      <AtcoCode>9100BIRKBCK</AtcoCode>
+    <StopPoint Status="active">
+      <AtcoCode>9100ALDRPRK</AtcoCode>
       <Descriptor>
-        <CommonName>Birkbeck Rail Station</CommonName>
-        <Street>-</Street>
+        <CommonName>Alder Park Rail Station</CommonName>
       </Descriptor>
       <Place>
-        <NptgLocalityRef>E0034067</NptgLocalityRef>
-        <MainNptgLocalities>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034067</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034069</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">N0065151</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">N0065189</NptgLocalityRef>
-        </MainNptgLocalities>
-        <LocalityCentre>1</LocalityCentre>
         <Location>
           <Translation>
             <GridType>UKOS</GridType>
-            <Easting>535335</Easting>
-            <Northing>169000</Northing>
-            <Longitude>-0.05573865815</Longitude>
-            <Latitude>51.40389159871</Latitude>
+            <Longitude>2.00310000000</Longitude>
+            <Latitude>53.00420000000</Latitude>
           </Translation>
         </Location>
       </Place>
@@ -31,46 +21,26 @@
         <OffStreet>
           <Rail>
             <AccessArea />
-            <AnnotatedRailRef CreationDateTime="2003-11-04T00:00:00" ModificationDateTime="2010-05-14T17:36:24" Modification="revise" RevisionNumber="2">
-              <TiplocRef>BIRKBCK</TiplocRef>
-              <CrsRef>BIK</CrsRef>
-              <StationName>Birkbeck Rail Station</StationName>
-              <Location>
-                <GridType>UKOS</GridType>
-                <Easting>535335</Easting>
-                <Northing>169000</Northing>
-              </Location>
+            <AnnotatedRailRef>
+              <TiplocRef>ALDRPRK</TiplocRef>
+              <CrsRef>ZZB</CrsRef>
+              <StationName>Alder Park Rail Station</StationName>
             </AnnotatedRailRef>
           </Rail>
         </OffStreet>
       </StopClassification>
-      <StopAreas>
-        <StopAreaRef CreationDateTime="2006-12-08T00:00:00" ModificationDateTime="2006-12-08T00:00:00" Modification="new" RevisionNumber="0" Status="active">910GBIRKBCK</StopAreaRef>
-      </StopAreas>
-      <AdministrativeAreaRef>110</AdministrativeAreaRef>
     </StopPoint>
-    <StopPoint CreationDateTime="2006-09-08T14:30:00" ModificationDateTime="2007-09-26T13:00:00" Modification="revise" RevisionNumber="1" Status="active">
-      <AtcoCode>9100CLOCKHS</AtcoCode>
+    <StopPoint Status="active">
+      <AtcoCode>9100ALDRGRN</AtcoCode>
       <Descriptor>
-        <CommonName>Clock House Rail Station</CommonName>
-        <Street>-</Street>
+        <CommonName>Alder Green Rail Station</CommonName>
       </Descriptor>
       <Place>
-        <NptgLocalityRef>E0034069</NptgLocalityRef>
-        <MainNptgLocalities>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034067</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034069</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034125</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">N0065189</NptgLocalityRef>
-        </MainNptgLocalities>
-        <LocalityCentre>1</LocalityCentre>
         <Location>
           <Translation>
             <GridType>UKOS</GridType>
-            <Easting>536370</Easting>
-            <Northing>169550</Northing>
-            <Longitude>-0.04065698193</Longitude>
-            <Latitude>51.40858641363</Latitude>
+            <Longitude>2.00080000000</Longitude>
+            <Latitude>53.00150000000</Latitude>
           </Translation>
         </Location>
       </Place>
@@ -79,45 +49,26 @@
         <OffStreet>
           <Rail>
             <AccessArea />
-            <AnnotatedRailRef CreationDateTime="2005-04-25T00:00:00" ModificationDateTime="2006-09-18T18:24:34" Modification="revise" RevisionNumber="1">
-              <TiplocRef>CLOCKHS</TiplocRef>
-              <CrsRef>CLK</CrsRef>
-              <StationName>Clock House Rail Station</StationName>
-              <Location>
-                <GridType>UKOS</GridType>
-                <Easting>536370</Easting>
-                <Northing>169550</Northing>
-              </Location>
+            <AnnotatedRailRef>
+              <TiplocRef>ALDRGRN</TiplocRef>
+              <CrsRef>ZZA</CrsRef>
+              <StationName>Alder Green Rail Station</StationName>
             </AnnotatedRailRef>
           </Rail>
         </OffStreet>
       </StopClassification>
-      <StopAreas>
-        <StopAreaRef CreationDateTime="2006-12-08T00:00:00" ModificationDateTime="2006-12-08T00:00:00" Modification="new" RevisionNumber="0" Status="active">910GCLOCKHS</StopAreaRef>
-      </StopAreas>
-      <AdministrativeAreaRef>110</AdministrativeAreaRef>
     </StopPoint>
-    <StopPoint CreationDateTime="2006-09-08T14:30:00" ModificationDateTime="2010-05-27T17:08:00" Modification="revise" RevisionNumber="3" Status="active">
-      <AtcoCode>9100KENTHOS</AtcoCode>
+    <StopPoint Status="inactive">
+      <AtcoCode>9100CEDRVAL</AtcoCode>
       <Descriptor>
-        <CommonName>Kent House Rail Station</CommonName>
-        <Street>-</Street>
+        <CommonName>Cedar Vale Rail Station</CommonName>
       </Descriptor>
       <Place>
-        <NptgLocalityRef>N0065189</NptgLocalityRef>
-        <MainNptgLocalities>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034067</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034125</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">N0065189</NptgLocalityRef>
-        </MainNptgLocalities>
-        <LocalityCentre>1</LocalityCentre>
         <Location>
           <Translation>
             <GridType>UKOS</GridType>
-            <Easting>536040</Easting>
-            <Northing>169945</Northing>
-            <Longitude>-0.04524736923</Longitude>
-            <Latitude>51.41221521589</Latitude>
+            <Longitude>1.99720000000</Longitude>
+            <Latitude>53.00610000000</Latitude>
           </Translation>
         </Location>
       </Place>
@@ -126,49 +77,26 @@
         <OffStreet>
           <Rail>
             <AccessArea />
-            <AnnotatedRailRef CreationDateTime="2003-11-04T00:00:00" ModificationDateTime="2010-05-27T19:04:08" Modification="revise" RevisionNumber="2">
-              <TiplocRef>KENTHOS</TiplocRef>
-              <CrsRef>KTH</CrsRef>
-              <StationName>Kent House Rail Station</StationName>
-              <Location>
-                <GridType>UKOS</GridType>
-                <Easting>536040</Easting>
-                <Northing>169945</Northing>
-              </Location>
+            <AnnotatedRailRef>
+              <TiplocRef>CEDRVAL</TiplocRef>
+              <CrsRef>ZZC</CrsRef>
+              <StationName>Cedar Vale Rail Station</StationName>
             </AnnotatedRailRef>
           </Rail>
         </OffStreet>
       </StopClassification>
-      <StopAreas>
-        <StopAreaRef CreationDateTime="2006-12-08T00:00:00" ModificationDateTime="2006-12-08T00:00:00" Modification="new" RevisionNumber="0" Status="active">910GKENTHOS</StopAreaRef>
-      </StopAreas>
-      <AdministrativeAreaRef>110</AdministrativeAreaRef>
     </StopPoint>
-    <StopPoint CreationDateTime="2006-09-08T14:30:00" ModificationDateTime="2010-05-14T15:26:00" Modification="revise" RevisionNumber="2" Status="active">
-      <AtcoCode>9100KNTSHTN</AtcoCode>
+    <StopPoint Status="active">
+      <AtcoCode>9100ELMROAD</AtcoCode>
       <Descriptor>
-        <CommonName>Kentish Town Rail Station</CommonName>
-        <Street>-</Street>
+        <CommonName>Elm Road Rail Station</CommonName>
       </Descriptor>
       <Place>
-        <NptgLocalityRef>N0065166</NptgLocalityRef>
-        <MainNptgLocalities>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034169</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034172</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">E0034583</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">N0060504</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">N0065112</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-04-08T00:00:00" ModificationDateTime="2005-04-08T00:00:00" RevisionNumber="0">N0065166</NptgLocalityRef>
-          <NptgLocalityRef CreationDateTime="2005-08-26T00:00:00" ModificationDateTime="2005-08-26T00:00:00" RevisionNumber="0">N0077698</NptgLocalityRef>
-        </MainNptgLocalities>
-        <LocalityCentre>1</LocalityCentre>
         <Location>
           <Translation>
             <GridType>UKOS</GridType>
-            <Easting>529035</Easting>
-            <Northing>185150</Northing>
-            <Longitude>-0.14036490827</Longitude>
-            <Latitude>51.55049490191</Latitude>
+            <Longitude>2.06100000000</Longitude>
+            <Latitude>53.04900000000</Latitude>
           </Translation>
         </Location>
       </Place>
@@ -177,23 +105,14 @@
         <OffStreet>
           <Rail>
             <AccessArea />
-            <AnnotatedRailRef CreationDateTime="2003-11-04T00:00:00" ModificationDateTime="2010-05-14T17:37:23" Modification="revise" RevisionNumber="2">
-              <TiplocRef>KNTSHTN</TiplocRef>
-              <CrsRef>KTN</CrsRef>
-              <StationName>Kentish Town Rail Station</StationName>
-              <Location>
-                <GridType>UKOS</GridType>
-                <Easting>529035</Easting>
-                <Northing>185150</Northing>
-              </Location>
+            <AnnotatedRailRef>
+              <TiplocRef>ELMROAD</TiplocRef>
+              <CrsRef>ZZD</CrsRef>
+              <StationName>Elm Road Rail Station</StationName>
             </AnnotatedRailRef>
           </Rail>
         </OffStreet>
       </StopClassification>
-      <StopAreas>
-        <StopAreaRef CreationDateTime="2006-12-08T00:00:00" ModificationDateTime="2006-12-08T00:00:00" Modification="new" RevisionNumber="0" Status="active">910GKNTSHTN</StopAreaRef>
-      </StopAreas>
-      <AdministrativeAreaRef>110</AdministrativeAreaRef>
     </StopPoint>
   </StopPoints>
 </NaPTAN>
