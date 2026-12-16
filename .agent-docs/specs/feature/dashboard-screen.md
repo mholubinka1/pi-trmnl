@@ -54,8 +54,9 @@ Until the calendar lands, the calendar strip shows weather only.
   on a Liquid error or any element whose `scrollHeight` is greater than its `clientHeight`.
 - **provision module**: a `TerminusClient` (httpx) wrapping only the API calls the spike confirmed. It is
   idempotent: it looks things up by name ("Dashboard", "Home") and patches rather than creates.
-  The screen is the one the extension renders into, `extension-<name>`, never one of its own. Login details
-  come from the `terminus` block in `config.yml`.
+  The screen is the one the extension renders into, `extension-<name>`, never one of its own. It first appears
+  when the extension's first scheduled run finishes, so on a fresh Terminus provision polls for it (up to about
+  2 minutes) before building the playlist. Login details come from the `terminus` block in `config.yml`.
 - **Smoke check**: `scripts/smoke-check.sh`, run on the Pi. It runs `curl` against `/health` through
   `docker compose exec`, and checks the screen's updated time through the Terminus API.
 

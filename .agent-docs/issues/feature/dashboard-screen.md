@@ -66,6 +66,8 @@ From the #15 spike (see the spec's Spike findings for the full call list):
 - `PATCH /api/extensions/:id` replaces `model_ids` and `device_ids`, `[]` when left out. Always send them.
 - `PATCH /api/playlists/:id` needs `name` every time, and `items` replaces the whole list.
 - The extension renders into its own screen, `extension-<name>`. Look it up by name rather than creating one.
+  It first appears when the extension's first scheduled run finishes, so on a fresh Terminus poll for it (up
+  to about 2 minutes) before building the playlist.
 - A device's `playlist_id` can't be set back to null through the API.
 - The smoke check re-measures render time with the real template. Renders ending after about :25 move the
   Kindle's :30 slot (feature/kindle-sync).
