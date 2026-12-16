@@ -2,8 +2,9 @@
 # Find stop and station ids from a checkout of this repo, in dashboard-feed/:
 #   uv run dashboard-feed find-stop "<name>"
 #   uv run dashboard-feed find-station "<name>"
-# Once the dashboard-feed service is in docker-compose.yml, on the Pi:
-#   docker compose run --rm dashboard-feed find-stop "<name>"
+# On the Pi, from ~/pi-trmnl:
+#   docker compose run --rm --no-deps dashboard-feed find-stop "<name>"
+# On the Pi this file lives at $DASHBOARD_FEED_ROOT/config/config.yml (see the README).
 
 # TfL Unified API key, for bus and tram arrivals.
 tfl:
