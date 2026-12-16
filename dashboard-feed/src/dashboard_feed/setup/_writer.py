@@ -58,8 +58,8 @@ def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> None
 
 def _replace(target: Path, content: bytes, mode: int) -> None:
     """Write content to target through a private temporary file beside it, synced
-    and renamed over target, so target is never half-written and the keys are never
-    readable by others on the way."""
+    to disk before it is renamed over target, so target is never half-written and
+    the keys are never readable by others on the way."""
     descriptor, temporary = tempfile.mkstemp(dir=target.parent, prefix=target.name)
     try:
         with os.fdopen(descriptor, "wb") as file:

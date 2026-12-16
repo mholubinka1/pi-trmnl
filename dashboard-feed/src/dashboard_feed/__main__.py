@@ -32,7 +32,8 @@ def main(
     """Run the chosen command and return its exit code. A config that cannot be
     loaded exits through SystemExit(1) from get_settings instead."""
     parser = argparse.ArgumentParser(prog="dashboard-feed")
-    parser.add_argument("--config-file", default="/config/config.yml")
+    # No default here: serve and setup each have their own.
+    parser.add_argument("--config-file")
     commands = parser.add_subparsers(dest="command")
     parser.add_argument("--port", type=int, default=8080)
     serve_parser = commands.add_parser("serve")
@@ -40,12 +41,12 @@ def main(
     serve_parser.add_argument("--config-file", default=argparse.SUPPRESS)
     serve_parser.add_argument("--port", type=int, default=argparse.SUPPRESS)
     setup_parser = commands.add_parser("setup")
-    setup_parser.add_argument("--config-file", type=Path, default=_REPO_CONFIG)
+    setup_parser.add_argument("--config-file", default=argparse.SUPPRESS)
     commands.add_parser("find-stop").add_argument("name")
     commands.add_parser("find-station").add_argument("name")
     args = parser.parse_args(argv)
     if args.command == "setup":
-        return run_setup(args.config_file, transport, console)
+        return run_setup(Path(args.config_file or _REPO_CONFIG), transport, console)
     if args.command in _LOOKUPS:
         service, lookup = _LOOKUPS[args.command]
         try:
@@ -57,7 +58,7 @@ def main(
             return 1
     logging.basicConfig(level=logging.INFO)
     logger.info("dashboard-feed %s", __version__)
-    settings = get_settings(args.config_file)
+    settings = get_settings(args.config_file or "/config/config.yml")
     logger.info("Loaded settings for %d boards", len(settings.boards))
     with Feed(settings, SystemClock()) as feed:
         try:

@@ -132,8 +132,15 @@ def test_setup_without_a_config_file_says_to_copy_the_template_and_asks_nothing(
         ),
         ("tfl:\n    app_key: test-tfl-key\n", "rail.api_key"),
         (KEYS_ONLY.replace("test-rail-key", '" "'), "rail.api_key"),
+        ("tfl: test-tfl-key\nrail:\n    api_key: test-rail-key\n", "tfl.app_key"),
     ],
-    ids=["rail placeholder", "tfl placeholder", "rail missing", "rail blank"],
+    ids=[
+        "rail placeholder",
+        "tfl placeholder",
+        "rail missing",
+        "rail blank",
+        "tfl not a mapping",
+    ],
 )
 def test_setup_with_a_key_not_filled_in_names_it_and_asks_nothing(
     tmp_path: Path, config_text: str, key: str
@@ -381,3 +388,19 @@ def test_setup_writes_through_a_symlinked_config(tmp_path: Path) -> None:
     assert exit_code == 0
     assert link.is_symlink()
     assert get_settings(target).weather.postcode == "ZZ1 1ZZ"
+
+
+def test_setup_uses_a_config_file_given_before_the_command(tmp_path: Path) -> None:
+    # Given a keys-only config.yml named by --config-file before "setup"
+    config_file = keys_only_config(tmp_path)
+
+    # When setup finishes
+    exit_code = main(
+        ["--config-file", str(config_file), "setup"],
+        transport=httpx.MockTransport(postcodes_io),
+        console=ScriptedConsole("ZZ1 1ZZ"),
+    )
+
+    # Then that file holds the new config
+    assert exit_code == 0
+    assert get_settings(config_file).weather.postcode == "ZZ1 1ZZ"
