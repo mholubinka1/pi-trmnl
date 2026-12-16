@@ -29,9 +29,9 @@ _Dumper.add_representer(
 )
 
 
-def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> None:
+def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> Path:
     """Validate and write a complete config from the keys and a postcode, keeping
-    the previous file as config.yml.bak."""
+    the previous file beside it with .bak appended; return the backup's path."""
     settings = {
         "tfl": {"app_key": keys["tfl"]["app_key"]},
         "rail": {"api_key": keys["rail"]["api_key"]},
@@ -49,11 +49,11 @@ def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> None
     # A symlinked config.yml keeps its link: write the file it points at.
     config_file = config_file.resolve()
     mode = stat.S_IMODE(config_file.stat().st_mode)
-    _replace(
-        config_file.with_name(config_file.name + ".bak"), config_file.read_bytes(), mode
-    )
+    backup = config_file.with_name(config_file.name + ".bak")
+    _replace(backup, config_file.read_bytes(), mode)
     text = _HEADER + yaml.dump(settings, Dumper=_Dumper, sort_keys=False)
     _replace(config_file, text.encode("utf-8"), mode)
+    return backup
 
 
 def _replace(target: Path, content: bytes, mode: int) -> None:

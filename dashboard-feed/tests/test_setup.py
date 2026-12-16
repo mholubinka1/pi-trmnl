@@ -138,6 +138,8 @@ def test_setup_without_a_config_file_says_to_copy_the_template_and_asks_nothing(
         ("tfl:\n    app_key: test-tfl-key\n", "rail.api_key"),
         (KEYS_ONLY.replace("test-rail-key", '" "'), "rail.api_key"),
         ("tfl: test-tfl-key\nrail:\n    api_key: test-rail-key\n", "tfl.app_key"),
+        ("", "tfl.app_key"),
+        ("- test-tfl-key\n", "tfl.app_key"),
     ],
     ids=[
         "rail placeholder",
@@ -145,6 +147,8 @@ def test_setup_without_a_config_file_says_to_copy_the_template_and_asks_nothing(
         "rail missing",
         "rail blank",
         "tfl not a mapping",
+        "empty file",
+        "not a mapping",
     ],
 )
 def test_setup_with_a_key_not_filled_in_names_it_and_asks_nothing(
@@ -418,3 +422,19 @@ def test_setup_uses_a_config_file_given_before_the_command(tmp_path: Path) -> No
     # Then that file holds the new config
     assert exit_code == 0
     assert get_settings(config_file).weather.postcode == "ZZ1 1ZZ"
+
+
+def test_setup_names_the_backup_it_made_beside_a_custom_config_file(
+    tmp_path: Path,
+) -> None:
+    # Given a keys-only config file with a name of the user's choosing
+    config_file = tmp_path / "home.yml"
+    config_file.write_text(KEYS_ONLY, encoding="utf-8")
+    console = ScriptedConsole("ZZ1 1ZZ")
+
+    # When setup finishes
+    assert run_setup(config_file, console) == 0
+
+    # Then it names the backup it actually made
+    assert (tmp_path / "home.yml.bak").exists()
+    assert str(tmp_path / "home.yml.bak") in console.lines[-1]

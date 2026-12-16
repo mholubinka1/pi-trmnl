@@ -77,9 +77,9 @@ def _setup(
     location = _ask_for_home(transport, console)
     if location is None:
         return 1
-    write_config(config_file, config, location.postcode)
+    backup = write_config(config_file, config, location.postcode)
     console.say(
-        f"Wrote {config_file}, keeping the previous file as config.yml.bak. "
+        f"Wrote {config_file}, keeping the previous file as {backup}. "
         "It has no stations and stops yet: add them by hand (see the README)."
     )
     return 0
