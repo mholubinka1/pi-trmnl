@@ -152,6 +152,21 @@ class BusStop(_Strict):
         return self.naptan_id.startswith("940")
 
 
+class Weather(_Strict):
+    """Where the forecast is for, and how many days it shows."""
+
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    days: int = Field(ge=1, le=7)
+
+    @field_validator("latitude", "longitude")
+    @classmethod
+    def _at_most_two_decimals(cls, value: float) -> float:
+        if round(value, 2) != value:
+            raise ValueError("use at most 2 decimal places")
+        return value
+
+
 class Settings(_Strict):
     """Everything config.yml holds."""
 
@@ -162,7 +177,7 @@ class Settings(_Strict):
     bus_stops: list[BusStop]
     timezone: ZoneInfo = ZoneInfo("Europe/London")
     terminus: dict[str, object] | None = None
-    weather: dict[str, object] | None = None
+    weather: Weather
     calendar: dict[str, object] | None = None
 
     @field_validator("timezone", mode="before")

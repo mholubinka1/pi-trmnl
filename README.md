@@ -23,7 +23,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 | `terminus-renderer` | Runs Terminus's background jobs with Sidekiq, mainly turning screens into e-ink images with headless Chromium and saving them to the uploads folder on pi-media for the server to hand out. |
 | `terminus-postgres` | PostgreSQL database holding all Terminus state (accounts, devices, screens and playlists), with its data in an ext4 disk image loop-mounted from pi-media and reachable only from inside the stack. |
 | `terminus-queue` | Valkey (an open-source Redis fork) holding the job queue that the server fills and the renderer works through, plus a short-term cache, saved to a snapshot on pi-media and reachable only from inside the stack. |
-| `terminus-dashboard-feed` | Collects trains, trams and buses for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
+| `terminus-dashboard-feed` | Collects trains, trams, buses and the weather for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
 
 ## Files
 
@@ -184,6 +184,9 @@ Copy `config.yml.template` to `config.yml` in your checkout (it is git-ignored),
 - `schedule`: times must be quoted, for example `"06:30"`.
 - `boards`: rail stations in screen order, each with two directions and the destination CRS codes for each.
 - `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.
+- `weather`: `latitude` and `longitude` to at most 2 decimal places, and `days` (1 to 7) of forecast to show. It is
+  required, so a `config.yml` from before the weather feature needs this block added or the container will not start.
+  The forecast comes from Open-Meteo, which needs no key, and is fetched at most every 10 minutes.
 
 A bad field makes the container exit with a message that names it, and Docker keeps restarting it until the file is
 fixed (`docker compose logs dashboard-feed`). The file is read

@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/weather
 
 ## Open-Meteo weather in /dashboard.json
@@ -16,12 +18,12 @@ mapped from WMO codes.
 
 ### Acceptance criteria
 
-- [ ] Given a recorded Open-Meteo response, when Terminus GETs /dashboard.json, then weather has current temp and icon and one entry per configured day with high, low, rain_pct and icon, and validates against the schema.
-- [ ] Given every WMO code in the fixture set, when mapped, then each yields one of the enum icon names.
-- [ ] Given repeated GETs over 10 minutes, when they complete, then exactly one Open-Meteo call was made.
-- [ ] Given a successful fetch followed by a failure, when Terminus GETs /dashboard.json, then the last forecast is served with stale true and transport is intact.
-- [ ] Given a failure with no prior success, when Terminus GETs /dashboard.json, then weather is unavailable and transport is intact.
-- [ ] Given the quiet window, when Terminus GETs /dashboard.json, then no Open-Meteo call is made.
-- [ ] Given a latitude with 3 decimals, when the feed starts, then validation fails naming weather.latitude.
+- [x] Given a recorded Open-Meteo response, when Terminus GETs /dashboard.json, then weather has current temp and icon and one entry per configured day with high, low, rain_pct and icon, and validates against the schema.
+- [x] Given every WMO code in the fixture set, when mapped, then each yields one of the enum icon names.
+- [x] Given repeated GETs over 10 minutes, when they complete, then exactly one Open-Meteo call was made.
+- [x] Given a successful fetch followed by a failure, when Terminus GETs /dashboard.json, then the last forecast is served with stale true and transport is intact.
+- [x] Given a failure with no prior success, when Terminus GETs /dashboard.json, then weather is unavailable and transport is intact.
+- [x] Given the quiet window, when Terminus GETs /dashboard.json, then no Open-Meteo call is made.
+- [x] Given a latitude with 3 decimals, when the feed starts, then validation fails naming weather.latitude.
 
 ---

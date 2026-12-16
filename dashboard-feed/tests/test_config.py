@@ -170,6 +170,38 @@ def test_feed_refuses_a_schedule_time_that_is_not_a_clock_time(
             "schedule.refresh_seconds",
         ),
         (
+            "a latitude given to 3 decimals",
+            "latitude: 51.5\n",
+            "latitude: 51.501\n",
+            "weather.latitude",
+        ),
+        (
+            "a longitude given to 3 decimals",
+            "longitude: -0.12\n",
+            "longitude: -0.123\n",
+            "weather.longitude",
+        ),
+        (
+            "a latitude past the pole",
+            "latitude: 51.5\n",
+            "latitude: 91\n",
+            "weather.latitude",
+        ),
+        (
+            "a longitude past the date line",
+            "longitude: -0.12\n",
+            "longitude: 181\n",
+            "weather.longitude",
+        ),
+        ("a forecast of no days", "days: 7", "days: 0", "weather.days"),
+        ("a forecast of over a week", "days: 7", "days: 8", "weather.days"),
+        (
+            "no weather block",
+            "weather:\n  latitude: 51.5\n  longitude: -0.12\n  days: 7\n",
+            "",
+            "weather",
+        ),
+        (
             "an unknown time zone",
             "timezone: Europe/London",
             "timezone: Mars/Olympus",

@@ -25,6 +25,10 @@ boards:
 bus_stops:
   - naptan_id: 490000000001A
   - naptan_id: 940GZZPLACEH
+weather:
+  latitude: 51.5
+  longitude: -0.12
+  days: 7
 timezone: Europe/London
 """
 

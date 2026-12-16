@@ -1,0 +1,125 @@
+"""The forecast from Open-Meteo."""
+
+import asyncio
+import datetime
+import logging
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import httpx
+
+from dashboard_feed.config import Weather
+
+logger = logging.getLogger(__name__)
+
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+FORECAST_DEADLINE_SECONDS = 15
+
+
+# The WMO weather codes Open-Meteo reports, by the icon each is shown as.
+_ICONS = {
+    0: "clear",
+    **dict.fromkeys((1, 2), "partly_cloudy"),
+    3: "cloudy",
+    **dict.fromkeys((45, 48), "fog"),
+    **dict.fromkeys((51, 53, 55, 56, 57), "drizzle"),
+    **dict.fromkeys((61, 63, 65, 66, 67, 80, 81, 82), "rain"),
+    **dict.fromkeys((71, 73, 75, 77, 85, 86), "snow"),
+    **dict.fromkeys((95, 96, 99), "thunder"),
+}
+
+
+def _icon(code: int, is_day: bool = True) -> str:
+    """The icon for a WMO weather code; clear nights have their own. Raises
+    KeyError on a code Open-Meteo does not document."""
+    icon = _ICONS[code]
+    return "clear_night" if icon == "clear" and not is_day else icon
+
+
+def _rain_pct(rain: float | None) -> int | None:
+    """The chance of rain as a whole percentage, or None when Open-Meteo has none.
+    Raises ValueError outside 0-100, which the schema would refuse."""
+    if rain is None:
+        return None
+    if not 0 <= rain <= 100:
+        raise ValueError("chance of rain is not a percentage")
+    return round(rain)
+
+
+def _forecast(body: dict[str, Any]) -> dict[str, Any]:
+    """The reply in the schema's shape. Raises on anything unexpected, so the
+    boundary marks the forecast unavailable."""
+    current, daily = body["current"], body["daily"]
+    days = [
+        {
+            # fromisoformat refuses a date with a time; isoformat() writes any date it
+            # accepts in the schema's YYYY-MM-DD form.
+            "date": datetime.date.fromisoformat(date).isoformat(),
+            "high_c": round(high),
+            "low_c": round(low),
+            "rain_pct": _rain_pct(rain),
+            "icon": _icon(code),
+        }
+        for date, high, low, rain, code in zip(
+            daily["time"],
+            daily["temperature_2m_max"],
+            daily["temperature_2m_min"],
+            daily["precipitation_probability_max"],
+            daily["weather_code"],
+            strict=True,
+        )
+    ]
+    return {
+        "current": {
+            "temp_c": round(current["temperature_2m"]),
+            "icon": _icon(current["weather_code"], bool(current["is_day"])),
+        },
+        "days": days,
+    }
+
+
+async def fetch_forecast(
+    client: httpx.AsyncClient, weather: Weather, timezone: ZoneInfo
+) -> dict[str, Any] | None:
+    """The current conditions and daily forecast, or None on any failure."""
+    try:
+        async with asyncio.timeout(FORECAST_DEADLINE_SECONDS):
+            response = await client.get(
+                FORECAST_URL,
+                params={
+                    "latitude": weather.latitude,
+                    "longitude": weather.longitude,
+                    "timezone": timezone.key,
+                    "forecast_days": weather.days,
+                    "current": "temperature_2m,weather_code,is_day",
+                    "daily": (
+                        "weather_code,temperature_2m_max,temperature_2m_min,"
+                        "precipitation_probability_max"
+                    ),
+                },
+            )
+            response.raise_for_status()
+            return _forecast(response.json())
+    except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        # The boundary: a forecast failure must not 500 the whole document.
+        reason = type(error).__name__
+        if isinstance(error, httpx.HTTPStatusError):
+            reason += f" {error.response.status_code}"
+        logger.warning("Forecast unavailable: %s", reason)
+        return None
+
+
+def render_weather(
+    forecast: dict[str, Any] | None,
+    fetched_at: datetime.datetime | None,
+    stale: bool,
+) -> dict[str, Any]:
+    """The weather in the schema's shape; None forecast renders it unavailable;
+    stale marks a forecast the latest fetch failed to replace."""
+    return {
+        "status": "available" if forecast is not None else "unavailable",
+        "fetched_at": fetched_at.isoformat() if fetched_at else None,
+        "stale": stale,
+        "current": forecast["current"] if forecast else None,
+        "days": forecast["days"] if forecast else [],
+    }

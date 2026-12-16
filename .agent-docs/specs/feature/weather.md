@@ -34,8 +34,14 @@ the last good forecast, marked as stale.
   (`stale: true`, last `fetched_at` kept).
 - **Config**: the `weather` block (`latitude`, `longitude`, `days`) becomes required. A validator rejects more
   than 2 decimal places.
-- **Contract**: `weather` in `dashboard.schema.json` changes from reserved/null to `{current{temp_c, icon},
-  days[{date, high_c, low_c, rain_pct, icon}], fetched_at, stale}`. The icon names are a closed enum.
+- **Contract**: `weather` in `dashboard.schema.json` changes from reserved/null to `{status, current{temp_c,
+  icon}, days[{date, high_c, low_c, rain_pct, icon}], fetched_at, stale}`. `status` is `available` or
+  `unavailable`, as on the rail boards and bus stops: unavailable, with `current` null and `days` empty, until the
+  first fetch succeeds. Temperatures are whole degrees.
+- **Icons**: a closed enum of `clear`, `clear_night`, `partly_cloudy`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`
+  and `thunder`, mapped from the WMO codes Open-Meteo documents. `clear_night` is used for the current conditions
+  only, from Open-Meteo's `is_day`.
+- **Days**: `weather.days` is 1 to 7.
 
 ## Testing Decisions
 

@@ -15,17 +15,70 @@
     "rail": { "type": "array", "items": { "$ref": "#/$defs/rail_board" } },
     "buses": { "type": "array", "items": { "$ref": "#/$defs/bus_stop" } },
     "trams": { "type": "array", "items": { "$ref": "#/$defs/tram_direction" } },
-    "weather": { "type": "null" },
+    "weather": { "$ref": "#/$defs/weather" },
     "calendar": { "type": "null" }
   },
   "$defs": {
+    "weather": {
+      "description": "The Open-Meteo forecast, fetched at most every 10 minutes and never in the quiet window. Unavailable, with no current conditions or days, until the first fetch succeeds.",
+      "type": "object",
+      "required": ["status", "fetched_at", "stale", "current", "days"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "enum": ["available", "unavailable"] },
+        "fetched_at": { "$ref": "#/$defs/fetched_at" },
+        "stale": {
+          "description": "True when the latest fetch failed and the last good forecast is served instead.",
+          "type": "boolean"
+        },
+        "current": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["temp_c", "icon"],
+              "additionalProperties": false,
+              "properties": {
+                "temp_c": { "type": "integer" },
+                "icon": { "$ref": "#/$defs/weather_icon" }
+              }
+            }
+          ]
+        },
+        "days": {
+          "description": "One per configured day, starting with the day of the fetch: today unless stale. Temperatures are whole degrees Celsius.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["date", "high_c", "low_c", "rain_pct", "icon"],
+            "additionalProperties": false,
+            "properties": {
+              "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+              "high_c": { "type": "integer" },
+              "low_c": { "type": "integer" },
+              "rain_pct": {
+                "type": ["integer", "null"],
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Null when Open-Meteo gives no chance of rain for the day: unknown, not 0."
+              },
+              "icon": { "$ref": "#/$defs/weather_icon" }
+            }
+          }
+        }
+      }
+    },
+    "weather_icon": {
+      "description": "Conditions, mapped from the WMO weather code. clear_night is used for the current conditions only.",
+      "enum": ["clear", "clear_night", "partly_cloudy", "cloudy", "fog", "drizzle", "rain", "snow", "thunder"]
+    },
     "timestamp": {
       "description": "ISO 8601 date and time with the configured time zone's offset.",
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?[+-]\\d{2}:\\d{2}$"
     },
     "fetched_at": {
-      "description": "When this board or stop last answered successfully, or null if it never has. An unavailable one keeps the time of its last success.",
+      "description": "When this board, stop or forecast last answered successfully, or null if it never has. An unavailable or stale one keeps the time of its last success.",
       "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
     },
     "clock_time": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
