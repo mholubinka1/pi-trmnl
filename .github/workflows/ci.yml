@@ -73,8 +73,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Logged in, pulls count against the account, not the anonymous quota. Fork PRs have no secrets.
-      - name: Log in to Docker Hub and build the image
+      # Logged in, pulls count against the account, not the shared runner IP. Only the login and pulls are retried:
+      # a build or scan failure is real and must fail at once. The base images are read from the Dockerfile's FROM
+      # lines, so Dependabot's pins stay the single source.
+      - name: Log in to Docker Hub and pull the base and Trivy images
         uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -82,27 +84,23 @@ jobs:
         with:
           max_attempts: 3
           retry_wait_seconds: 15
-          timeout_minutes: 15
+          timeout_minutes: 5
           shell: bash
           command: |
-            if [ -z "$DOCKERHUB_TOKEN" ]; then
-              echo "::notice::Docker Hub secrets are unavailable (e.g. a fork's pull request), so pulls are anonymous."
+            set -euo pipefail
+            if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+              echo "::notice::No Docker Hub username or token (as on a fork's pull request), so pulls are anonymous."
             else
               printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
             fi
-            docker build --tag "$IMAGE" dashboard-feed
+            awk '/^FROM /{print $2}' dashboard-feed/Dockerfile | sort -u | xargs -n 1 docker pull
+            docker pull "$TRIVY_IMAGE"
+      - name: Build the image
+        run: docker build --tag "$IMAGE" dashboard-feed
       - name: Smoke-test the image
         run: scripts/smoke-test-image.sh "$IMAGE"
       - name: Save the image as a tar
         run: docker save --output "$RUNNER_TEMP/image.tar" "$IMAGE"
-      - name: Pull the Trivy image
-        uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
-        with:
-          max_attempts: 3
-          retry_wait_seconds: 15
-          timeout_minutes: 5
-          shell: bash
-          command: docker pull "$TRIVY_IMAGE"
       # Scans the tar, so no docker socket is shared. Not retried: a vulnerability finding must fail the job.
       - name: Scan for fixable HIGH and CRITICAL vulnerabilities
         run: |

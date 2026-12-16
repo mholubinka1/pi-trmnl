@@ -168,7 +168,7 @@ cd ~/pi-trmnl && docker compose pull dashboard-feed && docker compose up -d dash
 ```
 
 To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a commit on main that has a tag on Docker Hub.
-`publish` tags the commit it builds, but a commit merged while another publish is still waiting can be skipped.
+`Publish Image` tags the commit it builds, but a commit merged while another publish is still waiting can be skipped.
 
 ## Dashboard feed
 
@@ -273,8 +273,8 @@ with four jobs grouped by kind of failure. `Lint, Scan and Validate` runs first 
 hooks, gitleaks over the git history and `docker compose config` against `.env.example`. Once it passes, `Run Tests`
 (pytest, failing under 80% coverage) and `Build Image` run in parallel. `Build Image` logs in to Docker Hub, builds the
 dashboard-feed image on arm64, runs `scripts/smoke-test-image.sh` against it and runs Trivy, which fails on any fixable
-HIGH or CRITICAL vulnerability. The login and build, and the Trivy image pull, retry up to 3 times, so a registry
-glitch never re-runs the tests; a vulnerability finding is never retried. Without the Docker Hub secrets (a fork's pull
+HIGH or CRITICAL vulnerability. The login and the image pulls retry up to 3 times, so a registry glitch never
+re-runs the tests; the build and the vulnerability scan run once. Without the Docker Hub secrets (a fork's pull
 request) `Build Image` notes it and pulls anonymously. `Publish Image` runs on main for pushes and manual dispatch,
 after the other jobs pass, and pushes `docker.io/<user>/pi-trmnl-dashboard-feed` as `:<sha>` and `:latest`. It and
 `Build Image` read the repo secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token with read and

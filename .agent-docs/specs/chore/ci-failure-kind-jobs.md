@@ -62,13 +62,12 @@ CI is restructured to the convention in ADR 0002, and every Docker Hub pull logs
   - **`run-tests`**, "Run Tests", needs the gate: checkout, set up uv, `uv sync --locked`, pytest. The 80%
     coverage gate stays in pytest's config.
   - **`build-image`**, "Build Image", needs the gate:
-    - Log in to `docker.io` with `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, then build, inside
-      `nick-fields/retry`. The action is pinned by commit SHA, like every other action here, and makes 3 attempts
-      15 s apart.
-    - When the token is empty, as on a fork's PR, the step prints a notice and builds anonymously.
-    - Run the smoke test, which already uses `--pull never`, then save the image.
-    - Pull the digest-pinned trivy image inside the retry, then run the scan once. A vulnerability exit is never
-      retried.
+    - Inside `nick-fields/retry`, pinned by commit SHA like every other action here, with 3 attempts 15 s apart: log
+      in to `docker.io` with `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, then pull the base images named in the
+      Dockerfile's `FROM` lines and the digest-pinned trivy image. Only the login and the pulls are retried.
+    - When either secret is empty, as on a fork's PR, the step prints a notice and pulls anonymously.
+    - Build the image once, run the smoke test (which already uses `--pull never`), save the image, and run the
+      scan once. A build or vulnerability failure is never retried.
     - Upload the image artifact on `main`, for a push or a manual run.
     - `docker logout docker.io` runs under `always()`.
   - **`publish-image`**, "Publish Image", needs `run-tests` and `build-image`. It runs on `main` for a push or a
