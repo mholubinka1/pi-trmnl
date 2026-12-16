@@ -1,3 +1,4 @@
+import asyncio
 import datetime
 import json
 from collections.abc import Callable, Iterator
@@ -10,6 +11,7 @@ import httpx
 import jsonschema
 import pytest
 
+from dashboard_feed import postcode
 from dashboard_feed.config import Settings
 from dashboard_feed.feed import Feed
 
@@ -323,6 +325,62 @@ def test_a_postcode_written_in_lower_case_without_a_space_is_looked_up_normally(
     assert config.weather.postcode == "ZZ1 1ZZ"
     (lookup,) = upstream.postcode_requests
     assert lookup.url.path == "/postcodes/ZZ1 1ZZ"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(
+            {"status": 200, "result": {"latitude": None, "longitude": None}},
+            id="a postcode with no coordinates",
+        ),
+        pytest.param({"status": 200}, id="no result"),
+    ],
+)
+def test_a_lookup_without_coordinates_leaves_weather_unavailable_and_is_retried(
+    body: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given postcodes.io answering 200 without usable coordinates
+    upstream = Upstream()
+    upstream.postcode = lambda _: httpx.Response(200, json=body)
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        # When the weather refreshes, and again 10 minutes later
+        first = get()["weather"]
+        clock.advance(600)
+        get()
+
+    # Then weather is unavailable, Open-Meteo is not asked, the log blames the
+    # lookup without the postcode, and the lookup is tried again
+    assert first["status"] == "unavailable"
+    assert upstream.weather_requests == []
+    assert "Postcode lookup failed" in caplog.text
+    assert_postcode_not_in(caplog.text)
+    assert len(upstream.postcode_requests) == 2
+
+
+def test_a_postcodes_io_that_never_finishes_replying_leaves_buses_intact(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given postcodes.io whose reply never completes, and a short lookup deadline
+    monkeypatch.setattr(postcode, "POSTCODE_DEADLINE_SECONDS", 1)
+    upstream = Upstream()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.postcodes.io":
+            await asyncio.sleep(3600)
+        return upstream.handle(request)
+
+    # When Terminus GETs /dashboard.json
+    with Feed(
+        settings(), SettableClock(EIGHT_AM), httpx.MockTransport(handler)
+    ) as feed:
+        document = json.loads(feed.get("/dashboard.json").body)
+
+    # Then weather is unavailable and the bus stop still shows its arrivals
+    assert document["weather"]["status"] == "unavailable"
+    (bus,) = document["buses"]
+    assert bus["status"] == "available"
 
 
 WMO_ICONS = [
