@@ -26,6 +26,8 @@ backups/
 
 config.yml
 config.yml.bak
+# Setup's temporary files, left behind only if it is killed mid-write.
+.config.yml.*
 
 # Working engineering plan (kept local, exported from the Claude Doc)
 engineering-plan.md

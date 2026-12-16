@@ -14,7 +14,7 @@ from dashboard_feed.postcode import (
     lookup_postcode,
 )
 from dashboard_feed.setup._console import Console, SetupCancelled
-from dashboard_feed.setup._keys import missing_key
+from dashboard_feed.setup._keys import read_keys
 from dashboard_feed.setup._writer import write_config
 
 
@@ -70,7 +70,7 @@ def _setup(
             "the keys, then run setup again."
         )
         return 1
-    missing, config = missing_key(config_file)
+    missing, config = read_keys(config_file)
     if missing:
         console.say(f"{missing} is not filled in: set it in {config_file}.")
         return 1

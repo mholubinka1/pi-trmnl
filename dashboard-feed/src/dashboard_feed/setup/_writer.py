@@ -60,7 +60,10 @@ def _replace(target: Path, content: bytes, mode: int) -> None:
     """Write content to target through a private temporary file beside it, synced
     to disk before it is renamed over target, so target is never half-written and
     the keys are never readable by others on the way."""
-    descriptor, temporary = tempfile.mkstemp(dir=target.parent, prefix=target.name)
+    # Named .config.yml.<random>, which git ignores, in case setup is killed first.
+    descriptor, temporary = tempfile.mkstemp(
+        dir=target.parent, prefix=f".{target.name}."
+    )
     try:
         with os.fdopen(descriptor, "wb") as file:
             file.write(content)

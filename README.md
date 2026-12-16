@@ -181,7 +181,23 @@ Copy `config.yml.template` to `config.yml` at the root of your checkout (it is g
 keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`. It asks for your home postcode, checks it on
 postcodes.io, and rewrites `config.yml` with the keys kept, the default schedule, a 5-day forecast and
 `Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored). It writes no stations or stops yet:
-add those by hand (see [Find stop and station ids](#find-stop-and-station-ids)). Nothing is written if you cancel
+add those by hand (see [Find stop and station ids](#find-stop-and-station-ids)), in this shape:
+
+```yaml
+boards:
+    - name: Example Junction
+      crs: AAA
+      directions:
+          - label: Northbound
+            destinations: [BBB, CCC]
+          - label: Southbound
+            destinations: [DDD]
+bus_stops:
+    - naptan_id: 490000000000A
+    - naptan_id: 940GZZEXAMPL
+```
+
+Nothing is written if you cancel
 with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see
 [Deploy](#deploy)). The file holds:
 
