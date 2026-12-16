@@ -152,19 +152,40 @@ class BusStop(_Strict):
         return self.naptan_id.startswith("940")
 
 
-class Weather(_Strict):
-    """Where the forecast is for, and how many days it shows."""
+# An outward code (area letters, a digit, then a digit or letter), a space, and an
+# inward code (a digit and two letters). Shape only: it does not know real areas.
+_POSTCODE = re.compile(r"[A-Z]{1,2}[0-9][A-Z0-9]? [0-9][A-Z]{2}")
 
-    latitude: float = Field(ge=-90, le=90)
-    longitude: float = Field(ge=-180, le=180)
+
+class Weather(_Strict):
+    """The home postcode the forecast is for, and how many days it shows."""
+
+    postcode: str
     days: int = Field(ge=1, le=7)
 
-    @field_validator("latitude", "longitude")
+    @model_validator(mode="before")
     @classmethod
-    def _at_most_two_decimals(cls, value: float) -> float:
-        if round(value, 2) != value:
-            raise ValueError("use at most 2 decimal places")
-        return value
+    def _no_latitude_or_longitude(cls, data: object) -> object:
+        # Refused at the block, with no values quoted, so it reads as a pointer to
+        # the new key rather than a pair of unknown fields.
+        if isinstance(data, dict) and ("latitude" in data or "longitude" in data):
+            raise ValueError(
+                "latitude and longitude are no longer read; use postcode instead"
+            )
+        return data
+
+    @field_validator("postcode", mode="before")
+    @classmethod
+    def _normalised_uk_postcode(cls, value: object) -> object:
+        """Upper case, with one space before the last three characters; refused,
+        without quoting it, unless it has a UK postcode's shape."""
+        if not isinstance(value, str):
+            return value
+        compact = "".join(value.split()).upper()
+        postcode = f"{compact[:-3]} {compact[-3:]}"
+        if not _POSTCODE.fullmatch(postcode):
+            raise ValueError("use a UK postcode such as AB1 2CD")
+        return postcode
 
 
 class Settings(_Strict):
@@ -173,8 +194,8 @@ class Settings(_Strict):
     tfl: Tfl
     rail: Rail
     schedule: Schedule
-    boards: list[Board]
-    bus_stops: list[BusStop]
+    boards: list[Board] = Field(max_length=4)
+    bus_stops: list[BusStop] = Field(max_length=6)
     timezone: ZoneInfo = ZoneInfo("Europe/London")
     terminus: dict[str, object] | None = None
     weather: Weather

@@ -15,6 +15,7 @@ import httpx
 
 from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
+from dashboard_feed.postcode import Coordinates, PostcodeLookupError, lookup_postcode
 from dashboard_feed.rail import fetch_board, render_board
 from dashboard_feed.tfl import Prediction, fetch_stop, render_stop
 from dashboard_feed.weather import fetch_forecast, render_weather
@@ -79,6 +80,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._stop_success: list[datetime.datetime | None] = [None] * len(
             settings.bus_stops
         )
+        self._coordinates: Coordinates | None = None
         self._forecast: dict[str, Any] | None = None
         self._forecast_success: datetime.datetime | None = None
         self._forecast_started: datetime.datetime | None = None
@@ -142,11 +144,29 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if started and _within(started, now, WEATHER_TTL):
             return
         self._forecast_started = now
-        forecast = await fetch_forecast(self._client, weather, self._settings.timezone)
+        await self._locate_home_if_unknown()
+        forecast = None
+        if self._coordinates is not None:
+            forecast = await fetch_forecast(
+                self._client,
+                self._coordinates,
+                weather.days,
+                self._settings.timezone,
+            )
         if forecast is not None:
             self._forecast, self._forecast_success = forecast, now
         # Stale when this fetch failed but an earlier one left a forecast to show.
         self._forecast_stale = forecast is None and self._forecast is not None
+
+    async def _locate_home_if_unknown(self) -> None:
+        if self._coordinates is not None:
+            return
+        try:
+            self._coordinates = await lookup_postcode(
+                self._client, self._settings.weather.postcode
+            )
+        except PostcodeLookupError as error:
+            logger.warning("Postcode lookup failed: %s", error)
 
     async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:
         if self._latest is None or not self._latest.fresh_at(now):

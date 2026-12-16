@@ -18,18 +18,18 @@ reference describe the new block, and the deploy note warns that pi-media's conf
 
 ### Acceptance criteria
 
-- [ ] Given a config whose weather block has a postcode and days, when postcodes.io and Open-Meteo answer and Terminus GETs /dashboard.json, then weather is available with the forecast and validates against the schema.
-- [ ] Given postcodes.io returns coordinates with more than 2 decimals, when the feed fetches the forecast, then Open-Meteo is asked for those coordinates rounded to 2 decimals.
-- [ ] Given a successful postcode lookup, when the weather refreshes again 10 minutes later, then postcodes.io is not called again.
-- [ ] Given postcodes.io fails with 503, when Terminus GETs /dashboard.json, then weather is unavailable, the rail and bus boards are intact, and the log names the status but not the postcode.
-- [ ] Given postcodes.io answers 404, when the weather refreshes, then weather is unavailable and the log says the postcode was not found without quoting it.
-- [ ] Given a failed lookup, when the next weather refresh is due 10 minutes later and postcodes.io answers, then weather becomes available.
-- [ ] Given repeated GETs within 10 minutes while postcodes.io keeps failing, when they complete, then postcodes.io was called once.
-- [ ] Given the quiet window, when Terminus GETs /dashboard.json, then neither postcodes.io nor Open-Meteo is called.
-- [ ] Given a postcode written in lower case without a space, when the feed starts, then it loads and looks up the postcode in upper case with one space.
-- [ ] Given a malformed postcode, when the feed starts, then it exits naming weather.postcode and the log does not contain the value.
-- [ ] Given a weather block with latitude and longitude, when the feed starts, then it exits with a message saying to use postcode.
-- [ ] Given 5 rail stations or 7 bus and tram stops, when the feed starts, then it exits naming boards or bus_stops.
+- [x] Given a config whose weather block has a postcode and days, when postcodes.io and Open-Meteo answer and Terminus GETs /dashboard.json, then weather is available with the forecast and validates against the schema.
+- [x] Given postcodes.io returns coordinates with more than 2 decimals, when the feed fetches the forecast, then Open-Meteo is asked for those coordinates rounded to 2 decimals.
+- [x] Given a successful postcode lookup, when the weather refreshes again 10 minutes later, then postcodes.io is not called again.
+- [x] Given postcodes.io fails with 503, when Terminus GETs /dashboard.json, then weather is unavailable, the rail and bus boards are intact, and the log names the status but not the postcode.
+- [x] Given postcodes.io answers 404, when the weather refreshes, then weather is unavailable and the log says the postcode was not found without quoting it.
+- [x] Given a failed lookup, when the next weather refresh is due 10 minutes later and postcodes.io answers, then weather becomes available.
+- [x] Given repeated GETs within 10 minutes while postcodes.io keeps failing, when they complete, then postcodes.io was called once.
+- [x] Given the quiet window, when Terminus GETs /dashboard.json, then neither postcodes.io nor Open-Meteo is called.
+- [x] Given a postcode written in lower case without a space, when the feed starts, then it loads and looks up the postcode in upper case with one space.
+- [x] Given a malformed postcode, when the feed starts, then it exits naming weather.postcode and the log does not contain the value.
+- [x] Given a weather block with latitude and longitude, when the feed starts, then it exits with a message saying to use postcode.
+- [x] Given 5 rail stations or 7 bus and tram stops, when the feed starts, then it exits naming boards or bus_stops.
 
 ---
 

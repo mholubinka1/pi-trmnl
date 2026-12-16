@@ -1,4 +1,5 @@
 import logging
+import re
 from pathlib import Path
 
 import pytest
@@ -169,35 +170,11 @@ def test_feed_refuses_a_schedule_time_that_is_not_a_clock_time(
             "refresh_seconds: 0",
             "schedule.refresh_seconds",
         ),
-        (
-            "a latitude given to 3 decimals",
-            "latitude: 51.5\n",
-            "latitude: 51.501\n",
-            "weather.latitude",
-        ),
-        (
-            "a longitude given to 3 decimals",
-            "longitude: -0.12\n",
-            "longitude: -0.123\n",
-            "weather.longitude",
-        ),
-        (
-            "a latitude past the pole",
-            "latitude: 51.5\n",
-            "latitude: 91\n",
-            "weather.latitude",
-        ),
-        (
-            "a longitude past the date line",
-            "longitude: -0.12\n",
-            "longitude: 181\n",
-            "weather.longitude",
-        ),
         ("a forecast of no days", "days: 7", "days: 0", "weather.days"),
         ("a forecast of over a week", "days: 7", "days: 8", "weather.days"),
         (
             "no weather block",
-            "weather:\n  latitude: 51.5\n  longitude: -0.12\n  days: 7\n",
+            "weather:\n  postcode: ZZ1 1ZZ\n  days: 7\n",
             "",
             "weather",
         ),
@@ -317,3 +294,73 @@ def test_ctrl_c_stops_the_server_cleanly(tmp_path: Path) -> None:
 
     # Then the feed exits 0 without a traceback
     assert exit_code == 0
+
+
+@pytest.mark.parametrize("malformed", ["QQQQQQQ", "ZZ1 1Z", "12345", "ZZ1 ZZZ"])
+def test_feed_refuses_a_malformed_postcode_without_logging_it(
+    malformed: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a weather block whose postcode is not a UK postcode
+    config = VALID_CONFIG.replace("postcode: ZZ1 1ZZ", f"postcode: {malformed}")
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it exits naming weather.postcode, and the log does not contain the value
+    assert exit_code == 1
+    assert "weather.postcode:" in caplog.text
+    assert malformed not in caplog.text
+    assert malformed.replace(" ", "") not in caplog.text.replace(" ", "")
+
+
+def test_feed_refuses_a_weather_block_with_latitude_and_longitude_and_asks_for_postcode(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a weather block from before the postcode, with latitude and longitude
+    config = VALID_CONFIG.replace(
+        "  postcode: ZZ1 1ZZ\n", "  latitude: 52.35\n  longitude: -1.23\n"
+    )
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it exits with a message saying to use postcode
+    assert exit_code == 1
+    assert "weather:" in caplog.text
+    assert "use postcode" in caplog.text
+
+
+FIVE_STATIONS = "boards:\n" + "".join(f"""  - name: Station {crs}
+    crs: {crs}
+    directions:
+      - label: Northbound
+        destinations: [AAA]
+      - label: Southbound
+        destinations: [CCC]
+""" for crs in ("QAA", "QBB", "QCC", "QDD", "QEE"))
+SEVEN_STOPS = "bus_stops:\n" + "".join(
+    f"  - naptan_id: 49000000000{n}A\n" for n in range(1, 8)
+)
+
+
+@pytest.mark.parametrize(
+    ("too_many", "field"),
+    [
+        pytest.param(FIVE_STATIONS, "boards", id="5 rail stations"),
+        pytest.param(SEVEN_STOPS, "bus_stops", id="7 bus and tram stops"),
+    ],
+)
+def test_feed_refuses_more_stations_or_stops_than_the_screen_holds(
+    too_many: str, field: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given 5 rail stations or 7 bus and tram stops
+    config = re.sub(
+        rf"^{field}:\n(?:  .*\n)*", too_many, VALID_CONFIG, flags=re.MULTILINE
+    )
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it exits naming boards or bus_stops
+    assert exit_code == 1
+    assert f"{field}:" in caplog.text

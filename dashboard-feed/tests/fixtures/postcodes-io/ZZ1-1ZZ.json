@@ -1,0 +1,14 @@
+{
+  "status": 200,
+  "result": {
+    "postcode": "ZZ1 1ZZ",
+    "quality": 1,
+    "eastings": 412345,
+    "northings": 287654,
+    "country": "England",
+    "longitude": -1.234567,
+    "latitude": 52.345678,
+    "outcode": "ZZ1",
+    "incode": "1ZZ"
+  }
+}
