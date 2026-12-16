@@ -21,8 +21,8 @@ Until the calendar lands, the calendar strip shows weather only.
 1. As the developer, I want a short spike to confirm that Terminus supports an every-minute extension schedule,
    that its API can create and update extensions, playlists and device settings, and that its renderer can
    fetch `http://dashboard-feed:<port>/dashboard.json`, so that a "no" is found before the template is built.
-2. As the developer, I want the render time on the Pi measured, so that the :00 fetch to :10 Kindle slot is
-   known to fit, or the offset is changed in config.
+2. As the developer, I want the render time on the Pi measured, so that the time from the :00 fetch to the
+   Kindle's fetch slot (first planned as :10) is known to fit, or the offset is changed in config.
 3. As a household member, I want one screen at 1448x1072 showing the rail boards by direction, trams, buses
    and a weather strip in the agreed order, so that I can see everything at a glance.
 4. As a household member, I want unavailable or stale boards shown as such rather than blank or wrong, so that
@@ -83,21 +83,22 @@ Until the calendar lands, the calendar strip shows weather only.
 No fallback is needed, so there is no ADR. Every call was tried with a throwaway "spike" extension, screen and
 playlist on model 5 (Kindle PW 7th Gen, 1448x1072, 8-bit), all deleted afterwards.
 
-**Schedule.** `unit: "minute"` with `interval: 1` becomes the sidekiq-scheduler cron `*/1 * * * *`
-(`unit: "minute"` allows `interval` 0..59, meaning every N minutes). Over 12 minutes it rendered 12 times. Each
-run re-fetches every exchange before rendering (`Generators::Poll`), so the screen never shows stale cached
-data unless the fetch fails. A failed fetch keeps the last data and records the failure under the exchange's
-`errors`.
+**Schedule.** Observed: with `unit: "minute"` and `interval: 1` it rendered 12 times in 12 minutes. From the
+0.86.0 source: that setting becomes the sidekiq-scheduler cron `*/1 * * * *` (`interval` 0..59 means every N
+minutes), and each run re-fetches every exchange before rendering (`Generators::Poll`), so the screen never shows
+stale cached data unless the fetch fails. A failed fetch keeps the last data and records the failure under the
+exchange's `errors`.
 
 **Internal hostname.** An exchange with `template: http://dashboard-feed:8080/dashboard.json` fetched in under
 1 s with no errors. The fetcher is a plain HTTP client with no host allowlist. The JSON is exposed to Liquid as
 `source_1`.
 
 **Render time.** Measured from the :00 tick to the screen upsert, in second-resolution worker logs, over 12
-renders of a trivial template: median 15 s, max 19 s, min 14 s. The first, cold render took 23 s. The fetch
-takes under 1 s, so nearly all of it is the Chromium screenshot. The renderer used about 540 MiB of its 1 GiB
-limit. The :10 Kindle slot does not fit, so it moves to **:30** (see feature/kindle-sync). #17's smoke check
-re-measures with the real template and moves the slot again if renders end later than about :25.
+renders of a trivial template (14, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16 and 19 s): median 15 s, max 19 s,
+min 14 s. The first, cold render took 23 s. The fetch takes under 1 s, so nearly all of it is the Chromium
+screenshot. The renderer used about 540 MiB of its 1 GiB limit. The :10 Kindle slot does not fit, so it moves
+to **:30** (see feature/kindle-sync, Further Notes). #17's smoke check re-measures with the real template and
+moves the slot again if renders end later than about :25, so that the fetch keeps a 5 s margin.
 
 **Confirmed API calls.** All take the `Authorization` header with the bare access token (no `Bearer`).
 `POST /login` returns `access_token` (30 min) and `refresh_token` (14 days). `POST /api/jwt` needs both:
