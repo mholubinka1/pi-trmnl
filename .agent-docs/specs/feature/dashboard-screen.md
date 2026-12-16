@@ -53,7 +53,8 @@ Until the calendar lands, the calendar strip shows weather only.
   result with Playwright Chromium at 1448x1072, quantises it to 16 greys, uploads it as an artifact, and fails
   on a Liquid error or any element whose `scrollHeight` is greater than its `clientHeight`.
 - **provision module**: a `TerminusClient` (httpx) wrapping only the API calls the spike confirmed. It is
-  idempotent: it looks things up by name ("Dashboard", "Home") and patches rather than creates. Login details
+  idempotent: it looks things up by name ("Dashboard", "Home") and patches rather than creates.
+  The screen is the one the extension renders into, `extension-<name>`, never one of its own. Login details
   come from the `terminus` block in `config.yml`.
 - **Smoke check**: `scripts/smoke-check.sh`, run on the Pi. It runs `curl` against `/health` through
   `docker compose exec`, and checks the screen's updated time through the Terminus API.
@@ -95,10 +96,11 @@ exchange's `errors`.
 
 **Render time.** Measured from the :00 tick to the screen upsert, in second-resolution worker logs, over 12
 renders of a trivial template (14, 15, 15, 15, 15, 15, 15, 15, 16, 16, 16 and 19 s): median 15 s, max 19 s,
-min 14 s. The first, cold render took 23 s. The fetch takes under 1 s, so nearly all of it is the Chromium
-screenshot. The renderer used about 540 MiB of its 1 GiB limit. The :10 Kindle slot does not fit, so it moves
-to **:30** (see feature/kindle-sync, Further Notes). #17's smoke check re-measures with the real template and
-moves the slot again if renders end later than about :25, so that the fetch keeps a 5 s margin.
+min 14 s. A separate first render, cold, just after the extension was created, took 23 s. The fetch takes under
+1 s, so nearly all of it is the Chromium screenshot. The renderer used about 540 MiB of its 1 GiB limit. The :10
+Kindle slot does not fit, so it moves to **:30** (see feature/kindle-sync, Further Notes). #17's smoke check
+re-measures with the real template and moves the slot again if renders end later than about :25, so that the
+fetch keeps a 5 s margin.
 
 **Confirmed API calls.** All take the `Authorization` header with the bare access token (no `Bearer`).
 `POST /login` returns `access_token` (30 min) and `refresh_token` (14 days). `POST /api/jwt` needs both:
