@@ -177,8 +177,13 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 
 ### Set up config.yml
 
-Copy `config.yml.template` to `config.yml` in your checkout (it is git-ignored), fill it in, and copy it to
-`$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see [Deploy](#deploy)):
+Copy `config.yml.template` to `config.yml` at the root of your checkout (it is git-ignored) and fill in the two
+keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`. It asks for your home postcode, checks it on
+postcodes.io, and rewrites `config.yml` with the keys kept, the default schedule, a 5-day forecast and
+`Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored). It writes no stations or stops yet:
+add those by hand (see [Find stop and station ids](#find-stop-and-station-ids)). Nothing is written if you cancel
+with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see
+[Deploy](#deploy)). The file holds:
 
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
@@ -210,6 +215,9 @@ On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<nam
 
 `serve` is the default. It takes `--port` (default 8080) and `--config-file` (default `/config/config.yml`). Compose runs it
 on 8080. To use another port, give the service `command: [serve, --port, <port>]` and change its healthcheck URL to match.
+
+`setup` runs from a checkout, not in the container. It takes `--config-file` (default `config.yml` at the checkout's
+root).
 
 ## Backup and restore
 

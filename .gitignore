@@ -25,6 +25,7 @@ backups/
 .claude
 
 config.yml
+config.yml.bak
 
 # Working engineering plan (kept local, exported from the Claude Doc)
 engineering-plan.md
