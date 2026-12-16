@@ -110,6 +110,67 @@
               <CrsRef>ZZD</CrsRef>
               <StationName>Elm Road Rail Station</StationName>
             </AnnotatedRailRef>
+            <AnnotatedRailRef>
+              <TiplocRef>ELMRDLL</TiplocRef>
+              <CrsRef>ZZF</CrsRef>
+              <StationName>Elm Road Low Level Rail Station</StationName>
+            </AnnotatedRailRef>
+          </Rail>
+        </OffStreet>
+      </StopClassification>
+    </StopPoint>
+    <StopPoint Status="active">
+      <AtcoCode>9100ALDRGR2</AtcoCode>
+      <Descriptor>
+        <CommonName>Alder Green Rail Station</CommonName>
+      </Descriptor>
+      <Place>
+        <Location>
+          <Translation>
+            <GridType>UKOS</GridType>
+            <Longitude>2.00090000000</Longitude>
+            <Latitude>53.00160000000</Latitude>
+          </Translation>
+        </Location>
+      </Place>
+      <StopClassification>
+        <StopType>RLY</StopType>
+        <OffStreet>
+          <Rail>
+            <AccessArea />
+            <AnnotatedRailRef>
+              <TiplocRef>ALDRGR2</TiplocRef>
+              <CrsRef>ZZA</CrsRef>
+              <StationName>Alder Green Rail Station</StationName>
+            </AnnotatedRailRef>
+          </Rail>
+        </OffStreet>
+      </StopClassification>
+    </StopPoint>
+    <StopPoint Status="active">
+      <AtcoCode>9100BRCHLNE</AtcoCode>
+      <Descriptor>
+        <CommonName>Birch Lane Rail Station</CommonName>
+      </Descriptor>
+      <Place>
+        <Location>
+          <Translation>
+            <GridType>UKOS</GridType>
+            <Longitude>2.01000000000</Longitude>
+            <Latitude>N/A</Latitude>
+          </Translation>
+        </Location>
+      </Place>
+      <StopClassification>
+        <StopType>RLY</StopType>
+        <OffStreet>
+          <Rail>
+            <AccessArea />
+            <AnnotatedRailRef>
+              <TiplocRef>BRCHLNE</TiplocRef>
+              <CrsRef>ZZG</CrsRef>
+              <StationName>Birch Lane Rail Station</StationName>
+            </AnnotatedRailRef>
           </Rail>
         </OffStreet>
       </StopClassification>

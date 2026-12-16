@@ -46,22 +46,29 @@ def rail_stations(transport: httpx.BaseTransport | None) -> Iterator[RailStation
         xml_file.seek(0)
         for _, element in ElementTree.iterparse(xml_file, events=("end",)):
             if element.tag == f"{_NS}StopPoint":
-                if station := _station(element):
-                    yield station
+                yield from _stations(element)
                 element.clear()
 
 
-def _station(stop_point: "Element") -> RailStation | None:
-    """The station a StopPoint describes, or None if it has no rail reference."""
-    rail_ref = stop_point.find(f".//{_NS}AnnotatedRailRef")
-    if rail_ref is None:
-        return None
-    # A StopPoint without coordinates gets NaN, which is no distance from anywhere.
+def _stations(stop_point: "Element") -> Iterator[RailStation]:
+    """One station per rail reference on the StopPoint: most carry one, some none."""
     translation = f"{_NS}Place/{_NS}Location/{_NS}Translation/{_NS}"
-    return RailStation(
-        crs=rail_ref.findtext(f"{_NS}CrsRef") or "",
-        name=rail_ref.findtext(f"{_NS}StationName") or "",
-        latitude=float(stop_point.findtext(f"{translation}Latitude") or "nan"),
-        longitude=float(stop_point.findtext(f"{translation}Longitude") or "nan"),
-        status=stop_point.get("Status", ""),
-    )
+    latitude = _coordinate(stop_point.findtext(f"{translation}Latitude"))
+    longitude = _coordinate(stop_point.findtext(f"{translation}Longitude"))
+    for rail_ref in stop_point.iter(f"{_NS}AnnotatedRailRef"):
+        yield RailStation(
+            crs=rail_ref.findtext(f"{_NS}CrsRef") or "",
+            name=rail_ref.findtext(f"{_NS}StationName") or "",
+            latitude=latitude,
+            longitude=longitude,
+            status=stop_point.get("Status", ""),
+        )
+
+
+def _coordinate(text: str | None) -> float:
+    """The coordinate, or NaN, which is no distance from anywhere, when it is
+    missing or not a number."""
+    try:
+        return float(text or "nan")
+    except ValueError:
+        return float("nan")
