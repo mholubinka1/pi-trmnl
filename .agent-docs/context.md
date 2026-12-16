@@ -32,6 +32,20 @@ _Avoid_: night mode, off hours
 One round of upstream calls, one per rail station and one per bus or tram stop, made at most once a minute however often Terminus asks; requests in between are answered from the last refresh. A board's `fetched_at` records its last successful refresh.
 _Avoid_: poll, sync, update
 
+### Configuration
+
+**Setup**:
+The interactive `dashboard-feed setup` command, run from a checkout, that turns a postcode and the user's picks into a complete `config.yml`. It needs the TfL and rail keys already in that file.
+_Avoid_: wizard, installer, onboarding
+
+**Search radius**:
+The straight-line distance from the home postcode within which Setup offers stations and stops: 1.5 km for rail stations, 1 km for bus and tram stops.
+_Avoid_: walking radius, 30-minute walk, catchment
+
+**Home postcode**:
+The UK postcode in `config.yml`'s `weather` block. The feed turns it into coordinates for the forecast, and Setup uses it to find nearby stations and stops.
+_Avoid_: location, address
+
 ### Deployment
 
 **Deploy files**:
