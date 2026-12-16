@@ -341,17 +341,17 @@ def test_setup_interrupted_during_the_postcode_lookup_writes_nothing(
 
 
 def test_setup_keeps_the_permissions_of_the_config_file(tmp_path: Path) -> None:
-    # Given a keys-only config.yml readable by its owner alone
+    # Given a keys-only config.yml with mode 0640, which a fresh temp file lacks
     config_file = keys_only_config(tmp_path)
-    config_file.chmod(0o600)
+    config_file.chmod(0o640)
 
     # When the user runs setup
     exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
 
-    # Then config.yml and its backup are still readable by the owner alone
+    # Then config.yml and its backup keep that mode
     assert exit_code == 0
-    assert config_file.stat().st_mode & 0o777 == 0o600
-    assert config_file.with_name("config.yml.bak").stat().st_mode & 0o777 == 0o600
+    assert config_file.stat().st_mode & 0o777 == 0o640
+    assert config_file.with_name("config.yml.bak").stat().st_mode & 0o777 == 0o640
 
 
 def test_setup_writes_only_the_two_keys_from_the_key_sections(tmp_path: Path) -> None:
