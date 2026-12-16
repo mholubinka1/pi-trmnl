@@ -89,7 +89,7 @@ jobs:
           command: |
             set -euo pipefail
             if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
-              echo "::notice::No Docker Hub username or token (as on a fork's pull request), so pulls are anonymous."
+              echo "::notice::No Docker Hub secrets (a fork's or Dependabot's pull request): pulls are anonymous."
             else
               printf '%s' "$DOCKERHUB_TOKEN" | docker login docker.io --username "$DOCKERHUB_USERNAME" --password-stdin
             fi

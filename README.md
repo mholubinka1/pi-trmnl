@@ -269,18 +269,26 @@ titled after the PR, and the `Check PR Title` job checks them against the same h
 `uv run pre-commit run --all-files`.
 
 CI has two workflows. `.github/workflows/ci.yml` ("CI") runs on every pull request, push to main and manual dispatch,
-with four jobs grouped by kind of failure. `Lint, Scan and Validate` runs first and is the fast gate: the pre-commit
-hooks, gitleaks over the git history and `docker compose config` against `.env.example`. Once it passes, `Run Tests`
-(pytest, failing under 80% coverage) and `Build Image` run in parallel. `Build Image` logs in to Docker Hub, builds the
-dashboard-feed image on arm64, runs `scripts/smoke-test-image.sh` against it and runs Trivy, which fails on any fixable
-HIGH or CRITICAL vulnerability. The login and the image pulls retry up to 3 times, so a registry glitch never
-re-runs the tests; the build and the vulnerability scan run once. Without the Docker Hub secrets (a fork's pull
-request) `Build Image` notes it and pulls anonymously. `Publish Image` runs on main for pushes and manual dispatch,
-after the other jobs pass, and pushes `docker.io/<user>/pi-trmnl-dashboard-feed` as `:<sha>` and `:latest`. It and
-`Build Image` read the repo secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token with read and
-write access); no other job does. `.github/workflows/pr-title.yml` ("PR Title") runs `Check PR Title` on pull requests,
-and re-runs when the title is edited without re-running CI. `main` must be protected by hand in the repo settings: a
-pull request is required, and `Lint, Scan and Validate`, `Run Tests`, `Build Image` and `Check PR Title` must pass.
+with four jobs grouped by kind of failure:
+
+- `Lint, Scan and Validate` runs first and is the fast gate: the pre-commit hooks, gitleaks over the git history and
+  `docker compose config` against `.env.example`.
+- `Run Tests` (pytest, failing under 80% coverage) and `Build Image` run in parallel once the gate passes.
+- `Build Image` logs in to Docker Hub, builds the dashboard-feed image on arm64, runs `scripts/smoke-test-image.sh`
+  against it and runs Trivy, which fails on any fixable HIGH or CRITICAL vulnerability. The login and the image pulls
+  retry up to 3 times, so a registry glitch never re-runs the tests; the build and the scan run once. Without the
+  Docker Hub secrets, as on a fork's or Dependabot's pull request, it notes this and pulls anonymously.
+- `Publish Image` runs on main for pushes and manual dispatch, after the other jobs pass, and pushes
+  `docker.io/<user>/pi-trmnl-dashboard-feed` as `:<sha>` and `:latest`.
+
+`Build Image` and `Publish Image` read the repo secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access
+token with read and write access); no other job does.
+
+`.github/workflows/pr-title.yml` ("PR Title") runs `Check PR Title` on pull requests, and re-runs when the title is
+edited without re-running CI.
+
+`main` must be protected by hand in the repo settings: a pull request is required, and `Lint, Scan and Validate`,
+`Run Tests`, `Build Image` and `Check PR Title` must pass.
 
 The smoke test runs anywhere with Docker. Build the image first, then run the script:
 
