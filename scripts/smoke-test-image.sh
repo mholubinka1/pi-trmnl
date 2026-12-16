@@ -6,7 +6,7 @@
 #   scripts/smoke-test-image.sh docker.io/<user>/pi-trmnl-dashboard-feed:<tag>
 #
 # The image must already be built locally under the name the compose service uses. The service runs
-# alone, in its own compose project, against config.yml.template in a temporary folder, and never
+# alone, in its own compose project, against a placeholder config.yml in a temporary folder, and never
 # calls an upstream API. The service has a fixed container name, so stop a running dashboard-feed first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,7 +21,23 @@ export DOCKERHUB_USERNAME=${BASH_REMATCH[1]} DASHBOARD_FEED_VERSION=${BASH_REMAT
 DASHBOARD_FEED_ROOT=$(mktemp -d)
 export DASHBOARD_FEED_ROOT
 mkdir "$DASHBOARD_FEED_ROOT/config"
-cp config.yml.template "$DASHBOARD_FEED_ROOT/config/config.yml"
+# A complete config with placeholder values: config.yml.template holds only the keys, for setup to build on.
+cat >"$DASHBOARD_FEED_ROOT/config/config.yml" <<'CONFIG'
+tfl:
+    app_key: <placeholder>
+rail:
+    api_key: <placeholder>
+schedule:
+    sleep_start: "00:30"
+    sleep_end: "06:30"
+    refresh_seconds: 60
+boards: []
+bus_stops: []
+weather:
+    postcode: ZZ1 1ZZ
+    days: 5
+timezone: Europe/London
+CONFIG
 # The container runs as uid 1000, which need not own these files.
 chmod 755 "$DASHBOARD_FEED_ROOT" "$DASHBOARD_FEED_ROOT/config"
 chmod 644 "$DASHBOARD_FEED_ROOT/config/config.yml"

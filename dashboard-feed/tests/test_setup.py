@@ -364,3 +364,20 @@ def test_setup_writes_only_the_two_keys_from_the_key_sections(tmp_path: Path) ->
     assert exit_code == 0
     written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
     assert written["tfl"] == {"app_key": "test-tfl-key"}
+
+
+def test_setup_writes_through_a_symlinked_config(tmp_path: Path) -> None:
+    # Given config.yml is a symlink to a keys-only file kept elsewhere
+    dotfiles = tmp_path / "dotfiles"
+    dotfiles.mkdir()
+    target = keys_only_config(dotfiles)
+    link = tmp_path / "config.yml"
+    link.symlink_to(target)
+
+    # When setup finishes
+    exit_code = run_setup(link, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then the link still points at the file, which holds the new config
+    assert exit_code == 0
+    assert link.is_symlink()
+    assert get_settings(target).weather.postcode == "ZZ1 1ZZ"

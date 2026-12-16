@@ -46,6 +46,8 @@ def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> None
         "timezone": "Europe/London",
     }
     Settings.model_validate(settings)
+    # A symlinked config.yml keeps its link: write the file it points at.
+    config_file = config_file.resolve()
     mode = stat.S_IMODE(config_file.stat().st_mode)
     _replace(
         config_file.with_name(config_file.name + ".bak"), config_file.read_bytes(), mode

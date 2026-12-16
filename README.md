@@ -122,8 +122,8 @@ On the Pi, first time only, after copying the deploy files over (above):
    It also creates the feed's config folder.
 2. `./scripts/init-env.sh`, then edit `.env`: check `HANAMI_PORT` and `API_URI`, and replace the `DOCKERHUB_USERNAME`
    placeholder with the real account (otherwise the pull fails and nothing starts).
-3. On your Mac, fill in `config.yml` from `config.yml.template` in your checkout (see [Dashboard feed](#dashboard-feed)) and copy it
-   over from there: `scp config.yml pi@pi-desktop:/mnt/media/pi-media/containers/terminus-dashboard-feed/config/`.
+3. On your Mac, build `config.yml` in your checkout: fill in the keys from `config.yml.template` and run setup (see
+   [Set up config.yml](#set-up-configyml)). Then copy it over from there: `scp config.yml pi@pi-desktop:/mnt/media/pi-media/containers/terminus-dashboard-feed/config/`.
    Without it the feed exits and keeps restarting.
 4. `docker compose up -d`
 5. Wait until `docker compose ps` shows web, worker and dashboard-feed as (healthy), after about 1–2 minutes, then
