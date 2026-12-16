@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import httpx
 import pytest
 
 from dashboard_feed.__main__ import main
@@ -52,3 +53,24 @@ def start_feed(tmp_path: Path) -> StartFeed:
             return exit_.code
 
     return start
+
+
+# Invented StopPoints in the shape of NaPTAN's national rail file (ATCO area 910):
+# Alder Park ZZB, Alder Green ZZA (two entries), Cedar Vale ZZC (inactive), Elm Road
+# ZZD with Elm Road Low Level ZZF on the same StopPoint, and Birch Lane ZZG whose
+# latitude is not a number.
+NAPTAN_EXCERPT = (
+    Path(__file__).parent / "fixtures" / "naptan" / "naptan-910-excerpt.xml"
+)
+
+
+def recorded_naptan(request: httpx.Request) -> httpx.Response:
+    """Serve the national rail stops as naptan.api.dft.gov.uk does."""
+    if (
+        request.url.host != "naptan.api.dft.gov.uk"
+        or request.url.path != "/v1/access-nodes"
+        or request.url.params.get("atcoAreaCodes") != "910"
+        or request.url.params.get("dataFormat") != "xml"
+    ):
+        return httpx.Response(404)
+    return httpx.Response(200, content=NAPTAN_EXCERPT.read_bytes())
