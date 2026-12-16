@@ -109,6 +109,7 @@ the access token in the header and `refresh_token` in the body. It returns a new
 
 | Resource | Call | Body and notes |
 |---|---|---|
+| Any | `GET /api/devices`, `/api/extensions`, `/api/screens`, `/api/playlists` | Each returns `{"data": [..]}` with every record. No name filter was tried, so provision lists them and matches `name` itself. |
 | Model | `GET /api/models` | Look up the Kindle's model by `name` (`amazon_kindle_paperwhite_7th_gen`), not by id. |
 | Extension | `POST /api/extensions` | `{"model_ids": [..], "extension": {"name", "label", "kind": "poll", "mode": "text", "unit": "minute", "interval": 1, "template"}}`. Creating it also creates its schedule. |
 | Extension | `PATCH /api/extensions/:id` | Replaces `model_ids` and `device_ids` with what is sent, `[]` when left out, which silently stops rendering. Always send them. |
@@ -117,4 +118,5 @@ the access token in the header and `refresh_token` in the body. It returns a new
 | Screen | `POST`, `PATCH /api/screens/:id` | `{"screen": {"model_id", "name", "label", "content"}}`. An extension renders into its own screen, named `extension-<name>`, which first appears when the first scheduled run finishes, not at creation. Provision finds that screen by name rather than creating one. |
 | Playlist | `POST /api/playlists` | `{"playlist": {"name", "label", "items": [{"screen_id"}]}}` |
 | Playlist | `PATCH /api/playlists/:id` | `name` is required on every PATCH, despite the docs. `items` replaces the whole list. |
+| Screen, playlist | `DELETE /api/screens/:id`, `DELETE /api/playlists/:id` | Both return 200. Used in the spike's cleanup. |
 | Device | `PATCH /api/devices/:id` | `{"device": {"refresh_rate": 60, "sleep_start_at": "00:30", "sleep_stop_at": "06:30"}}`. `HH:MM` is accepted and stored as `HH:MM:SS`. `playlist_id` assigns a playlist. `playlist_id: null` is refused (422). The only way to unassign is to delete the playlist (FK `on_delete: set_null`). |
