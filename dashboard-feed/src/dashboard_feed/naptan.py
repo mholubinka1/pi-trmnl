@@ -28,8 +28,8 @@ class RailStation:
 
 
 def rail_stations(transport: httpx.BaseTransport | None) -> Iterator[RailStation]:
-    """Yield every rail station in the file, in file order. Raises
-    httpx.HTTPError when the download fails."""
+    """Yield every rail station in the file, in file order. The download starts on
+    the first iteration, which raises httpx.HTTPError if it fails."""
     with (
         httpx.Client(base_url=NAPTAN_API, transport=transport, timeout=60) as client,
         tempfile.TemporaryFile() as xml_file,
