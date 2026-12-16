@@ -155,8 +155,8 @@ class BusStop(_Strict):
 class Weather(_Strict):
     """Where the forecast is for, and how many days it shows."""
 
-    latitude: float
-    longitude: float
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
     days: int = Field(ge=1, le=7)
 
     @field_validator("latitude", "longitude")

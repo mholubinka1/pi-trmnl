@@ -56,7 +56,12 @@
               "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
               "high_c": { "type": "integer" },
               "low_c": { "type": "integer" },
-              "rain_pct": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "rain_pct": {
+                "type": ["integer", "null"],
+                "minimum": 0,
+                "maximum": 100,
+                "description": "Null when Open-Meteo gives no chance of rain for the day: unknown, not 0."
+              },
               "icon": { "$ref": "#/$defs/weather_icon" }
             }
           }

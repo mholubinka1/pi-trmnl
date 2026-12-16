@@ -18,9 +18,9 @@ FORECAST_DEADLINE_SECONDS = 15
 
 # The WMO weather codes Open-Meteo reports, by the icon each is shown as.
 _ICONS = {
-    **dict.fromkeys((0,), "clear"),
+    0: "clear",
     **dict.fromkeys((1, 2), "partly_cloudy"),
-    **dict.fromkeys((3,), "cloudy"),
+    3: "cloudy",
     **dict.fromkeys((45, 48), "fog"),
     **dict.fromkeys((51, 53, 55, 56, 57), "drizzle"),
     **dict.fromkeys((61, 63, 65, 66, 67, 80, 81, 82), "rain"),
@@ -45,7 +45,7 @@ def _forecast(body: dict[str, Any]) -> dict[str, Any]:
             "date": date,
             "high_c": round(high),
             "low_c": round(low),
-            "rain_pct": round(rain),
+            "rain_pct": None if rain is None else round(rain),
             "icon": _icon(code),
         }
         for date, high, low, rain, code in zip(

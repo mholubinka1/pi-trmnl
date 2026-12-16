@@ -214,6 +214,21 @@ def test_each_wmo_weather_code_is_shown_as_its_icon(code: int, icon: str) -> Non
     assert (weather["current"]["icon"], weather["days"][0]["icon"]) == (icon, icon)
 
 
+def test_a_day_with_no_chance_of_rain_reported_shows_no_rain_chance() -> None:
+    # Given Open-Meteo reporting no rain probability for today
+    upstream = Upstream()
+    upstream.weather = forecast(
+        daily={"precipitation_probability_max": [None, 20, 0, 0, 0, 0, 0]}
+    )
+    with running_feed(upstream, SettableClock(EIGHT_AM), settings(days=3)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then the forecast is still available, with no rain chance for today
+    assert weather["status"] == "available"
+    assert weather["days"][0]["rain_pct"] is None
+
+
 def test_a_clear_night_has_its_own_icon_but_the_days_do_not() -> None:
     # Given Open-Meteo forecasting clear skies now, after dark, and today
     upstream = Upstream()
