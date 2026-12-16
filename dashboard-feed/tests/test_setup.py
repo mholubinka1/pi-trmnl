@@ -6,6 +6,7 @@ import pytest
 import yaml
 from conftest import VALID_CONFIG, StartFeed
 
+from dashboard_feed import __main__
 from dashboard_feed.__main__ import main
 from dashboard_feed.config import get_settings
 from dashboard_feed.setup import SetupCancelled
@@ -75,7 +76,8 @@ def test_setup_writes_a_complete_config_from_the_keys_and_a_known_postcode(
     config_file.write_text(KEYS_ONLY, encoding="utf-8")
 
     # When the user runs setup and enters a known postcode
-    exit_code = run_setup(config_file, ScriptedConsole("zz11zz"))
+    console = ScriptedConsole("zz11zz")
+    exit_code = run_setup(config_file, console)
 
     # Then config.yml is a valid config with the keys unchanged, postcodes.io's
     # form of the postcode, 5 days, the default schedule, Europe/London and no
@@ -95,6 +97,9 @@ def test_setup_writes_a_complete_config_from_the_keys_and_a_known_postcode(
         "weather": {"postcode": "ZZ1 1ZZ", "days": 5},
         "timezone": "Europe/London",
     }
+    # and setup says where it wrote, and that stations and stops are still to add
+    assert str(config_file) in console.lines[-1]
+    assert "stations and stops" in console.lines[-1]
 
 
 def test_setup_without_a_config_file_says_to_copy_the_template_and_asks_nothing(
@@ -275,17 +280,26 @@ def test_setup_cancelled_at_the_terminal_writes_nothing(
     assert not (tmp_path / "config.yml.bak").exists()
 
 
-def test_setup_without_config_file_uses_config_yml_at_the_checkout_root() -> None:
-    # Given setup is run with no --config-file; the console ends input at the
-    # first question, so nothing is written whatever the checkout holds
-    console = ScriptedConsole()
-
-    # When it starts
-    main(["setup"], transport=httpx.MockTransport(postcodes_io), console=console)
-
-    # Then it uses config.yml at the checkout's root
+def test_setup_without_config_file_uses_config_yml_at_the_checkout_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given the checkout's config.yml, stood in for by a keys-only file so the
+    # test never touches a real one
     checkout_root = Path(__file__).resolve().parents[2]
-    assert console.lines[0] == f"Setup writes {checkout_root / 'config.yml'}"
+    assert __main__._REPO_CONFIG == checkout_root / "config.yml"
+    config_file = keys_only_config(tmp_path)
+    monkeypatch.setattr(__main__, "_REPO_CONFIG", config_file)
+
+    # When setup is run with no --config-file
+    exit_code = main(
+        ["setup"],
+        transport=httpx.MockTransport(postcodes_io),
+        console=ScriptedConsole("ZZ1 1ZZ"),
+    )
+
+    # Then it writes that file
+    assert exit_code == 0
+    assert get_settings(config_file).weather.postcode == "ZZ1 1ZZ"
 
 
 def test_the_feed_starts_on_the_config_setup_writes(
