@@ -55,3 +55,7 @@ repo, and the patched file is copied to the Kindle by hand.
 
 - Blocked by: feature/dashboard-screen (it needs the live screen and the measured render time).
 - busted runs in CI as an extra job (a Lua toolchain on the runner).
+- **Target second is 30, not 10.** The #15 spike measured renders ending 14–19 s after :00 (see
+  feature/dashboard-screen, Spike findings). The constant from story 6 is set to 30, and the hour on the Kindle
+  checks for redraws at :30 to :34. The `next_delay` unit scenarios pass the target as an argument, so their
+  values stay as written.

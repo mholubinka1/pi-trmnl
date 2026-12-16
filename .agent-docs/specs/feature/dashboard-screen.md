@@ -77,3 +77,40 @@ Until the calendar lands, the calendar strip shows weather only.
 
 - Blocked by: feature/weather.
 - Render CPU use on the Pi is checked after the first deploy (the worker's limit is 1 GB and 1 CPU).
+
+### Spike findings (#15, 16 Dec 2026, Terminus 0.86.0 on the Pi)
+
+No fallback is needed, so there is no ADR. Every call was tried with a throwaway "spike" extension, screen and
+playlist on model 5 (Kindle PW 7th Gen, 1448x1072, 8-bit), all deleted afterwards.
+
+**Schedule.** `unit: "minute"` with `interval: 1` becomes the sidekiq-scheduler cron `*/1 * * * *`
+(`unit: "minute"` allows `interval` 0..59, meaning every N minutes). Over 12 minutes it rendered 12 times. Each
+run re-fetches every exchange before rendering (`Generators::Poll`), so the screen never shows stale cached
+data unless the fetch fails. A failed fetch keeps the last data and records the failure under the exchange's
+`errors`.
+
+**Internal hostname.** An exchange with `template: http://dashboard-feed:8080/dashboard.json` fetched in under
+1 s with no errors. The fetcher is a plain HTTP client with no host allowlist. The JSON is exposed to Liquid as
+`source_1`.
+
+**Render time.** Measured from the :00 tick to the screen upsert, in second-resolution worker logs, over 12
+renders of a trivial template: median 15 s, max 19 s, min 14 s. The first, cold render took 23 s. The fetch
+takes under 1 s, so nearly all of it is the Chromium screenshot. The renderer used about 540 MiB of its 1 GiB
+limit. The :10 Kindle slot does not fit, so it moves to **:30** (see feature/kindle-sync). #17's smoke check
+re-measures with the real template and moves the slot again if renders end later than about :25.
+
+**Confirmed API calls.** All take the `Authorization` header with the bare access token (no `Bearer`).
+`POST /login` returns `access_token` (30 min) and `refresh_token` (14 days). `POST /api/jwt` needs both:
+the access token in the header and `refresh_token` in the body. It returns a new pair.
+
+| Resource | Call | Body and notes |
+|---|---|---|
+| Model | `GET /api/models` | Look up the Kindle's model by `name` (`amazon_kindle_paperwhite_7th_gen`), not by id. |
+| Extension | `POST /api/extensions` | `{"model_ids": [..], "extension": {"name", "label", "kind": "poll", "mode": "text", "unit": "minute", "interval": 1, "template"}}`. Creating it also creates its schedule. |
+| Extension | `PATCH /api/extensions/:id` | Replaces `model_ids` and `device_ids` with what is sent, `[]` when left out, which silently stops rendering. Always send them. |
+| Extension | `DELETE /api/extensions/:id` | Removes the schedule, but leaves the extension's screen behind. |
+| Exchange | `POST /api/extensions/:id/exchanges` | `{"exchange": {"template": "<url>"}}`. Fetches straight away. `GET .../exchanges` shows `data`, `errors` and `refreshed_at`. |
+| Screen | `POST`, `PATCH /api/screens/:id` | `{"screen": {"model_id", "name", "label", "content"}}`. An extension renders into its own screen, named `extension-<name>`. Provision finds that screen by name rather than creating one. |
+| Playlist | `POST /api/playlists` | `{"playlist": {"name", "label", "items": [{"screen_id"}]}}` |
+| Playlist | `PATCH /api/playlists/:id` | `name` is required on every PATCH, despite the docs. `items` replaces the whole list. |
+| Device | `PATCH /api/devices/:id` | `{"device": {"refresh_rate": 60, "sleep_start_at": "00:30", "sleep_stop_at": "06:30"}}`. `HH:MM` is accepted and stored as `HH:MM:SS`. `playlist_id` assigns a playlist. `playlist_id: null` is refused (422). The only way to unassign is to delete the playlist (FK `on_delete: set_null`). |
