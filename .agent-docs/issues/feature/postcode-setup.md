@@ -51,16 +51,16 @@ template becomes keys-only and `config.yml.bak` is gitignored.
 
 ### Acceptance criteria
 
-- [ ] Given a config.yml holding only real-looking TfL and rail keys, when the user runs setup and enters a known postcode, then config.yml is a valid config with the keys unchanged, weather.postcode set to postcodes.io's form of the postcode, 5 days, the default schedule, Europe/London and no stations or stops.
-- [ ] Given no config.yml, when the user runs setup, then it exits non-zero saying to copy the template and fill in the keys, and asks nothing.
-- [ ] Given a config.yml whose rail key is still the template placeholder, when the user runs setup, then it exits non-zero naming rail.api_key, and asks nothing.
-- [ ] Given a malformed postcode entered first, when the user then enters a known postcode, then setup says the first was not a valid postcode and continues with the second.
-- [ ] Given postcodes.io answers 404 for the entered postcode, when the user then enters a known postcode, then setup says the first was not found and continues with the second.
-- [ ] Given postcodes.io fails with 503, when the user enters a postcode, then setup exits non-zero naming postcodes.io and the reason, and config.yml is unchanged.
-- [ ] Given a complete existing config.yml, when setup finishes, then config.yml.bak holds the previous file byte for byte and config.yml holds the new config.
-- [ ] Given setup is part way through, when input ends or the user presses Ctrl-C, then it prints "Setup cancelled; nothing written", exits non-zero, and leaves config.yml unchanged with no config.yml.bak.
-- [ ] Given setup is run with no --config-file, when it starts, then it uses config.yml at the checkout's root.
-- [ ] Given the written config.yml, when the feed starts on it, then it loads without error.
+- [x] Given a config.yml holding only real-looking TfL and rail keys, when the user runs setup and enters a known postcode, then config.yml is a valid config with the keys unchanged, weather.postcode set to postcodes.io's form of the postcode, 5 days, the default schedule, Europe/London and no stations or stops.
+- [x] Given no config.yml, when the user runs setup, then it exits non-zero saying to copy the template and fill in the keys, and asks nothing.
+- [x] Given a config.yml whose rail key is still the template placeholder, when the user runs setup, then it exits non-zero naming rail.api_key, and asks nothing.
+- [x] Given a malformed postcode entered first, when the user then enters a known postcode, then setup says the first was not a valid postcode and continues with the second.
+- [x] Given postcodes.io answers 404 for the entered postcode, when the user then enters a known postcode, then setup says the first was not found and continues with the second.
+- [x] Given postcodes.io fails with 503, when the user enters a postcode, then setup exits non-zero naming postcodes.io and the reason, and config.yml is unchanged.
+- [x] Given a complete existing config.yml, when setup finishes, then config.yml.bak holds the previous file byte for byte and config.yml holds the new config.
+- [x] Given setup is part way through, when input ends or the user presses Ctrl-C, then it prints "Setup cancelled; nothing written", exits non-zero, and leaves config.yml unchanged with no config.yml.bak.
+- [x] Given setup is run with no --config-file, when it starts, then it uses config.yml at the checkout's root.
+- [x] Given the written config.yml, when the feed starts on it, then it loads without error.
 
 ---
 

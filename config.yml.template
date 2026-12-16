@@ -1,10 +1,9 @@
-# Copy to config.yml and fill in. Every value below is a placeholder.
-# Find stop and station ids from a checkout of this repo, in dashboard-feed/:
-#   uv run dashboard-feed find-stop "<name>"
-#   uv run dashboard-feed find-station "<name>"
-# On the Pi, from ~/pi-trmnl:
-#   docker compose run --rm --no-deps dashboard-feed find-stop "<name>"
-# On the Pi this file lives at $DASHBOARD_FEED_ROOT/config/config.yml (see the README).
+# Copy to config.yml at the root of your checkout (git ignores it) and fill in both keys.
+# Then build the rest of the file, from dashboard-feed/:
+#   uv run dashboard-feed setup
+# Setup asks for your home postcode and rewrites config.yml, keeping these keys and
+# copying the previous file to config.yml.bak.
+# On the Pi the result lives at $DASHBOARD_FEED_ROOT/config/config.yml (see the README).
 
 # TfL Unified API key, for bus and tram arrivals.
 tfl:
@@ -13,37 +12,3 @@ tfl:
 # National Rail Data Marketplace consumer key, for train boards.
 rail:
     api_key: <your-rail-data-marketplace-consumer-key>
-
-# The screen sleeps between sleep_start and sleep_end, and refreshes every refresh_seconds.
-# The feed makes no upstream calls from sleep_start until 10 minutes before sleep_end.
-# Times must be quoted: an unquoted 06:30 is refused.
-schedule:
-    sleep_start: "00:30"
-    sleep_end: "06:30"
-    refresh_seconds: 60
-
-# Up to 4 rail stations in screen order. crs is the 3-letter code (find-station prints it).
-# Each station has exactly two directions. destinations: the CRS codes of the calling points
-# that mark a train as going this way.
-boards:
-    - name: Example Junction
-      crs: AAA
-      directions:
-          - label: Northbound
-            destinations: [BBB, CCC]
-          - label: Southbound
-            destinations: [DDD]
-
-# Up to 6 bus and tram stops in screen order, by NaPTAN id (find-stop prints it).
-bus_stops:
-    - naptan_id: 490000000000A
-    - naptan_id: 940GZZEXAMPL
-
-# Your home postcode, which the forecast is for, and how many days it shows, 1 to 7.
-# postcodes.io and Open-Meteo need no key.
-weather:
-    postcode: ZZ1 1ZZ
-    days: 5
-
-# IANA time zone (optional, defaults to Europe/London).
-timezone: Europe/London

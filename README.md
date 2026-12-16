@@ -34,7 +34,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 - `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL and uploads disk images + fstab entries.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
 - `dashboard-feed/` – the dashboard-feed service (Python source, tests and its `Dockerfile`).
-- `config.yml.template` – template for the feed's `config.yml` (see [Dashboard feed](#dashboard-feed)).
+- `config.yml.template` – the keys-only starting point for the feed's `config.yml`; `dashboard-feed setup` builds the rest (see [Dashboard feed](#dashboard-feed)).
 - `scripts/smoke-test-image.sh` – runs a built dashboard-feed image through its compose service and checks it (CI and dev
   machines; it needs a checkout, so it is not run on the Pi).
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
@@ -122,8 +122,8 @@ On the Pi, first time only, after copying the deploy files over (above):
    It also creates the feed's config folder.
 2. `./scripts/init-env.sh`, then edit `.env`: check `HANAMI_PORT` and `API_URI`, and replace the `DOCKERHUB_USERNAME`
    placeholder with the real account (otherwise the pull fails and nothing starts).
-3. On your Mac, fill in `config.yml` from `config.yml.template` in your checkout (see [Dashboard feed](#dashboard-feed)) and copy it
-   over from there: `scp config.yml pi@pi-desktop:/mnt/media/pi-media/containers/terminus-dashboard-feed/config/`.
+3. On your Mac, build `config.yml` in your checkout: fill in the keys from `config.yml.template` and run setup (see
+   [Set up config.yml](#set-up-configyml)). Then copy it over from there: `scp config.yml pi@pi-desktop:/mnt/media/pi-media/containers/terminus-dashboard-feed/config/`.
    Without it the feed exits and keeps restarting.
 4. `docker compose up -d`
 5. Wait until `docker compose ps` shows web, worker and dashboard-feed as (healthy), after about 1–2 minutes, then
@@ -177,8 +177,29 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 
 ### Set up config.yml
 
-Copy `config.yml.template` to `config.yml` in your checkout (it is git-ignored), fill it in, and copy it to
-`$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see [Deploy](#deploy)):
+Copy `config.yml.template` to `config.yml` at the root of your checkout (it is git-ignored) and fill in the two
+keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`. It asks for your home postcode, checks it on
+postcodes.io, and rewrites `config.yml` with the keys kept, the default schedule, a 5-day forecast and
+`Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored). It writes no stations or stops yet:
+add those by hand (see [Find stop and station ids](#find-stop-and-station-ids)), in this shape:
+
+```yaml
+boards:
+    - name: Example Junction
+      crs: AAA
+      directions:
+          - label: Northbound
+            destinations: [BBB, CCC]
+          - label: Southbound
+            destinations: [DDD]
+bus_stops:
+    - naptan_id: 490000000000A
+    - naptan_id: 940GZZEXAMPL
+```
+
+Nothing is written if you cancel
+with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see
+[Deploy](#deploy)). The file holds:
 
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
@@ -210,6 +231,9 @@ On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<nam
 
 `serve` is the default. It takes `--port` (default 8080) and `--config-file` (default `/config/config.yml`). Compose runs it
 on 8080. To use another port, give the service `command: [serve, --port, <port>]` and change its healthcheck URL to match.
+
+`setup` runs from a checkout, not in the container. It takes `--config-file` (default `config.yml` at the checkout's
+root).
 
 ## Backup and restore
 

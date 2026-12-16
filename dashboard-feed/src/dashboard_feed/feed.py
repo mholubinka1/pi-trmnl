@@ -162,9 +162,10 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if self._coordinates is not None:
             return
         try:
-            self._coordinates = await lookup_postcode(
+            location = await lookup_postcode(
                 self._client, self._settings.weather.postcode
             )
+            self._coordinates = location.coordinates
         except PostcodeLookupError as error:
             logger.warning("Postcode lookup failed: %s", error)
 

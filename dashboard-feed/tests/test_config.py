@@ -52,19 +52,6 @@ def test_feed_refuses_an_unquoted_schedule_time_and_asks_for_a_quoted_one(
     assert "quoted" in caplog.text
 
 
-def test_feed_starts_with_the_placeholder_config_template(
-    start_feed: StartFeed,
-) -> None:
-    # Given config.yml.template, copied as-is to config.yml
-    template = Path(__file__).parents[2] / "config.yml.template"
-
-    # When the feed starts
-    exit_code = start_feed(template.read_text(encoding="utf-8"))
-
-    # Then the template's placeholders pass validation, so it stays in step with the schema
-    assert exit_code == 0
-
-
 def test_feed_refuses_to_start_when_the_config_file_is_missing(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

@@ -157,6 +157,14 @@ class BusStop(_Strict):
 _POSTCODE = re.compile(r"[A-Z]{1,2}[0-9][A-Z0-9]? [0-9][A-Z]{2}")
 
 
+def normalise_postcode(text: str) -> str | None:
+    """Upper case, with one space before the last three characters; None unless
+    it has a UK postcode's shape."""
+    compact = "".join(text.split()).upper()
+    postcode = f"{compact[:-3]} {compact[-3:]}"
+    return postcode if _POSTCODE.fullmatch(postcode) else None
+
+
 class Weather(_Strict):
     """The home postcode the forecast is for, and how many days it shows."""
 
@@ -181,9 +189,8 @@ class Weather(_Strict):
         without quoting it, unless it has a UK postcode's shape."""
         if not isinstance(value, str):
             return value
-        compact = "".join(value.split()).upper()
-        postcode = f"{compact[:-3]} {compact[-3:]}"
-        if not _POSTCODE.fullmatch(postcode):
+        postcode = normalise_postcode(value)
+        if postcode is None:
             raise ValueError("use a UK postcode such as AB1 2CD")
         return postcode
 
@@ -214,8 +221,9 @@ class Settings(_Strict):
         raise ValueError("use an IANA time zone such as Europe/London")
 
 
-def get_settings(config_file_path: str | Path) -> Settings:
-    """Load and validate config.yml."""
+def load_config_yaml(config_file_path: str | Path) -> object:
+    """Parse config.yml as get_settings does, exiting through SystemExit(1) with a
+    logged reason when it cannot be read or parsed."""
     try:
         with open(config_file_path, encoding="utf-8") as config_file:
             raw = yaml.load(
@@ -243,6 +251,12 @@ def get_settings(config_file_path: str | Path) -> Settings:
             "Cannot parse %s: %s%s", config_file_path, type(error).__name__, where
         )
         sys.exit(1)
+    return raw
+
+
+def get_settings(config_file_path: str | Path) -> Settings:
+    """Load and validate config.yml."""
+    raw = load_config_yaml(config_file_path)
     try:
         return Settings.model_validate(raw)
     except ValidationError as error:
