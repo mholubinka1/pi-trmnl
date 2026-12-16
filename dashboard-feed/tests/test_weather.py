@@ -37,14 +37,16 @@ class SettableClock:
         self.moment += datetime.timedelta(seconds=seconds)
 
 
-def settings(days: int = 3) -> Settings:
+def settings(
+    days: int = 3, sleep_start: str = "00:30", sleep_end: str = "06:30"
+) -> Settings:
     return Settings.model_validate(
         {
             "tfl": {"app_key": "test-tfl-key"},
             "rail": {"api_key": "test-rail-key"},
             "schedule": {
-                "sleep_start": "00:30",
-                "sleep_end": "06:30",
+                "sleep_start": sleep_start,
+                "sleep_end": sleep_end,
                 "refresh_seconds": 60,
             },
             "boards": [],
@@ -288,6 +290,28 @@ def test_a_failed_fetch_keeps_the_last_forecast_marked_stale() -> None:
     )
 
 
+def test_a_forecast_is_fresh_again_once_open_meteo_answers_again() -> None:
+    # Given a forecast fetched at 08:00 and a failed fetch at 08:10
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        get()
+        upstream.weather = fails
+        clock.advance(600)
+        get()
+
+        # When Open-Meteo answers again at 08:20
+        upstream.weather = forecast()
+        clock.advance(600)
+        weather = get()["weather"]
+
+    # Then the 08:20 forecast is served, no longer stale
+    assert (weather["stale"], weather["fetched_at"]) == (
+        False,
+        "2026-12-14T08:20:00+00:00",
+    )
+
+
 def test_weather_is_unavailable_until_open_meteo_first_answers() -> None:
     # Given Open-Meteo failing from the start
     upstream = Upstream()
@@ -332,3 +356,49 @@ def test_open_meteo_is_not_called_in_the_quiet_window() -> None:
         False,
         "2026-12-14T00:29:00+00:00",
     )
+
+
+def test_a_failed_fetch_in_the_repeated_october_hour_is_still_stale() -> None:
+    # Given a screen that sleeps from 02:30, so the feed is awake through the
+    # repeated 01:00-02:00 hour, and a forecast fetched at 01:30 BST
+    upstream = Upstream()
+    clock = SettableClock(datetime.datetime(2026, 10, 25, 0, 30, tzinfo=datetime.UTC))
+    with running_feed(
+        upstream, clock, settings(sleep_start="02:30", sleep_end="07:00")
+    ) as get:
+        get()
+
+        # When Open-Meteo fails at 01:30 GMT, an hour later
+        upstream.weather = fails
+        clock.moment = datetime.datetime(2026, 10, 25, 1, 30, tzinfo=datetime.UTC)
+        weather = get()["weather"]
+
+    # Then the 01:30 BST forecast is served, stale
+    assert len(upstream.weather_requests) == 2
+    assert (weather["stale"], weather["fetched_at"]) == (
+        True,
+        "2026-10-25T01:30:00+01:00",
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "values"),
+    [
+        pytest.param("time", ["2026-12-14T00:00"] * 7, id="a date with a time"),
+        pytest.param("time", [None] * 7, id="no date"),
+        pytest.param("precipitation_probability_max", [140] * 7, id="rain over 100"),
+        pytest.param("precipitation_probability_max", [-5] * 7, id="rain under 0"),
+    ],
+)
+def test_a_forecast_that_breaks_the_contract_is_unavailable(
+    field: str, values: list[Any]
+) -> None:
+    # Given Open-Meteo answering with a day the schema would refuse
+    upstream = Upstream()
+    upstream.weather = forecast(daily={field: values})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then weather is unavailable rather than served out of contract
+    assert (weather["status"], weather["days"]) == ("unavailable", [])

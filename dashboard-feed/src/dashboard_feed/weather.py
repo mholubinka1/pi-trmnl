@@ -36,16 +36,28 @@ def _icon(code: int, is_day: bool = True) -> str:
     return "clear_night" if icon == "clear" and not is_day else icon
 
 
+def _rain_pct(rain: float | None) -> int | None:
+    """The chance of rain as a whole percentage, or None when Open-Meteo has none.
+    Raises ValueError outside 0-100, which the schema would refuse."""
+    if rain is None:
+        return None
+    if not 0 <= rain <= 100:
+        raise ValueError("chance of rain is not a percentage")
+    return round(rain)
+
+
 def _forecast(body: dict[str, Any]) -> dict[str, Any]:
     """The reply in the schema's shape. Raises on anything unexpected, so the
     boundary marks the forecast unavailable."""
     current, daily = body["current"], body["daily"]
     days = [
         {
-            "date": date,
+            # fromisoformat refuses a date with a time; isoformat() writes any date it
+            # accepts in the schema's YYYY-MM-DD form.
+            "date": datetime.date.fromisoformat(date).isoformat(),
             "high_c": round(high),
             "low_c": round(low),
-            "rain_pct": None if rain is None else round(rain),
+            "rain_pct": _rain_pct(rain),
             "icon": _icon(code),
         }
         for date, high, low, rain, code in zip(

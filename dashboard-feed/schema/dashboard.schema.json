@@ -46,7 +46,7 @@
           ]
         },
         "days": {
-          "description": "One per configured day, starting today. Temperatures are whole degrees Celsius.",
+          "description": "One per configured day, starting with the day of the fetch: today unless stale. Temperatures are whole degrees Celsius.",
           "type": "array",
           "items": {
             "type": "object",
@@ -78,7 +78,7 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?[+-]\\d{2}:\\d{2}$"
     },
     "fetched_at": {
-      "description": "When this board or stop last answered successfully, or null if it never has. An unavailable one keeps the time of its last success.",
+      "description": "When this board, stop or forecast last answered successfully, or null if it never has. An unavailable or stale one keeps the time of its last success.",
       "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
     },
     "clock_time": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },

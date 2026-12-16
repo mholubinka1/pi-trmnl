@@ -82,6 +82,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._forecast: dict[str, Any] | None = None
         self._forecast_success: datetime.datetime | None = None
         self._forecast_started: datetime.datetime | None = None
+        self._forecast_stale = False
         self._lock = asyncio.Lock()
         self._latest: _Round | None = None
 
@@ -144,6 +145,8 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         forecast = await fetch_forecast(self._client, weather, self._settings.timezone)
         if forecast is not None:
             self._forecast, self._forecast_success = forecast, now
+        # Stale when this fetch failed but an earlier one left a forecast to show.
+        self._forecast_stale = forecast is None and self._forecast is not None
 
     async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:
         if self._latest is None or not self._latest.fresh_at(now):
@@ -192,8 +195,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             "weather": render_weather(
                 self._forecast,
                 self._forecast_success,
-                self._forecast is not None
-                and self._forecast_success != self._forecast_started,
+                self._forecast_stale,
             ),
             "calendar": None,
         }
