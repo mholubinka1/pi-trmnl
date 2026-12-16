@@ -202,6 +202,7 @@ def test_setup_stops_naming_postcodes_io_when_it_fails(tmp_path: Path) -> None:
     assert exit_code != 0
     assert "postcodes.io" in console.output
     assert "503" in console.output
+    assert "nothing written" in console.output
     assert config_file.read_text(encoding="utf-8") == KEYS_ONLY
 
 

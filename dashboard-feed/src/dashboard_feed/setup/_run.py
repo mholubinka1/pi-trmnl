@@ -57,7 +57,7 @@ def _ask_for_home(
             console.say("postcodes.io says that postcode was not found.")
         except PostcodeLookupError as error:
             # The message is the cause only, never the postcode.
-            console.say(f"postcodes.io request failed: {error}")
+            console.say(f"postcodes.io request failed: {error}; nothing written")
             return None
 
 

@@ -1,8 +1,8 @@
 """Writing config.yml."""
 
 import os
-import shutil
 import stat
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -46,17 +46,26 @@ def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> None
         "timezone": "Europe/London",
     }
     Settings.model_validate(settings)
-    shutil.copy(config_file, config_file.with_name(config_file.name + ".bak"))
-    # Written beside config.yml and renamed over it, so a failed write never leaves
-    # a half-written config.
-    temporary = config_file.with_name(config_file.name + ".tmp")
+    mode = stat.S_IMODE(config_file.stat().st_mode)
+    _replace(
+        config_file.with_name(config_file.name + ".bak"), config_file.read_bytes(), mode
+    )
+    text = _HEADER + yaml.dump(settings, Dumper=_Dumper, sort_keys=False)
+    _replace(config_file, text.encode("utf-8"), mode)
+
+
+def _replace(target: Path, content: bytes, mode: int) -> None:
+    """Write content to target through a private temporary file beside it, synced
+    and renamed over target, so target is never half-written and the keys are never
+    readable by others on the way."""
+    descriptor, temporary = tempfile.mkstemp(dir=target.parent, prefix=target.name)
     try:
-        temporary.write_text(
-            _HEADER + yaml.dump(settings, Dumper=_Dumper, sort_keys=False),
-            encoding="utf-8",
-        )
-        os.chmod(temporary, stat.S_IMODE(config_file.stat().st_mode))
-        os.replace(temporary, config_file)
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(content)
+            file.flush()
+            os.fsync(file.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, target)
     except BaseException:
-        temporary.unlink(missing_ok=True)
+        Path(temporary).unlink(missing_ok=True)
         raise
