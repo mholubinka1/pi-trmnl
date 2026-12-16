@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/weather
 
 ## Open-Meteo weather in /dashboard.json
