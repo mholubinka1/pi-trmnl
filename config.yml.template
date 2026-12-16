@@ -22,7 +22,7 @@ schedule:
     sleep_end: "06:30"
     refresh_seconds: 60
 
-# Rail stations in screen order. crs is the 3-letter code (find-station prints it).
+# Up to 4 rail stations in screen order. crs is the 3-letter code (find-station prints it).
 # Each station has exactly two directions. destinations: the CRS codes of the calling points
 # that mark a train as going this way.
 boards:
@@ -34,16 +34,15 @@ boards:
           - label: Southbound
             destinations: [DDD]
 
-# Bus and tram stops in screen order, by NaPTAN id (find-stop prints it).
+# Up to 6 bus and tram stops in screen order, by NaPTAN id (find-stop prints it).
 bus_stops:
     - naptan_id: 490000000000A
     - naptan_id: 940GZZEXAMPL
 
-# Where the forecast is for (latitude and longitude, at most 2 decimal places) and how many
-# days it shows, 1 to 7. Open-Meteo needs no key.
+# Your home postcode, which the forecast is for, and how many days it shows, 1 to 7.
+# postcodes.io and Open-Meteo need no key.
 weather:
-    latitude: 51.50
-    longitude: -0.12
+    postcode: ZZ1 1ZZ
     days: 5
 
 # IANA time zone (optional, defaults to Europe/London).

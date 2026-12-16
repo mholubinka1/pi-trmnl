@@ -1,5 +1,7 @@
+import asyncio
 import datetime
 import json
+import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -10,6 +12,7 @@ import httpx
 import jsonschema
 import pytest
 
+from dashboard_feed import postcode
 from dashboard_feed.config import Settings
 from dashboard_feed.feed import Feed
 
@@ -20,6 +23,7 @@ SCHEMA = json.loads(
 LONDON = ZoneInfo("Europe/London")
 EIGHT_AM = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=LONDON)
 BUS_STOP = "490000000001A"
+POSTCODE = "ZZ1 1ZZ"
 
 Reply = Callable[[httpx.Request], httpx.Response]
 
@@ -38,7 +42,10 @@ class SettableClock:
 
 
 def settings(
-    days: int = 3, sleep_start: str = "00:30", sleep_end: str = "06:30"
+    days: int = 3,
+    sleep_start: str = "00:30",
+    sleep_end: str = "06:30",
+    postcode: str = POSTCODE,
 ) -> Settings:
     return Settings.model_validate(
         {
@@ -51,7 +58,7 @@ def settings(
             },
             "boards": [],
             "bus_stops": [{"naptan_id": BUS_STOP}],
-            "weather": {"latitude": 51.5, "longitude": 0.0, "days": days},
+            "weather": {"postcode": postcode, "days": days},
         }
     )
 
@@ -82,11 +89,21 @@ def fails(_: httpx.Request) -> httpx.Response:
     return httpx.Response(503)
 
 
+def located(_: httpx.Request) -> httpx.Response:
+    """postcodes.io's recorded answer for the invented postcode ZZ1 1ZZ."""
+    return httpx.Response(
+        200, content=(FIXTURES / "postcodes-io/ZZ1-1ZZ.json").read_bytes()
+    )
+
+
 class Upstream:
-    """Open-Meteo and TfL as the feed sees them: a recorded reply from each, either
-    of which a scenario can swap, and the Open-Meteo requests made."""
+    """postcodes.io, Open-Meteo and TfL as the feed sees them: a recorded reply from
+    each, any of which a scenario can swap, and the postcodes.io and Open-Meteo
+    requests made."""
 
     def __init__(self) -> None:
+        self.postcode: Reply = located
+        self.postcode_requests: list[httpx.Request] = []
         self.weather: Reply = forecast()
         self.tfl: Reply = lambda _: httpx.Response(
             200, content=(FIXTURES / f"tfl/arrivals-{BUS_STOP}.json").read_bytes()
@@ -94,12 +111,21 @@ class Upstream:
         self.weather_requests: list[httpx.Request] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.postcodes.io":
+            self.postcode_requests.append(request)
+            return self.postcode(request)
         if request.url.host == "api.open-meteo.com":
             self.weather_requests.append(request)
             return self.weather(request)
         if request.url.host == "api.tfl.gov.uk":
             return self.tfl(request)
         return httpx.Response(404)
+
+
+def assert_postcode_not_in(text: str) -> None:
+    """The home postcode appears nowhere in text, in any spelling a URL gives it."""
+    for spelling in (POSTCODE, "ZZ11ZZ", "ZZ1%201ZZ", "ZZ1+1ZZ", "1ZZ"):
+        assert spelling not in text.upper()
 
 
 Get = Callable[[], dict[str, Any]]
@@ -123,8 +149,9 @@ def running_feed(
         yield get
 
 
-def test_the_dashboard_shows_the_forecast_for_each_configured_day() -> None:
-    # Given Open-Meteo answering with its recorded forecast, and 3 days configured
+def test_the_dashboard_shows_the_forecast_for_the_home_postcode() -> None:
+    # Given a weather block with the home postcode and 3 days, and postcodes.io and
+    # Open-Meteo answering
     upstream = Upstream()
     with running_feed(upstream, SettableClock(EIGHT_AM), settings(days=3)) as get:
         # When Terminus GETs /dashboard.json
@@ -160,12 +187,218 @@ def test_the_dashboard_shows_the_forecast_for_each_configured_day() -> None:
             },
         ],
     }
-    # And the forecast was asked for at the configured location, in local time
+    # And postcodes.io was asked where the postcode is
+    (lookup,) = upstream.postcode_requests
+    assert lookup.url.path == "/postcodes/ZZ1 1ZZ"
+    # And the forecast was asked for in local time
     (request,) = upstream.weather_requests
     assert request.url.path == "/v1/forecast"
+    assert request.url.params["timezone"] == "Europe/London"
+
+
+def test_open_meteo_is_told_the_home_location_to_two_decimals_only() -> None:
+    # Given postcodes.io placing the postcode at 52.345678, -1.234567
+    upstream = Upstream()
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When the feed fetches the forecast
+        get()
+
+    # Then Open-Meteo is asked for those coordinates rounded to 2 decimals
+    (request,) = upstream.weather_requests
     params = request.url.params
-    assert (params["latitude"], params["longitude"]) == ("51.5", "0.0")
-    assert params["timezone"] == "Europe/London"
+    assert (params["latitude"], params["longitude"]) == ("52.35", "-1.23")
+
+
+def test_the_postcode_is_looked_up_once_and_kept() -> None:
+    # Given a successful postcode lookup at 08:00
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        get()
+
+        # When the weather refreshes again 10 minutes later
+        clock.advance(600)
+        get()
+
+    # Then the forecast was fetched again but postcodes.io was not called again
+    assert len(upstream.weather_requests) == 2
+    assert len(upstream.postcode_requests) == 1
+
+
+def test_a_postcodes_io_outage_leaves_weather_unavailable_and_buses_intact(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given postcodes.io failing with 503
+    upstream = Upstream()
+    upstream.postcode = fails
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        document = get()
+
+    # Then weather is unavailable and the bus stop still shows its arrivals
+    assert document["weather"]["status"] == "unavailable"
+    assert upstream.weather_requests == []
+    (bus,) = document["buses"]
+    assert bus["status"] == "available"
+    # And the log names the status but never the postcode
+    assert "503" in caplog.text
+    assert_postcode_not_in(caplog.text)
+
+
+def not_found(_: httpx.Request) -> httpx.Response:
+    return httpx.Response(404, json={"status": 404, "error": "Postcode not found"})
+
+
+def test_an_unknown_postcode_leaves_weather_unavailable_and_says_so(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given postcodes.io answering 404
+    upstream = Upstream()
+    upstream.postcode = not_found
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When the weather refreshes
+        weather = get()["weather"]
+
+    # Then weather is unavailable and the log says the postcode was not found,
+    # without quoting it
+    assert weather["status"] == "unavailable"
+    assert "postcode not found" in caplog.text
+    assert_postcode_not_in(caplog.text)
+
+
+def test_weather_becomes_available_once_postcodes_io_answers_again() -> None:
+    # Given a failed lookup at 08:00
+    upstream = Upstream()
+    upstream.postcode = fails
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        get()
+
+        # When the next weather refresh is due 10 minutes later and postcodes.io answers
+        upstream.postcode = located
+        clock.advance(600)
+        weather = get()["weather"]
+
+    # Then weather becomes available
+    assert weather["status"] == "available"
+    assert len(upstream.postcode_requests) == 2
+
+
+def test_a_failing_postcodes_io_is_called_once_every_ten_minutes() -> None:
+    # Given postcodes.io that keeps failing
+    upstream = Upstream()
+    upstream.postcode = fails
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json repeatedly within 10 minutes
+        for _ in range(5):
+            get()
+            clock.advance(110)
+
+    # Then postcodes.io was called once
+    assert len(upstream.postcode_requests) == 1
+
+
+def test_neither_postcodes_io_nor_open_meteo_is_called_in_the_quiet_window() -> None:
+    # Given the quiet window
+    upstream = Upstream()
+    clock = SettableClock(datetime.datetime(2026, 12, 14, 3, 0, tzinfo=LONDON))
+    with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json
+        get()
+
+    # Then neither postcodes.io nor Open-Meteo is called
+    assert upstream.postcode_requests == []
+    assert upstream.weather_requests == []
+
+
+def test_a_postcode_written_in_lower_case_without_a_space_is_looked_up_normally() -> (
+    None
+):
+    # Given a postcode written in lower case without a space
+    upstream = Upstream()
+    config = settings(postcode="zz11zz")
+    with running_feed(upstream, SettableClock(EIGHT_AM), config) as get:
+        # When the feed starts and looks it up
+        get()
+
+    # Then it loads and looks up the postcode in upper case with one space
+    assert config.weather.postcode == "ZZ1 1ZZ"
+    (lookup,) = upstream.postcode_requests
+    assert lookup.url.path == "/postcodes/ZZ1 1ZZ"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(
+            {"status": 200, "result": {"latitude": None, "longitude": None}},
+            id="a postcode with no coordinates",
+        ),
+        pytest.param({"status": 200}, id="no result"),
+    ],
+)
+def test_a_lookup_without_coordinates_leaves_weather_unavailable_and_is_retried(
+    body: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given postcodes.io answering 200 without usable coordinates
+    upstream = Upstream()
+    upstream.postcode = lambda _: httpx.Response(200, json=body)
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        # When the weather refreshes, and again 10 minutes later
+        first = get()["weather"]
+        clock.advance(600)
+        get()
+
+    # Then weather is unavailable, Open-Meteo is not asked, the log blames the
+    # lookup without the postcode, and the lookup is tried again
+    assert first["status"] == "unavailable"
+    assert upstream.weather_requests == []
+    assert "Postcode lookup failed" in caplog.text
+    assert_postcode_not_in(caplog.text)
+    assert len(upstream.postcode_requests) == 2
+
+
+def test_a_postcodes_io_that_never_finishes_replying_leaves_buses_intact(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given postcodes.io whose reply never completes, and a short lookup deadline
+    monkeypatch.setattr(postcode, "POSTCODE_DEADLINE_SECONDS", 1)
+    upstream = Upstream()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.postcodes.io":
+            await asyncio.sleep(3600)
+        return upstream.handle(request)
+
+    # When Terminus GETs /dashboard.json
+    with Feed(
+        settings(), SettableClock(EIGHT_AM), httpx.MockTransport(handler)
+    ) as feed:
+        document = json.loads(feed.get("/dashboard.json").body)
+
+    # Then weather is unavailable and the bus stop still shows its arrivals
+    assert document["weather"]["status"] == "unavailable"
+    (bus,) = document["buses"]
+    assert bus["status"] == "available"
+
+
+def test_the_postcode_never_reaches_the_logs_even_at_info(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given every logger recording at INFO
+    caplog.set_level(logging.INFO)
+    upstream = Upstream()
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When the feed looks the postcode up and fetches the forecast
+        get()
+
+    # Then the forecast and bus calls are logged, but not the postcodes.io request
+    assert "api.open-meteo.com" in caplog.text
+    assert "api.tfl.gov.uk" in caplog.text
+    assert "api.postcodes.io" not in caplog.text
+    assert_postcode_not_in(caplog.text)
 
 
 WMO_ICONS = [

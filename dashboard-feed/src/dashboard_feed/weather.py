@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from dashboard_feed.config import Weather
+from dashboard_feed.postcode import Coordinates
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +79,10 @@ def _forecast(body: dict[str, Any]) -> dict[str, Any]:
 
 
 async def fetch_forecast(
-    client: httpx.AsyncClient, weather: Weather, timezone: ZoneInfo
+    client: httpx.AsyncClient,
+    coordinates: Coordinates,
+    days: int,
+    timezone: ZoneInfo,
 ) -> dict[str, Any] | None:
     """The current conditions and daily forecast, or None on any failure."""
     try:
@@ -87,10 +90,10 @@ async def fetch_forecast(
             response = await client.get(
                 FORECAST_URL,
                 params={
-                    "latitude": weather.latitude,
-                    "longitude": weather.longitude,
+                    "latitude": round(coordinates.latitude, 2),
+                    "longitude": round(coordinates.longitude, 2),
                     "timezone": timezone.key,
-                    "forecast_days": weather.days,
+                    "forecast_days": days,
                     "current": "temperature_2m,weather_code,is_day",
                     "daily": (
                         "weather_code,temperature_2m_max,temperature_2m_min,"

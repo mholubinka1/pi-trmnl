@@ -67,7 +67,7 @@ def settings_for(stops: list[str], stations: list[str]) -> Settings:
                 for crs in stations
             ],
             "bus_stops": [{"naptan_id": stop} for stop in stops],
-            "weather": {"latitude": 51.5, "longitude": -0.12, "days": 7},
+            "weather": {"postcode": "ZZ1 1ZZ", "days": 7},
         }
     )
 
