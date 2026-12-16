@@ -282,7 +282,9 @@ with four jobs grouped by kind of failure:
   `docker.io/<user>/pi-trmnl-dashboard-feed` as `:<sha>` and `:latest`.
 
 `Build Image` and `Publish Image` read the repo secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access
-token with read and write access); no other job does.
+token with read and write access); no other job does. `Build Image` runs on pull requests, so a branch pushed to this repo
+can read the write token through its own copy of `ci.yml`; forks and Dependabot get no secrets. Anyone given push access
+should be trusted with it, or `Build Image` should get a separate read-only token.
 
 `.github/workflows/pr-title.yml` ("PR Title") runs `Check PR Title` on pull requests, and re-runs when the title is
 edited without re-running CI.
