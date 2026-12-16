@@ -17,10 +17,12 @@ from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
 from dashboard_feed.rail import fetch_board, render_board
 from dashboard_feed.tfl import Prediction, fetch_stop, render_stop
+from dashboard_feed.weather import fetch_forecast, render_weather
 
 logger = logging.getLogger(__name__)
 
 CACHE_TTL = datetime.timedelta(seconds=60)
+WEATHER_TTL = datetime.timedelta(minutes=10)
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,17 @@ class Response:
     status: int
     body: bytes
     content_type: str
+
+
+def _within(
+    started: datetime.datetime, now: datetime.datetime, ttl: datetime.timedelta
+) -> bool:
+    """Whether now is within ttl of started. A clock set back past it counts as
+    stale."""
+    # In UTC: moments sharing a zone subtract as wall times, so the repeated
+    # October hour would otherwise read as no time at all.
+    elapsed = now.astimezone(datetime.UTC) - started.astimezone(datetime.UTC)
+    return datetime.timedelta(0) <= elapsed < ttl
 
 
 @dataclass(frozen=True)
@@ -43,10 +56,7 @@ class _Round:
     def fresh_at(self, now: datetime.datetime) -> bool:
         """Whether now is within the TTL of the refresh's start. A clock set back
         past the start counts as stale."""
-        # In UTC: moments sharing a zone subtract as wall times, so the repeated
-        # October hour would otherwise read as no time at all.
-        elapsed = now.astimezone(datetime.UTC) - self.started.astimezone(datetime.UTC)
-        return datetime.timedelta(0) <= elapsed < CACHE_TTL
+        return _within(self.started, now, CACHE_TTL)
 
 
 class Feed:  # pylint: disable=too-many-instance-attributes
@@ -69,6 +79,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._stop_success: list[datetime.datetime | None] = [None] * len(
             settings.bus_stops
         )
+        self._forecast: dict[str, Any] | None = None
+        self._forecast_success: datetime.datetime | None = None
+        self._forecast_started: datetime.datetime | None = None
         self._lock = asyncio.Lock()
         self._latest: _Round | None = None
 
@@ -114,13 +127,28 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                     [None] * len(self._settings.bus_stops),
                 )
             else:
-                if self._latest is None or not self._latest.fresh_at(now):
-                    self._latest = await self._refresh(now)
-                    # Show what the refresh found as of when it finished.
-                    now = self._clock.now()
-                    asleep = self._settings.schedule.is_quiet(now.time())
-                latest = self._latest
+                _, latest = await asyncio.gather(
+                    self._refresh_weather_if_due(now), self._refresh_round_if_due(now)
+                )
+                # Show what the refreshes found as of when they finished.
+                now = self._clock.now()
+                asleep = self._settings.schedule.is_quiet(now.time())
             return self._render(now, latest, asleep)
+
+    async def _refresh_weather_if_due(self, now: datetime.datetime) -> None:
+        weather = self._settings.weather
+        started = self._forecast_started
+        if started and _within(started, now, WEATHER_TTL):
+            return
+        self._forecast_started = now
+        forecast = await fetch_forecast(self._client, weather, self._settings.timezone)
+        if forecast is not None:
+            self._forecast, self._forecast_success = forecast, now
+
+    async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:
+        if self._latest is None or not self._latest.fresh_at(now):
+            self._latest = await self._refresh(now)
+        return self._latest
 
     async def _refresh(self, now: datetime.datetime) -> _Round:
         rail_key = self._settings.rail.api_key.get_secret_value()
@@ -161,7 +189,12 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             "rail": rail,
             "buses": buses,
             "trams": trams,
-            "weather": None,
+            "weather": render_weather(
+                self._forecast,
+                self._forecast_success,
+                self._forecast is not None
+                and self._forecast_success != self._forecast_started,
+            ),
             "calendar": None,
         }
 

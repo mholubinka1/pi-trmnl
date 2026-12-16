@@ -66,6 +66,7 @@ def config_for(*stations: str) -> dict[str, Any]:
             for crs in stations
         ],
         "bus_stops": [],
+        "weather": {"latitude": 51.5, "longitude": -0.12, "days": 7},
     }
 
 

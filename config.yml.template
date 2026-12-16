@@ -39,5 +39,12 @@ bus_stops:
     - naptan_id: 490000000000A
     - naptan_id: 940GZZEXAMPL
 
+# Where the forecast is for (latitude and longitude, at most 2 decimal places) and how many
+# days it shows, 1 to 7. Open-Meteo needs no key.
+weather:
+    latitude: 51.50
+    longitude: -0.12
+    days: 5
+
 # IANA time zone (optional, defaults to Europe/London).
 timezone: Europe/London
