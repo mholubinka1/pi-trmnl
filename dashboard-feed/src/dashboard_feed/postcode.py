@@ -1,12 +1,22 @@
 """Where a postcode is, from postcodes.io."""
 
 import asyncio
+import logging
 from typing import NamedTuple
 
 import httpx
 
-POSTCODES_URL = "https://api.postcodes.io/postcodes"
+POSTCODES_HOST = "api.postcodes.io"
+POSTCODES_URL = f"https://{POSTCODES_HOST}/postcodes"
 POSTCODE_DEADLINE_SECONDS = 15
+
+
+def _not_a_postcode_request(record: logging.LogRecord) -> bool:
+    """Drop httpx's request line for a lookup: its URL holds the home postcode."""
+    return POSTCODES_HOST not in record.getMessage()
+
+
+logging.getLogger("httpx").addFilter(_not_a_postcode_request)
 
 
 class Coordinates(NamedTuple):

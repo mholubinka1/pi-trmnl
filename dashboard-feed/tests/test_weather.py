@@ -1,6 +1,7 @@
 import asyncio
 import datetime
 import json
+import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -381,6 +382,23 @@ def test_a_postcodes_io_that_never_finishes_replying_leaves_buses_intact(
     assert document["weather"]["status"] == "unavailable"
     (bus,) = document["buses"]
     assert bus["status"] == "available"
+
+
+def test_the_postcode_never_reaches_the_logs_even_at_info(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given every logger recording at INFO
+    caplog.set_level(logging.INFO)
+    upstream = Upstream()
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When the feed looks the postcode up and fetches the forecast
+        get()
+
+    # Then the forecast and bus calls are logged, but not the postcodes.io request
+    assert "api.open-meteo.com" in caplog.text
+    assert "api.tfl.gov.uk" in caplog.text
+    assert "api.postcodes.io" not in caplog.text
+    assert_postcode_not_in(caplog.text)
 
 
 WMO_ICONS = [

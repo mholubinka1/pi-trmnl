@@ -160,7 +160,8 @@ labelled containers, so it leaves Terminus alone.
 If any deploy file changed in the repo, copy the changed deploy files over with scp first (see Deploy). If
 `docker-compose.yml` changed, update pi-desktop's reference copy too.
 
-The feed follows the `latest` tag by default. To update it:
+The feed follows the `latest` tag by default. A `config.yml` whose `weather` block still gives `latitude` and
+`longitude` must have them replaced with `postcode` first, or the new image will keep restarting. To update it:
 
 ```bash
 cd ~/pi-trmnl && docker compose pull dashboard-feed && docker compose up -d dashboard-feed
