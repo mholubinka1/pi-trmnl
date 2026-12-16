@@ -34,7 +34,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 - `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL and uploads disk images + fstab entries.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
 - `dashboard-feed/` – the dashboard-feed service (Python source, tests and its `Dockerfile`).
-- `config.yml.template` – template for the feed's `config.yml` (see [Dashboard feed](#dashboard-feed)).
+- `config.yml.template` – the keys-only starting point for the feed's `config.yml`; `dashboard-feed setup` builds the rest (see [Dashboard feed](#dashboard-feed)).
 - `scripts/smoke-test-image.sh` – runs a built dashboard-feed image through its compose service and checks it (CI and dev
   machines; it needs a checkout, so it is not run on the Pi).
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
