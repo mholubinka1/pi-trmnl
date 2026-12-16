@@ -18,7 +18,8 @@ _NS = "{http://www.naptan.org.uk/}"
 
 @dataclass(frozen=True)
 class RailStation:
-    """One NaPTAN rail StopPoint: several may share a CRS code."""
+    """One rail reference on a NaPTAN StopPoint. A StopPoint may carry several, and
+    several StopPoints may share a CRS code."""
 
     crs: str
     name: str
