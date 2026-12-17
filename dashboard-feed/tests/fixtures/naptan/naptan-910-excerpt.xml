@@ -175,5 +175,33 @@
         </OffStreet>
       </StopClassification>
     </StopPoint>
+    <StopPoint Status="active">
+      <AtcoCode>9100HZLCRSS</AtcoCode>
+      <Descriptor>
+        <CommonName>Hazel Cross Rail Station</CommonName>
+      </Descriptor>
+      <Place>
+        <Location>
+          <Translation>
+            <GridType>UKOS</GridType>
+            <Longitude>2.01000000000</Longitude>
+            <Latitude>53.01000000000</Latitude>
+          </Translation>
+        </Location>
+      </Place>
+      <StopClassification>
+        <StopType>RLY</StopType>
+        <OffStreet>
+          <Rail>
+            <AccessArea />
+            <AnnotatedRailRef>
+              <TiplocRef>HZLCRSS</TiplocRef>
+              <CrsRef>ZZH</CrsRef>
+              <StationName>Hazel Cross Rail Station</StationName>
+            </AnnotatedRailRef>
+          </Rail>
+        </OffStreet>
+      </StopClassification>
+    </StopPoint>
   </StopPoints>
 </NaPTAN>

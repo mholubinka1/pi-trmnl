@@ -22,7 +22,8 @@ from pydantic import (
 
 logger = logging.getLogger(__name__)
 
-Crs = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+CRS_PATTERN = r"[A-Z]{3}"  # a station's three-letter CRS code
+Crs = Annotated[str, StringConstraints(pattern=f"^{CRS_PATTERN}$")]
 
 _CLOCK_TIME = re.compile(r"(\d{1,2}):(\d{2})$")
 
@@ -119,6 +120,9 @@ class Schedule(_Strict):
         return (minutes - start) % _DAY_MINUTES < length
 
 
+MAX_BOARDS = 4  # the screen fits no more
+
+
 class Direction(_Strict):
     """One direction of travel at a station, and its destination CRS codes."""
 
@@ -201,7 +205,7 @@ class Settings(_Strict):
     tfl: Tfl
     rail: Rail
     schedule: Schedule
-    boards: list[Board] = Field(max_length=4)
+    boards: list[Board] = Field(max_length=MAX_BOARDS)
     bus_stops: list[BusStop] = Field(max_length=6)
     timezone: ZoneInfo = ZoneInfo("Europe/London")
     terminus: dict[str, object] | None = None
