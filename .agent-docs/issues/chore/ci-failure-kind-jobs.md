@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/ci-failure-kind-jobs
 
 ## CI runs as failure-kind jobs logged in to Docker Hub
@@ -24,13 +26,13 @@ describes all of this. At merge, `main`'s required checks switch to the new name
 
 ### Acceptance criteria
 
-- [ ] Given a pull request, when CI runs, then 'Lint, Scan and Validate' runs first, and 'Run Tests' and 'Build Image' start only after it passes, in parallel.
-- [ ] Given a lint failure, when CI runs, then 'Run Tests' and 'Build Image' are skipped.
-- [ ] Given the Docker Hub secrets are set, when 'Build Image' runs, then its log shows a successful login before the first Docker Hub pull, and a logout at the end.
-- [ ] Given no Docker Hub token (a fork's PR), when 'Build Image' runs, then it notes the anonymous fallback and still builds.
-- [ ] Given a Docker Hub pull fails, when 'Build Image' retries, then it tries again up to 3 times, and a trivy vulnerability failure is never retried.
-- [ ] Given a PR title is edited, when GitHub reports the edit, then only 'PR Title / Check PR Title' re-runs and CI does not.
-- [ ] Given a non-conventional PR title, when 'Check PR Title' runs, then it fails, and nothing in the title is executed.
+- [x] Given a pull request, when CI runs, then 'Lint, Scan and Validate' runs first, and 'Run Tests' and 'Build Image' start only after it passes, in parallel.
+- [x] Given a lint failure, when CI runs, then 'Run Tests' and 'Build Image' are skipped.
+- [x] Given the Docker Hub secrets are set, when 'Build Image' runs, then its log shows a successful login before the first Docker Hub pull, and a logout at the end.
+- [x] Given no Docker Hub token (a fork's PR), when 'Build Image' runs, then it notes the anonymous fallback and still builds.
+- [x] Given a Docker Hub pull fails, when 'Build Image' retries, then it tries again up to 3 times, and a trivy vulnerability failure is never retried.
+- [x] Given a PR title is edited, when GitHub reports the edit, then only 'PR Title / Check PR Title' re-runs and CI does not.
+- [x] Given a non-conventional PR title, when 'Check PR Title' runs, then it fails, and nothing in the title is executed.
 - [ ] Given a push or a manual run on main, when CI passes, then 'Publish Image' pushes `:<sha>` and `:latest`.
 - [x] Given CI's workflow file, when it's read, then every job and step has a name, and the jobs are 'Lint, Scan and Validate', 'Run Tests', 'Build Image' and 'Publish Image' in ci.yml, named 'CI'.
 - [ ] Given this PR's new checks are green, when it merges, then main requires 'Lint, Scan and Validate', 'Run Tests', 'Build Image' and 'Check PR Title' instead of the old five.
