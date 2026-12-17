@@ -33,10 +33,10 @@ describes all of this. At merge, `main`'s required checks switch to the new name
 - [x] Given a Docker Hub pull fails, when 'Build Image' retries, then it tries again up to 3 times, and a trivy vulnerability failure is never retried.
 - [x] Given a PR title is edited, when GitHub reports the edit, then only 'PR Title / Check PR Title' re-runs and CI does not.
 - [x] Given a non-conventional PR title, when 'Check PR Title' runs, then it fails, and nothing in the title is executed.
-- [ ] Given a push or a manual run on main, when CI passes, then 'Publish Image' pushes `:<sha>` and `:latest`.
+- [x] Given a push or a manual run on main, when CI passes, then 'Publish Image' pushes `:<sha>` and `:latest`.
 - [x] Given CI's workflow file, when it's read, then every job and step has a name, and the jobs are 'Lint, Scan and Validate', 'Run Tests', 'Build Image' and 'Publish Image' in ci.yml, named 'CI'.
-- [ ] Given this PR's new checks are green, when it merges, then main requires 'Lint, Scan and Validate', 'Run Tests', 'Build Image' and 'Check PR Title' instead of the old five.
-- [ ] Given main is merged into feature/postcode-setup, when PR #50's checks run, then they pass.
+- [x] Given this PR's new checks are green, when it merges, then main requires 'Lint, Scan and Validate', 'Run Tests', 'Build Image' and 'Check PR Title' instead of the old five.
+- [x] Given main is merged into feature/postcode-setup, when PR #50's checks run, then they pass.
 - [x] Given the README, when the CI paragraph is read, then it names both workflows, the four jobs, the Docker Hub login with its anonymous fallback, and the new required checks.
 
 ---
