@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 import yaml
-from conftest import VALID_CONFIG, StartFeed
+from conftest import VALID_CONFIG, StartFeed, recorded_naptan
 
 from dashboard_feed import __main__
 from dashboard_feed.__main__ import main
@@ -12,6 +12,7 @@ from dashboard_feed.config import get_settings
 from dashboard_feed.setup import SetupCancelled
 
 POSTCODES_FIXTURES = Path(__file__).parent / "fixtures" / "postcodes-io"
+RAIL_FIXTURES = Path(__file__).parent / "fixtures" / "rail"
 
 KEYS_ONLY = """\
 tfl:
@@ -45,21 +46,44 @@ class ScriptedConsole:
 
 
 def postcodes_io(request: httpx.Request) -> httpx.Response:
-    """Serve postcodes.io: ZZ1 1ZZ is known, anything else is not found."""
+    """Serve postcodes.io: ZZ1 1ZZ, with no rail station near it, and ZZ2 2ZZ, beside
+    the NaPTAN fixture's stations, are known; anything else is not found."""
     if request.url.host != "api.postcodes.io":
         return httpx.Response(404)
     asked = "".join(request.url.path.removeprefix("/postcodes/").split()).upper()
-    if asked == "ZZ11ZZ":
-        return httpx.Response(
-            200, content=(POSTCODES_FIXTURES / "ZZ1-1ZZ.json").read_bytes()
-        )
+    if asked in {"ZZ11ZZ", "ZZ22ZZ"}:
+        fixture = f"{asked[:3]}-{asked[3:]}.json"
+        return httpx.Response(200, content=(POSTCODES_FIXTURES / fixture).read_bytes())
     return httpx.Response(404, json={"status": 404, "error": "Postcode not found"})
+
+
+def rail_data_marketplace(request: httpx.Request) -> httpx.Response:
+    """Serve departure boards to the test rail key: ZZA's from its fixture, any
+    other station's empty."""
+    if request.headers.get("x-apikey") != "test-rail-key":
+        return httpx.Response(401)
+    crs = request.url.path.rsplit("/", 1)[-1]
+    board = RAIL_FIXTURES / f"board-{crs}.json"
+    if board.exists():
+        return httpx.Response(200, content=board.read_bytes())
+    return httpx.Response(
+        200, content=(RAIL_FIXTURES / "board-empty.json").read_bytes()
+    )
+
+
+def upstream_services(request: httpx.Request) -> httpx.Response:
+    """Serve postcodes.io, NaPTAN and Rail Data Marketplace."""
+    if request.url.host == "naptan.api.dft.gov.uk":
+        return recorded_naptan(request)
+    if request.url.host == "api1.raildata.org.uk":
+        return rail_data_marketplace(request)
+    return postcodes_io(request)
 
 
 def run_setup(
     config_file: Path,
     console: ScriptedConsole,
-    upstream: Callable[[httpx.Request], httpx.Response] = postcodes_io,
+    upstream: Callable[[httpx.Request], httpx.Response] = upstream_services,
 ) -> int:
     return main(
         ["setup", "--config-file", str(config_file)],
@@ -97,9 +121,10 @@ def test_setup_writes_a_complete_config_from_the_keys_and_a_known_postcode(
         "weather": {"postcode": "ZZ1 1ZZ", "days": 5},
         "timezone": "Europe/London",
     }
-    # and setup says where it wrote, and that stations and stops are still to add
+    # and setup says where it wrote, and that bus and tram stops are still to add
     assert str(config_file) in console.lines[-1]
-    assert "stations and stops" in console.lines[-1]
+    assert "stops" in console.lines[-1]
+    assert "stations" not in console.lines[-1]
 
 
 def test_setup_without_a_config_file_says_to_copy_the_template_and_asks_nothing(
@@ -274,7 +299,7 @@ def test_setup_cancelled_at_the_terminal_writes_nothing(
     # When the user presses Ctrl-D or Ctrl-C
     exit_code = main(
         ["setup", "--config-file", str(config_file)],
-        transport=httpx.MockTransport(postcodes_io),
+        transport=httpx.MockTransport(upstream_services),
     )
 
     # Then it says it was cancelled, exits non-zero and writes nothing
@@ -297,7 +322,7 @@ def test_setup_without_config_file_uses_config_yml_at_the_checkout_root(
     # When setup is run with no --config-file
     exit_code = main(
         ["setup"],
-        transport=httpx.MockTransport(postcodes_io),
+        transport=httpx.MockTransport(upstream_services),
         console=ScriptedConsole("ZZ1 1ZZ"),
     )
 
@@ -415,7 +440,7 @@ def test_setup_uses_a_config_file_given_before_the_command(tmp_path: Path) -> No
     # When setup finishes
     exit_code = main(
         ["--config-file", str(config_file), "setup"],
-        transport=httpx.MockTransport(postcodes_io),
+        transport=httpx.MockTransport(upstream_services),
         console=ScriptedConsole("ZZ1 1ZZ"),
     )
 
@@ -438,3 +463,357 @@ def test_setup_names_the_backup_it_made_beside_a_custom_config_file(
     # Then it names the backup it actually made
     assert (tmp_path / "home.yml.bak").exists()
     assert str(tmp_path / "home.yml.bak") in console.lines[-1]
+
+
+def listed(console: ScriptedConsole) -> list[str]:
+    """The numbered lines setup printed, without their numbers."""
+    return [
+        line.split(".", 1)[1].split()
+        for line in console.lines
+        if line.lstrip().split(".", 1)[0].isdigit()
+    ]
+
+
+def test_setup_lists_the_active_rail_stations_within_1_5_km_nearest_first(
+    tmp_path: Path,
+) -> None:
+    # Given NaPTAN has three active stations within 1.5 km of the home postcode,
+    # one inactive station within 1.5 km, one active station further away, and one
+    # whose latitude is not a number; Alder Green has two entries for one CRS
+    config_file = keys_only_config(tmp_path)
+
+    # When the user enters the postcode and setup lists the stations
+    console = ScriptedConsole("ZZ2 2ZZ")
+    run_setup(config_file, console)
+
+    # Then only the three are shown, nearest first, each with its distance in metres,
+    # and Alder Green once, at its nearer entry's distance
+    assert listed(console) == [
+        ["Alder", "Green", "(ZZA)", "124", "m"],
+        ["Alder", "Park", "(ZZB)", "203", "m"],
+        ["Hazel", "Cross", "(ZZH)", "991", "m"],
+    ]
+
+
+def test_setup_says_it_is_downloading_naptan_before_it_starts(tmp_path: Path) -> None:
+    # Given setup is about to download NaPTAN
+    config_file = keys_only_config(tmp_path)
+    console = ScriptedConsole("ZZ2 2ZZ")
+    said_before_download: list[str] = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "naptan.api.dft.gov.uk":
+            said_before_download.extend(console.lines)
+        return upstream_services(request)
+
+    # When it starts
+    run_setup(config_file, console, upstream)
+
+    # Then it has printed a progress line first
+    assert "NaPTAN" in said_before_download[-1]
+
+
+def test_setup_shows_each_destination_on_a_picked_stations_board_once_with_its_count(
+    tmp_path: Path,
+) -> None:
+    # Given a picked station whose board has trains to three destinations, two of
+    # them to Northgate Central
+    config_file = keys_only_config(tmp_path)
+    console = ScriptedConsole("ZZ2 2ZZ", "1", "")
+
+    # When setup shows them
+    run_setup(config_file, console)
+
+    # Then each destination appears once with its count of trains
+    destinations = listed(console)[3:]
+    assert sorted(destinations) == [
+        ["Northgate", "Central", "(NTH)", "x2"],
+        ["Southmoor", "(SMR)", "x1"],
+        ["Westerton", "(WTN)", "x1"],
+    ]
+
+
+def written_boards(config_file: Path) -> list[dict[str, object]]:
+    return yaml.safe_load(config_file.read_text(encoding="utf-8"))["boards"]
+
+
+def test_setup_writes_a_board_with_default_labels_towards_each_directions_first(
+    tmp_path: Path,
+) -> None:
+    # Given a picked station whose board lists Northgate Central, Westerton and
+    # Southmoor
+    config_file = keys_only_config(tmp_path)
+
+    # When the user puts Northgate Central and Southmoor in A and Westerton in B,
+    # and accepts the default labels
+    console = ScriptedConsole("ZZ2 2ZZ", "1", "1,3", "2", "", "", "")
+    exit_code = run_setup(config_file, console)
+
+    # Then the board has directions towards the first destination of each, with
+    # those CRS codes
+    assert exit_code == 0
+    assert written_boards(config_file) == [
+        {
+            "name": "Alder Green",
+            "crs": "ZZA",
+            "directions": [
+                {"label": "Towards Northgate Central", "destinations": ["NTH", "SMR"]},
+                {"label": "Towards Westerton", "destinations": ["WTN"]},
+            ],
+        }
+    ]
+
+
+def test_setup_writes_the_label_the_user_types_for_a_direction(tmp_path: Path) -> None:
+    # Given a picked station with destinations put in A and B
+    config_file = keys_only_config(tmp_path)
+
+    # When the user types a new label for direction A
+    console = ScriptedConsole("ZZ2 2ZZ", "1", "1,3", "2", "Northbound", "", "")
+    run_setup(config_file, console)
+
+    # Then that label is written, and B keeps its default
+    labels = [d["label"] for d in written_boards(config_file)[0]["directions"]]
+    assert labels == ["Northbound", "Towards Westerton"]
+
+
+def test_setup_refuses_a_destination_in_both_directions_and_asks_again(
+    tmp_path: Path,
+) -> None:
+    # Given Northgate Central is already in direction A
+    config_file = keys_only_config(tmp_path)
+
+    # When the user tries to put it in B too, then puts Westerton there instead
+    console = ScriptedConsole("ZZ2 2ZZ", "1", "1,3", "1", "2", "", "", "")
+    exit_code = run_setup(config_file, console)
+
+    # Then setup refuses, asks for B again, and writes only Westerton in B
+    assert exit_code == 0
+    b_questions = [q for q in console.questions if q.startswith("Direction B")]
+    assert len(b_questions) == 2
+    directions = written_boards(config_file)[0]["directions"]
+    assert directions[1]["destinations"] == ["WTN"]
+
+
+def test_setup_asks_for_station_names_when_the_board_is_empty(tmp_path: Path) -> None:
+    # Given a picked station whose board is empty
+    config_file = keys_only_config(tmp_path)
+
+    # When setup builds its directions and the user types one station name for
+    # each, then accepts the default labels
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "2", "hazel", "", "elm road low", "", "", "", ""
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then it writes the CRS codes the names resolve to, with labels towards them
+    assert exit_code == 0
+    assert written_boards(config_file) == [
+        {
+            "name": "Alder Park",
+            "crs": "ZZB",
+            "directions": [
+                {"label": "Towards Hazel Cross", "destinations": ["ZZH"]},
+                {"label": "Towards Elm Road Low Level", "destinations": ["ZZF"]},
+            ],
+        }
+    ]
+
+
+def test_setup_lists_several_matching_stations_to_pick_and_asks_again_for_none(
+    tmp_path: Path,
+) -> None:
+    # Given a picked station whose board is empty
+    config_file = keys_only_config(tmp_path)
+
+    # When the user types a name matching two stations for A and picks the second,
+    # then a name matching none for B, then one that matches
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "2", "elm road", "2", "", "nowhere", "hazel", "", "", "", ""
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then setup lists both matches to pick from, says when none matches and asks
+    # again, and writes the stations picked
+    assert exit_code == 0
+    assert listed(console)[-2:] == [
+        ["Elm", "Road", "(ZZD)"],
+        ["Elm", "Road", "Low", "Level", "(ZZF)"],
+    ]
+    assert any("nowhere" in line for line in console.lines)
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["ZZF"], ["ZZH"]]
+
+
+def test_setup_asks_again_when_a_direction_is_left_without_a_station(
+    tmp_path: Path,
+) -> None:
+    # Given a picked station whose board is empty
+    config_file = keys_only_config(tmp_path)
+
+    # When the user finishes direction A without typing a station, then types one
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "2", "", "hazel", "", "elm road low", "", "", "", ""
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then setup asks for A again and writes the board
+    assert exit_code == 0
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["ZZH"], ["ZZF"]]
+
+
+def test_setup_asks_again_for_a_destination_number_not_on_the_board(
+    tmp_path: Path,
+) -> None:
+    # Given a picked station whose board lists three destinations
+    config_file = keys_only_config(tmp_path)
+
+    # When the user answers direction A with a number not listed, then with words,
+    # then with a listed number
+    console = ScriptedConsole("ZZ2 2ZZ", "1", "9", "north", "1", "2", "", "", "")
+    exit_code = run_setup(config_file, console)
+
+    # Then setup asks for A again each time and writes the board
+    assert exit_code == 0
+    a_questions = [q for q in console.questions if q.startswith("Direction A")]
+    assert len(a_questions) == 3
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["NTH"], ["WTN"]]
+
+
+def naptan_of(*stations: tuple[str, str, float, float]) -> bytes:
+    """A NaPTAN national rail file holding active stations: CRS, name, latitude and
+    longitude."""
+    stop_points = "".join(
+        f"""<StopPoint Status="active"><Place><Location><Translation>
+        <Longitude>{longitude}</Longitude><Latitude>{latitude}</Latitude>
+        </Translation></Location></Place><StopClassification><OffStreet><Rail>
+        <AnnotatedRailRef><CrsRef>{crs}</CrsRef>
+        <StationName>{name} Rail Station</StationName></AnnotatedRailRef>
+        </Rail></OffStreet></StopClassification></StopPoint>"""
+        for crs, name, latitude, longitude in stations
+    )
+    return (
+        '<NaPTAN xmlns="http://www.naptan.org.uk/"><StopPoints>'
+        f"{stop_points}</StopPoints></NaPTAN>"
+    ).encode()
+
+
+def test_setup_stops_asking_for_stations_at_the_four_the_screen_fits(
+    tmp_path: Path,
+) -> None:
+    # Given five active stations near the home postcode, all with empty boards
+    config_file = keys_only_config(tmp_path)
+    naptan = naptan_of(
+        *(
+            (f"ZO{letter}", f"Oak {letter}", 53.0025 + n / 10_000, 2.002)
+            for n, letter in enumerate("ABCDE", start=1)
+        )
+    )
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "naptan.api.dft.gov.uk":
+            return httpx.Response(200, content=naptan)
+        return upstream_services(request)
+
+    # When the user picks four of them, typing a station for each direction
+    one_station = ["oak d", "", "oak e", "", "", ""]
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", *(answer for n in "1234" for answer in (n, *one_station))
+    )
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then setup says the screen fits no more, asks for no fifth, and writes four
+    assert exit_code == 0
+    assert any("no more than 4" in line for line in console.lines)
+    picks = [q for q in console.questions if q.startswith("Station number to add")]
+    assert len(picks) == 4
+    assert [board["crs"] for board in written_boards(config_file)] == [
+        "ZOA",
+        "ZOB",
+        "ZOC",
+        "ZOD",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("failing_host", "status", "named"),
+    [
+        ("api1.raildata.org.uk", 401, "rail.api_key"),
+        ("api1.raildata.org.uk", 403, "rail.api_key"),
+        ("api1.raildata.org.uk", 500, "Rail Data Marketplace"),
+        ("naptan.api.dft.gov.uk", 500, "NaPTAN"),
+    ],
+    ids=["rdm 401", "rdm 403", "rdm 500", "naptan 500"],
+)
+def test_setup_stops_naming_the_key_or_service_that_failed_and_writes_nothing(
+    tmp_path: Path, failing_host: str, status: int, named: str
+) -> None:
+    # Given Rail Data Marketplace or NaPTAN answers with an error
+    config_file = keys_only_config(tmp_path)
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == failing_host:
+            return httpx.Response(status)
+        return upstream_services(request)
+
+    # When setup reads the stations, then a picked station's board
+    console = ScriptedConsole("ZZ2 2ZZ", "1")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then it exits non-zero naming the key or service, and config.yml is unchanged
+    assert exit_code != 0
+    assert named in console.output
+    assert config_file.read_text(encoding="utf-8") == KEYS_ONLY
+
+
+def test_setup_with_no_active_station_within_1_5_km_says_so_and_writes_no_boards(
+    tmp_path: Path,
+) -> None:
+    # Given no active rail station within 1.5 km of the home postcode
+    config_file = keys_only_config(tmp_path)
+
+    # When setup reaches rail
+    console = ScriptedConsole("ZZ1 1ZZ")
+    exit_code = run_setup(config_file, console)
+
+    # Then it says none was found, asks for no station, and writes boards empty
+    assert exit_code == 0
+    assert any("No active rail station within 1.5 km" in line for line in console.lines)
+    assert not [q for q in console.questions if q.startswith("Station number")]
+    assert written_boards(config_file) == []
+
+
+@pytest.mark.parametrize(
+    "board",
+    [
+        b"<html>not json</html>",
+        b'{"trainServices": [{"std": "08:02"}]}',
+        b'{"trainServices": [{"destination": [{"locationName": "Nowhere"}]}]}',
+        (
+            b'{"trainServices": [{"destination": '
+            b'[{"locationName": "Nowhere", "crs": "nw1"}]}]}'
+        ),
+    ],
+    ids=["not json", "no destination", "no crs", "crs not three letters"],
+)
+def test_setup_stops_when_a_board_cannot_be_read_and_writes_nothing(
+    tmp_path: Path, board: bytes
+) -> None:
+    # Given Rail Data Marketplace returns a board setup cannot read
+    config_file = keys_only_config(tmp_path)
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api1.raildata.org.uk":
+            return httpx.Response(200, content=board)
+        return upstream_services(request)
+
+    # When setup reads a picked station's board
+    console = ScriptedConsole("ZZ2 2ZZ", "1", "1", "2", "", "", "")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then it exits non-zero naming Rail Data Marketplace, and writes nothing
+    assert exit_code != 0
+    assert "Rail Data Marketplace" in console.output
+    assert config_file.read_text(encoding="utf-8") == KEYS_ONLY

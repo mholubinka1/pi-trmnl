@@ -1,0 +1,14 @@
+{
+  "status": 200,
+  "result": {
+    "postcode": "ZZ2 2ZZ",
+    "quality": 1,
+    "eastings": 598765,
+    "northings": 345678,
+    "country": "England",
+    "longitude": 2.002,
+    "latitude": 53.0025,
+    "outcode": "ZZ2",
+    "incode": "2ZZ"
+  }
+}

@@ -133,18 +133,18 @@ order.
 
 ### Acceptance criteria
 
-- [ ] Given NaPTAN has three active stations within 1.5 km, one inactive station within 1.5 km and one active station further away, when setup lists stations, then only the three are shown, nearest first, each with its distance in metres.
-- [ ] Given a station with two NaPTAN entries for one CRS, when setup lists stations, then it appears once.
-- [ ] Given setup is about to download NaPTAN, when it starts, then it prints a progress line first.
-- [ ] Given a picked station whose board has trains to three destinations, when setup shows them, then each destination appears once with its count of trains.
-- [ ] Given the user puts two destinations in A and one in B and accepts the default labels, when setup finishes, then the board has directions "Towards `<first A destination>`" and "Towards `<B destination>`" with those CRS codes.
-- [ ] Given the user types a new label for direction A, when setup finishes, then that label is written.
-- [ ] Given a destination is already in A, when the user tries to put it in B too, then setup refuses and asks again.
-- [ ] Given the board is empty, when setup builds directions, then it asks for station names for each direction and writes the CRS codes they resolve to.
-- [ ] Given a typed name matches several stations, when setup resolves it, then it lists them to pick from; and when it matches none, it says so and asks again.
-- [ ] Given the user has picked 4 stations, when setup would ask for another, then it says the screen fits no more and moves on.
-- [ ] Given Rail Data Marketplace rejects the key with 401 or 403, when setup reads a board, then it exits non-zero naming rail.api_key and config.yml is unchanged.
-- [ ] Given no active station within 1.5 km, when setup reaches rail, then it says none was found and writes boards as an empty list.
+- [x] Given NaPTAN has three active stations within 1.5 km, one inactive station within 1.5 km and one active station further away, when setup lists stations, then only the three are shown, nearest first, each with its distance in metres.
+- [x] Given a station with two NaPTAN entries for one CRS, when setup lists stations, then it appears once.
+- [x] Given setup is about to download NaPTAN, when it starts, then it prints a progress line first.
+- [x] Given a picked station whose board has trains to three destinations, when setup shows them, then each destination appears once with its count of trains.
+- [x] Given the user puts two destinations in A and one in B and accepts the default labels, when setup finishes, then the board has directions "Towards `<first A destination>`" and "Towards `<B destination>`" with those CRS codes.
+- [x] Given the user types a new label for direction A, when setup finishes, then that label is written.
+- [x] Given a destination is already in A, when the user tries to put it in B too, then setup refuses and asks again.
+- [x] Given the board is empty, when setup builds directions, then it asks for station names for each direction and writes the CRS codes they resolve to.
+- [x] Given a typed name matches several stations, when setup resolves it, then it lists them to pick from; and when it matches none, it says so and asks again.
+- [x] Given the user has picked 4 stations, when setup would ask for another, then it says the screen fits no more and moves on.
+- [x] Given Rail Data Marketplace rejects the key with 401 or 403, when setup reads a board, then it exits non-zero naming rail.api_key and config.yml is unchanged.
+- [x] Given no active station within 1.5 km, when setup reaches rail, then it says none was found and writes boards as an empty list.
 
 ---
 

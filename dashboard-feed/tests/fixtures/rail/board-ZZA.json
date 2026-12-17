@@ -1,0 +1,156 @@
+{
+  "generatedAt": "2026-12-14T08:00:12.1234567+00:00",
+  "locationName": "Alder Green",
+  "crs": "ZZA",
+  "platformAvailable": true,
+  "areServicesAvailable": true,
+  "trainServices": [
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Ashby Bridge",
+              "crs": "AAB",
+              "st": "08:10",
+              "et": "On time",
+              "isCancelled": false
+            },
+            {
+              "locationName": "Northgate Central",
+              "crs": "NTH",
+              "st": "08:24",
+              "et": "On time",
+              "isCancelled": false
+            }
+          ]
+        }
+      ],
+      "origin": [
+        {
+          "locationName": "Alder Green",
+          "crs": "ZZA"
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Northgate Central",
+          "crs": "NTH"
+        }
+      ],
+      "std": "08:02",
+      "etd": "On time",
+      "platform": "1",
+      "isCancelled": false,
+      "operator": "Example Rail",
+      "operatorCode": "XR",
+      "serviceType": "train",
+      "serviceID": "ZZA0802"
+    },
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Westerton",
+              "crs": "WTN",
+              "st": "08:31",
+              "et": "On time",
+              "isCancelled": false
+            }
+          ]
+        }
+      ],
+      "origin": [
+        {
+          "locationName": "Alder Green",
+          "crs": "ZZA"
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Westerton",
+          "crs": "WTN"
+        }
+      ],
+      "std": "08:09",
+      "etd": "On time",
+      "platform": "1",
+      "isCancelled": false,
+      "operator": "Example Rail",
+      "operatorCode": "XR",
+      "serviceType": "train",
+      "serviceID": "ZZA0809"
+    },
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Northgate Central",
+              "crs": "NTH",
+              "st": "08:39",
+              "et": "On time",
+              "isCancelled": false
+            }
+          ]
+        }
+      ],
+      "origin": [
+        {
+          "locationName": "Alder Green",
+          "crs": "ZZA"
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Northgate Central",
+          "crs": "NTH"
+        }
+      ],
+      "std": "08:17",
+      "etd": "On time",
+      "platform": "1",
+      "isCancelled": false,
+      "operator": "Example Rail",
+      "operatorCode": "XR",
+      "serviceType": "train",
+      "serviceID": "ZZA0817"
+    },
+    {
+      "subsequentCallingPoints": [
+        {
+          "callingPoint": [
+            {
+              "locationName": "Southmoor",
+              "crs": "SMR",
+              "st": "08:47",
+              "et": "On time",
+              "isCancelled": false
+            }
+          ]
+        }
+      ],
+      "origin": [
+        {
+          "locationName": "Alder Green",
+          "crs": "ZZA"
+        }
+      ],
+      "destination": [
+        {
+          "locationName": "Southmoor",
+          "crs": "SMR"
+        }
+      ],
+      "std": "08:25",
+      "etd": "On time",
+      "platform": "1",
+      "isCancelled": false,
+      "operator": "Example Rail",
+      "operatorCode": "XR",
+      "serviceType": "train",
+      "serviceID": "ZZA0825"
+    }
+  ]
+}

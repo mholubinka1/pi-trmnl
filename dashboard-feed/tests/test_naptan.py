@@ -24,6 +24,7 @@ def test_rail_stations_carry_their_location_and_status() -> None:
         RailStation("ZZD", "Elm Road Rail Station", 53.049, 2.061, "active"),
         RailStation("ZZF", "Elm Road Low Level Rail Station", 53.049, 2.061, "active"),
         RailStation("ZZA", "Alder Green Rail Station", 53.0016, 2.0009, "active"),
+        RailStation("ZZH", "Hazel Cross Rail Station", 53.01, 2.01, "active"),
     ]
 
 

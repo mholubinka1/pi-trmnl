@@ -119,6 +119,9 @@ class Schedule(_Strict):
         return (minutes - start) % _DAY_MINUTES < length
 
 
+MAX_BOARDS = 4  # the screen fits no more
+
+
 class Direction(_Strict):
     """One direction of travel at a station, and its destination CRS codes."""
 
@@ -201,7 +204,7 @@ class Settings(_Strict):
     tfl: Tfl
     rail: Rail
     schedule: Schedule
-    boards: list[Board] = Field(max_length=4)
+    boards: list[Board] = Field(max_length=MAX_BOARDS)
     bus_stops: list[BusStop] = Field(max_length=6)
     timezone: ZoneInfo = ZoneInfo("Europe/London")
     terminus: dict[str, object] | None = None

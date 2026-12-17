@@ -29,7 +29,12 @@ _Dumper.add_representer(
 )
 
 
-def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> Path:
+def write_config(
+    config_file: Path,
+    keys: dict[str, Any],
+    postcode: str,
+    boards: list[dict[str, Any]],
+) -> Path:
     """Validate and write a complete config from the keys and a postcode, keeping
     the previous file beside it with .bak appended; return the backup's path."""
     settings = {
@@ -40,7 +45,7 @@ def write_config(config_file: Path, keys: dict[str, Any], postcode: str) -> Path
             "sleep_end": _Clock("06:30"),
             "refresh_seconds": 60,
         },
-        "boards": [],
+        "boards": boards,
         "bus_stops": [],
         "weather": {"postcode": postcode, "days": 5},
         "timezone": "Europe/London",
