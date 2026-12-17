@@ -168,7 +168,7 @@ cd ~/pi-trmnl && docker compose pull dashboard-feed && docker compose up -d dash
 ```
 
 To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a commit on main that has a tag on Docker Hub.
-`publish` tags the commit it builds, but a commit merged while another publish is still waiting can be skipped.
+`Publish Image` tags the commit it builds, but a commit merged while another publish is still waiting can be skipped.
 
 ## Dashboard feed
 
@@ -265,18 +265,32 @@ cd dashboard-feed && uv sync && uv run pre-commit install --install-hooks
 That installs the pre-commit and commit-msg hooks from `.pre-commit-config.yaml`: formatting, lint, types, security,
 spelling, gitleaks (plus a rule for config keys in `.gitleaks.toml`) and the tests. Commit messages follow
 [Conventional Commits](https://www.conventionalcommits.org/), and so do PR titles: `main` takes squash merges
-titled after the PR, and CI's `pr-title` job checks them against the same hook. Run every hook by hand with
+titled after the PR, and the `Check PR Title` job checks them against the same hook. Run every hook by hand with
 `uv run pre-commit run --all-files`.
 
-CI (`.github/workflows/checks.yml`) runs `lint` (the same hooks, plus gitleaks over the git history), `test` (pytest, failing under 80% coverage),
-`compose` (`docker compose config` against `.env.example`) and `image` on every pull request and push to main, plus
-`pr-title` on pull requests only. `image` builds the dashboard-feed image on arm64, runs
-`scripts/smoke-test-image.sh` against it and runs Trivy, which fails on any fixable HIGH or CRITICAL vulnerability.
-`publish` runs on pushes to main only, after the other jobs pass, and pushes
-`docker.io/<user>/pi-trmnl-dashboard-feed` as `:<sha>` and `:latest`. It needs the repo secrets
-`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access token with read and write access), and no other job reads them.
-`main` must be protected by hand in the repo settings: a pull request is
-required, and `lint`, `test`, `compose`, `image` and `pr-title` must pass.
+CI has two workflows. `.github/workflows/ci.yml` ("CI") runs on every pull request, push to main and manual dispatch,
+with four jobs grouped by kind of failure:
+
+- `Lint, Scan and Validate` runs first and is the fast gate: the pre-commit hooks except pytest, gitleaks over the git
+  history and `docker compose config` against `.env.example`.
+- `Run Tests` (pytest, failing under 80% coverage) and `Build Image` run in parallel once the gate passes.
+- `Build Image` logs in to Docker Hub, builds the dashboard-feed image on arm64, runs `scripts/smoke-test-image.sh`
+  against it and runs Trivy, which fails on any fixable HIGH or CRITICAL vulnerability. The login and the image pulls
+  retry up to 3 times, so a registry glitch never re-runs the tests; the build and the scan run once. Without the
+  Docker Hub secrets, as on a fork's or Dependabot's pull request, it notes this and pulls anonymously.
+- `Publish Image` runs on main for pushes and manual dispatch, after the other jobs pass, and pushes
+  `docker.io/<user>/pi-trmnl-dashboard-feed` as `:<sha>` and `:latest`.
+
+`Build Image` and `Publish Image` read the repo secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (a Docker Hub access
+token with read and write access); no other job does. `Build Image` runs on pull requests, so a branch pushed to this repo
+can read the write token through its own copy of `ci.yml`; forks and Dependabot get no secrets. Anyone given push access
+should be trusted with it, or `Build Image` should get a separate read-only token.
+
+`.github/workflows/pr-title.yml` ("PR Title") runs `Check PR Title` on pull requests, and re-runs when the title is
+edited without re-running CI.
+
+`main` must be protected by hand in the repo settings: a pull request is required, and `Lint, Scan and Validate`,
+`Run Tests`, `Build Image` and `Check PR Title` must pass.
 
 The smoke test runs anywhere with Docker. Build the image first, then run the script:
 
