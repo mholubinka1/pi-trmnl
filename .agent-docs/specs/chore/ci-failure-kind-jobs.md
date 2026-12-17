@@ -57,7 +57,7 @@ CI is restructured to the convention in ADR 0002, and every Docker Hub pull logs
   - **Triggers:** `pull_request` (opened, synchronize, reopened, with no `edited`), `push` to `main`, and
     `workflow_dispatch`. The existing `contents: read` permission and the concurrency group stay as they are.
   - **`lint-scan-validate`**, "Lint, Scan and Validate": checkout with full history, set up uv, `uv sync --locked`,
-    pre-commit on all files, the manual-stage gitleaks history scan, and `docker compose config` against
+    pre-commit on all files except the pytest hook (Run Tests runs the suite), the manual-stage gitleaks history scan, and `docker compose config` against
     `.env.example`. This last step was the `compose` job.
   - **`run-tests`**, "Run Tests", needs the gate: checkout, set up uv, `uv sync --locked`, pytest. The 80%
     coverage gate stays in pytest's config.

@@ -271,8 +271,8 @@ titled after the PR, and the `Check PR Title` job checks them against the same h
 CI has two workflows. `.github/workflows/ci.yml` ("CI") runs on every pull request, push to main and manual dispatch,
 with four jobs grouped by kind of failure:
 
-- `Lint, Scan and Validate` runs first and is the fast gate: the pre-commit hooks, gitleaks over the git history and
-  `docker compose config` against `.env.example`.
+- `Lint, Scan and Validate` runs first and is the fast gate: the pre-commit hooks except pytest, gitleaks over the git
+  history and `docker compose config` against `.env.example`.
 - `Run Tests` (pytest, failing under 80% coverage) and `Build Image` run in parallel once the gate passes.
 - `Build Image` logs in to Docker Hub, builds the dashboard-feed image on arm64, runs `scripts/smoke-test-image.sh`
   against it and runs Trivy, which fails on any fixable HIGH or CRITICAL vulnerability. The login and the image pulls

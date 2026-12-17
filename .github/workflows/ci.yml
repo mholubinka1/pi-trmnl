@@ -31,8 +31,11 @@ jobs:
       - name: Install the locked dependencies
         working-directory: dashboard-feed
         run: uv sync --locked
-      - name: Run the pre-commit hooks
+      # The pytest hook is skipped: Run Tests runs the suite, so the gate stays fast.
+      - name: Run the pre-commit hooks except pytest
         working-directory: dashboard-feed
+        env:
+          SKIP: pytest
         run: uv run pre-commit run --all-files
       - name: Scan the git history for secrets
         working-directory: dashboard-feed
