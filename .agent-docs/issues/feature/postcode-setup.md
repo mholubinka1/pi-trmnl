@@ -110,8 +110,8 @@ with the same code. find-station keeps its exact output.
 
 ### Acceptance criteria
 
-- [ ] Given the NaPTAN fixture, when find-station is run with a name, then its output is unchanged from today.
-- [ ] Given the NaPTAN fixture gains coordinates and an inactive station, when find-station is run with a name matching the inactive station, then it is still listed as today.
+- [x] Given the NaPTAN fixture, when find-station is run with a name, then its output is unchanged from today.
+- [x] Given the NaPTAN fixture gains coordinates and an inactive station, when find-station is run with a name matching the inactive station, then it is still listed as today.
 
 ---
 
