@@ -20,12 +20,13 @@ class NearbyStation:
     metres: int
 
 
-def _haversine(a: Coordinates, latitude: float, longitude: float) -> float:
-    d_lat = radians(latitude - a.latitude)
-    d_lon = radians(longitude - a.longitude)
+def _haversine(home: Coordinates, latitude: float, longitude: float) -> float:
+    """Metres from home to a point, by the haversine formula."""
+    d_lat = radians(latitude - home.latitude)
+    d_lon = radians(longitude - home.longitude)
     h = (
         sin(d_lat / 2) ** 2
-        + cos(radians(a.latitude)) * cos(radians(latitude)) * sin(d_lon / 2) ** 2
+        + cos(radians(home.latitude)) * cos(radians(latitude)) * sin(d_lon / 2) ** 2
     )
     return 2 * _EARTH_RADIUS_METRES * asin(sqrt(h))
 
@@ -37,7 +38,7 @@ def nearby_stations(
     nearest), nearest first. A NaN coordinate is never within range."""
     nearest: dict[str, tuple[float, RailStation]] = {}
     for station in stations:
-        if station.status != "active" or not station.crs:
+        if not station.is_usable:
             continue
         distance = _haversine(home, station.latitude, station.longitude)
         if (
@@ -46,7 +47,7 @@ def nearby_stations(
         ):
             nearest[station.crs] = (distance, station)
     return [
-        NearbyStation(crs, station.name.removesuffix(" Rail Station"), round(distance))
+        NearbyStation(crs, station.short_name, round(distance))
         for crs, (distance, station) in sorted(
             nearest.items(), key=lambda item: item[1][0]
         )

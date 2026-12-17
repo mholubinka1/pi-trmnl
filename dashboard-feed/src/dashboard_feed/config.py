@@ -22,7 +22,8 @@ from pydantic import (
 
 logger = logging.getLogger(__name__)
 
-Crs = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
+CRS_PATTERN = r"[A-Z]{3}"  # a station's three-letter CRS code
+Crs = Annotated[str, StringConstraints(pattern=f"^{CRS_PATTERN}$")]
 
 _CLOCK_TIME = re.compile(r"(\d{1,2}):(\d{2})$")
 

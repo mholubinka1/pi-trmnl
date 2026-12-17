@@ -4,13 +4,11 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
-from pydantic import TypeAdapter, ValidationError
 
-from dashboard_feed.config import Crs
-from dashboard_feed.naptan import RailStation
+from dashboard_feed.naptan import RailStation, is_crs
 from dashboard_feed.rail import BOARD_ROWS, BOARD_URL
 from dashboard_feed.setup._console import Console
-from dashboard_feed.setup._picker import pick_number
+from dashboard_feed.setup._picker import number_in_range, numbered, pick_number
 
 
 @dataclass(frozen=True)
@@ -26,39 +24,28 @@ class BoardUnreadable(Exception):
     """Rail Data Marketplace answered with a board of a shape setup does not know."""
 
 
-_CRS = TypeAdapter(Crs)
-
-
 def _places(service: Any) -> list[dict[str, str]]:
-    """A service's final destinations, each with a CRS and a name, or raise
-    BoardUnreadable."""
+    """A service's final destinations that have a name and a CRS; the others, and
+    a service without any, are left out."""
     places = service.get("destination") if isinstance(service, dict) else None
-    if not isinstance(places, list) or not places:
-        raise BoardUnreadable
-    for place in places:
-        if (
-            not isinstance(place, dict)
-            or not isinstance(place.get("locationName"), str)
-            or not isinstance(place.get("crs"), str)
-            or not _crs_ok(place["crs"])
-        ):
-            raise BoardUnreadable
-    return places
-
-
-def _crs_ok(crs: str) -> bool:
-    try:
-        _CRS.validate_python(crs)
-    except ValidationError:
-        return False
-    return True
+    if not isinstance(places, list):
+        return []
+    return [
+        place
+        for place in places
+        if isinstance(place, dict)
+        and isinstance(place.get("locationName"), str)
+        and isinstance(place.get("crs"), str)
+        and is_crs(place["crs"])
+    ]
 
 
 def board_destinations(
     client: httpx.Client, api_key: str, crs: str
 ) -> list[Destination]:
     """The board's final destinations grouped by CRS, in board order. Raises
-    httpx.HTTPError when the board call fails."""
+    httpx.HTTPError when the board call fails, and BoardUnreadable when the body is
+    not a board."""
     response = client.get(
         BOARD_URL.format(crs=crs),
         params={"numRows": BOARD_ROWS},
@@ -69,9 +56,15 @@ def board_destinations(
         board = response.json()
     except ValueError:
         raise BoardUnreadable from None
-    services = board.get("trainServices") if isinstance(board, dict) else None
+    if not isinstance(board, dict):
+        raise BoardUnreadable
+    services = board.get("trainServices")
+    if services is None:
+        services = []
+    if not isinstance(services, list):
+        raise BoardUnreadable
     found: dict[str, Destination] = {}
-    for service in services or []:
+    for service in services:
         for place in _places(service):
             seen = found.get(place["crs"])
             found[place["crs"]] = Destination(
@@ -82,6 +75,17 @@ def board_destinations(
     return list(found.values())
 
 
+def _once_each(group: list[Destination]) -> list[Destination]:
+    """The group with each CRS kept at its first place only."""
+    first: dict[str, Destination] = {}
+    for item in group:
+        first.setdefault(item.crs, item)
+    return list(first.values())
+
+
+MAX_LISTED_MATCHES = 20  # more is a long scroll: ask for more of the name
+
+
 def _typed_group(
     console: Console, side: str, stations: list[RailStation]
 ) -> list[Destination]:
@@ -90,21 +94,25 @@ def _typed_group(
     while name := console.ask(f"Direction {side} station name: ").strip():
         matches: dict[str, Destination] = {}
         for station in stations:
-            short = station.name.removesuffix(" Rail Station")
+            if not station.is_usable:
+                continue
+            short = station.short_name
             if name.lower() in short.lower():
                 matches.setdefault(station.crs, Destination(station.crs, short, 0))
         found = list(matches.values())
         if not found:
             console.say(f"No rail station matches '{name}'.")
+        elif len(found) > MAX_LISTED_MATCHES:
+            console.say(f"{len(found)} stations match '{name}': type more of the name.")
         elif len(found) == 1:
             group.append(found[0])
         else:
             for number, match in enumerate(found, start=1):
-                console.say(f"{number:>4}. {match.name} ({match.crs})")
+                console.say(numbered(number, f"{match.name} ({match.crs})"))
             index = pick_number(console, "Station number: ", len(found))
             if index is not None:
                 group.append(found[index])
-    return group
+    return _once_each(group)
 
 
 def _ask_numbers(
@@ -116,14 +124,13 @@ def _ask_numbers(
         return []
     answer = [part.strip() for part in console.ask(prompt).split(",")]
     answer = [part for part in answer if part]
-    if not all(
-        part.isdigit() and 1 <= int(part) <= len(destinations) for part in answer
-    ):
+    indexes = [number_in_range(part, len(destinations)) for part in answer]
+    if None in indexes:
         console.say(
             f"Enter numbers from 1 to {len(destinations)}, separated by commas."
         )
         return None
-    return [destinations[int(part) - 1] for part in answer]
+    return _once_each([destinations[index] for index in indexes if index is not None])
 
 
 def _ask_group(
@@ -136,7 +143,10 @@ def _ask_group(
     """Ask until none of the chosen destinations is already in the other direction.
     An empty board, or a blank answer, falls back to typed station names."""
     while True:
-        prompt = f"Direction {side} destinations (numbers, e.g. 1,3): "
+        prompt = (
+            f"Direction {side} destinations (numbers, e.g. 1,3; "
+            "blank to type names): "
+        )
         group = _ask_numbers(console, prompt, destinations)
         if group is None:
             continue
@@ -144,7 +154,8 @@ def _ask_group(
         if not group:
             console.say(f"Direction {side} needs at least one station.")
             continue
-        refused = [item for item in group if item in taken]
+        taken_crs = {item.crs for item in taken}
+        refused = [item for item in group if item.crs in taken_crs]
         if not refused:
             return group
         console.say(f"{refused[0].name} is already in direction A.")
@@ -154,6 +165,10 @@ def ask_directions(
     console: Console, destinations: list[Destination], stations: list[RailStation]
 ) -> list[dict[str, Any]]:
     """Ask which destinations go in each direction, and each one's label."""
+    if not destinations:
+        console.say(
+            "The board has no trains now: type station names for each direction."
+        )
     first = _ask_group(console, "A", destinations, [], stations)
     second = _ask_group(console, "B", destinations, first, stations)
     directions = []

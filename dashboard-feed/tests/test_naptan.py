@@ -1,6 +1,7 @@
 import math
 
 import httpx
+import pytest
 from conftest import recorded_naptan
 
 from dashboard_feed.naptan import RailStation, rail_stations
@@ -36,3 +37,37 @@ def test_a_latitude_that_is_not_a_number_reads_as_nan() -> None:
     # Then Birch Lane's latitude is NaN and its longitude is kept
     assert math.isnan(birch_lane.latitude)
     assert birch_lane.longitude == 2.01
+
+
+@pytest.mark.parametrize(
+    ("latitude", "longitude", "nan_latitude", "nan_longitude"),
+    [
+        ("inf", "2.0", True, False),
+        ("1e999", "2.0", True, False),
+        ("-91", "2.0", True, False),
+        ("53.0", "500", False, True),
+    ],
+    ids=["inf", "overflow", "latitude out of range", "longitude out of range"],
+)
+def test_a_coordinate_that_is_not_on_earth_reads_as_nan(
+    latitude: str, longitude: str, nan_latitude: bool, nan_longitude: bool
+) -> None:
+    # Given NaPTAN gives a station a coordinate that is infinite or out of range
+    body = (
+        '<NaPTAN xmlns="http://www.naptan.org.uk/"><StopPoints>'
+        '<StopPoint Status="active"><Place><Location><Translation>'
+        f"<Longitude>{longitude}</Longitude><Latitude>{latitude}</Latitude>"
+        "</Translation></Location></Place><StopClassification><OffStreet><Rail>"
+        "<AnnotatedRailRef><CrsRef>ZZX</CrsRef>"
+        "<StationName>Odd Rail Station</StationName></AnnotatedRailRef>"
+        "</Rail></OffStreet></StopClassification></StopPoint></StopPoints></NaPTAN>"
+    ).encode()
+
+    # When Setup reads it
+    (station,) = rail_stations(
+        httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+    )
+
+    # Then the bad coordinate reads as NaN and the good one is kept
+    assert math.isnan(station.latitude) == nan_latitude
+    assert math.isnan(station.longitude) == nan_longitude

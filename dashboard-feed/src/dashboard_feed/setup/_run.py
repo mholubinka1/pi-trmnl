@@ -1,8 +1,10 @@
-"""Ask for a postcode, look it up and write config.yml."""
+"""Ask for a postcode, pick nearby rail stations and their directions, and write
+config.yml."""
 
 import asyncio
 from pathlib import Path
 from typing import Any, cast
+from xml.etree.ElementTree import ParseError  # nosec B405
 
 import httpx
 
@@ -14,6 +16,7 @@ from dashboard_feed.postcode import (
     PostcodeNotFound,
     lookup_postcode,
 )
+from dashboard_feed.rail import BOARD_DEADLINE_SECONDS
 from dashboard_feed.setup._console import Console, SetupCancelled
 from dashboard_feed.setup._directions import (
     BoardUnreadable,
@@ -21,9 +24,15 @@ from dashboard_feed.setup._directions import (
     board_destinations,
 )
 from dashboard_feed.setup._keys import read_keys
-from dashboard_feed.setup._nearby import NearbyStation, nearby_stations
-from dashboard_feed.setup._picker import pick_number
+from dashboard_feed.setup._nearby import (
+    NEARBY_METRES,
+    NearbyStation,
+    nearby_stations,
+)
+from dashboard_feed.setup._picker import numbered, pick_number
 from dashboard_feed.setup._writer import write_config
+
+_RDM = "Rail Data Marketplace"
 
 
 async def _locate(
@@ -75,10 +84,10 @@ def _say_failed(console: Console, service: str, error: httpx.HTTPError) -> None:
     if (
         isinstance(error, httpx.HTTPStatusError)
         and error.response.status_code in {401, 403}
-        and service == "Rail Data Marketplace"
+        and service == _RDM
     ):
         console.say(
-            f"Rail Data Marketplace rejected rail.api_key (HTTP "
+            f"{_RDM} rejected rail.api_key (HTTP "
             f"{error.response.status_code}); nothing written"
         )
         return
@@ -97,46 +106,70 @@ def _pick_boards(
     """List the nearby stations and build a board for each the user picks, up to
     MAX_BOARDS; None when a board cannot be read."""
     for number, station in enumerate(nearby, start=1):
-        console.say(f"{number:>4}. {station.name} ({station.crs}) {station.metres} m")
+        console.say(
+            numbered(number, f"{station.name} ({station.crs}) {station.metres} m")
+        )
     if not nearby:
-        console.say("No active rail station within 1.5 km.")
+        console.say(f"No active rail station within {NEARBY_METRES / 1000:g} km.")
     boards: list[dict[str, Any]] = []
-    while nearby:
-        if len(boards) == MAX_BOARDS:
-            console.say(f"The screen fits no more than {MAX_BOARDS} stations.")
-            break
-        index = pick_number(
-            console, "Station number to add, blank when done: ", len(nearby)
-        )
-        if index is None:
-            break
-        try:
-            with httpx.Client(transport=transport) as client:
+    added: set[str] = set()
+    with httpx.Client(transport=transport, timeout=BOARD_DEADLINE_SECONDS) as client:
+        while nearby:
+            if len(boards) == MAX_BOARDS:
+                console.say(f"The screen fits no more than {MAX_BOARDS} stations.")
+                break
+            index = pick_number(
+                console, "Station number to add, blank when done: ", len(nearby)
+            )
+            if index is None:
+                break
+            picked = nearby[index]
+            if picked.crs in added:
+                console.say(f"{picked.name} is already added.")
+                continue
+            try:
                 destinations = board_destinations(
-                    client, config["rail"]["api_key"], nearby[index].crs
+                    client, config["rail"]["api_key"], picked.crs
                 )
-        except httpx.HTTPError as error:
-            _say_failed(console, "Rail Data Marketplace", error)
-            return None
-        except BoardUnreadable:
-            console.say(
-                "Rail Data Marketplace returned a board setup cannot read; "
-                "nothing written"
+            except httpx.HTTPError as error:
+                _say_failed(console, _RDM, error)
+                return None
+            except BoardUnreadable:
+                console.say(
+                    f"{_RDM} returned a board setup cannot read; nothing written"
+                )
+                return None
+            for number, destination in enumerate(destinations, start=1):
+                console.say(
+                    numbered(
+                        number,
+                        f"{destination.name} ({destination.crs}) "
+                        f"x{destination.trains}",
+                    )
+                )
+            added.add(picked.crs)
+            boards.append(
+                {
+                    "name": picked.name,
+                    "crs": picked.crs,
+                    "directions": ask_directions(console, destinations, stations),
+                }
             )
-            return None
-        for number, destination in enumerate(destinations, start=1):
-            console.say(
-                f"{number:>4}. {destination.name} ({destination.crs}) "
-                f"x{destination.trains}"
-            )
-        boards.append(
-            {
-                "name": nearby[index].name,
-                "crs": nearby[index].crs,
-                "directions": ask_directions(console, destinations, stations),
-            }
-        )
     return boards
+
+
+def _read_stations(
+    transport: httpx.BaseTransport | None, console: Console
+) -> list[RailStation] | None:
+    """Every rail station in NaPTAN; None, having said why, when it cannot be read."""
+    console.say("Downloading NaPTAN rail stations (about 27 MB)...")
+    try:
+        return list(rail_stations(transport))
+    except httpx.HTTPError as error:
+        _say_failed(console, "NaPTAN", error)
+    except ParseError:
+        console.say("NaPTAN returned a file setup cannot read; nothing written")
+    return None
 
 
 def _setup(
@@ -155,19 +188,17 @@ def _setup(
     location = _ask_for_home(transport, console)
     if location is None:
         return 1
-    console.say("Downloading NaPTAN rail stations (about 27 MB)...")
-    try:
-        stations = list(rail_stations(transport))
-    except httpx.HTTPError as error:
-        _say_failed(console, "NaPTAN", error)
+    stations = _read_stations(transport, console)
+    if stations is None:
         return 1
     nearby = nearby_stations(stations, location.coordinates)
     boards = _pick_boards(config, nearby, stations, transport, console)
     if boards is None:
         return 1
     backup = write_config(config_file, config, location.postcode, boards)
+    absent = "stations, bus or tram stops" if not boards else "bus or tram stops"
     console.say(
         f"Wrote {config_file}, keeping the previous file as {backup}. "
-        "It has no bus or tram stops yet: add them by hand (see the README)."
+        f"It has no {absent} yet: add them by hand (see the README)."
     )
     return 0
