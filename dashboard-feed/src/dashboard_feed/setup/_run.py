@@ -4,9 +4,10 @@ config.yml."""
 import asyncio
 from pathlib import Path
 from typing import Any, cast
-from xml.etree.ElementTree import ParseError  # nosec B405
 
 import httpx
+from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import ParseError
 
 from dashboard_feed.config import MAX_BOARDS, normalise_postcode
 from dashboard_feed.naptan import RailStation, rail_stations
@@ -167,7 +168,7 @@ def _read_stations(
         return list(rail_stations(transport))
     except httpx.HTTPError as error:
         _say_failed(console, "NaPTAN", error)
-    except ParseError:
+    except (ParseError, DefusedXmlException):
         console.say("NaPTAN returned a file setup cannot read; nothing written")
     return None
 

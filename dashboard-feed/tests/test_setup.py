@@ -974,15 +974,23 @@ def test_setup_matches_typed_names_only_to_active_stations_with_a_crs(
     assert [d["destinations"] for d in directions] == [["ZZH"], ["ZZF"]]
 
 
+@pytest.mark.parametrize(
+    "body",
+    [
+        b"<NaPTAN><broken",
+        b'<!DOCTYPE NaPTAN [<!ENTITY x "y">]><NaPTAN>&x;</NaPTAN>',
+    ],
+    ids=["garbled", "entity declaration"],
+)
 def test_setup_stops_when_naptan_returns_a_file_it_cannot_read(
-    tmp_path: Path,
+    tmp_path: Path, body: bytes
 ) -> None:
-    # Given NaPTAN answers with a garbled file
+    # Given NaPTAN answers with a file it cannot read
     config_file = keys_only_config(tmp_path)
 
     def upstream(request: httpx.Request) -> httpx.Response:
         if request.url.host == "naptan.api.dft.gov.uk":
-            return httpx.Response(200, content=b"<NaPTAN><broken")
+            return httpx.Response(200, content=body)
         return upstream_services(request)
 
     # When setup downloads it
