@@ -551,15 +551,6 @@ def test_setup_names_the_backup_it_made_beside_a_custom_config_file(
     assert str(tmp_path / "home.yml.bak") in console.lines[-1]
 
 
-def printed(console: ScriptedConsole) -> list[list[str]]:
-    """The numbered lines setup printed, without their numbers, split into words."""
-    return [
-        line.split(".", 1)[1].split()
-        for line in console.lines
-        if line.lstrip().split(".", 1)[0].isdigit()
-    ]
-
-
 def station_lists(console: ScriptedConsole) -> list[list[str]]:
     """Every nearby-station list setup showed, in order."""
     return [items for items in console.lists if items and items[-1] == "Done"]

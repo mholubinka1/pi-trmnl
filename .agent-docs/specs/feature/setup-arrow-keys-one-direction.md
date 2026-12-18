@@ -104,8 +104,9 @@ checkout's `config.yml`, ready to copy to the Pi. It also still runs in the imag
   board's `/dashboard.json` validates against the schema and has exactly one direction, both when available and
   when unavailable.
 - **Config seam**: `get_settings` accepts one or two directions and refuses zero, three, or a destination in both.
-- questionary's drawing and key handling are not unit-tested: `StdioConsole`'s two methods are a thin adapter,
-  checked by hand once in a terminal and once with `docker run -it`.
+- `StdioConsole`'s two methods are a thin adapter over questionary. Their key handling (arrows, Space, Enter, Ctrl-C)
+  is tested by sending keystrokes to the real prompts through prompt_toolkit's pipe input. Drawing is checked by hand
+  in a terminal, and with `docker run -it` on the Pi.
 - Prior art: `tests/test_setup.py` (`ScriptedConsole`, `upstream_services`), `tests/test_rail_boards.py` (schema
   validation), `tests/test_config.py`.
 

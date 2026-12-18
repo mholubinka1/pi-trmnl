@@ -18,6 +18,7 @@ dashboard-feed = "dashboard_feed.__main__:main"
 dev = [
     "jsonschema>=4.25,<5.0",
     "pre-commit>=4.7,<5.0",
+    "prompt-toolkit>=3.0,<4.0",
     "pylint>=4.2,<5.0",
     "pytest>=9.2,<10.0",
     "pytest-cov>=7.1,<8.0",
