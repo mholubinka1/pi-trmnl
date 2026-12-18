@@ -9,9 +9,10 @@ import httpx
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import ParseError
 
-from dashboard_feed.config import MAX_BOARDS, normalise_postcode
+from dashboard_feed.config import MAX_BOARDS, MAX_BUS_STOPS, normalise_postcode
 from dashboard_feed.naptan import RailStation, rail_stations
 from dashboard_feed.postcode import (
+    Coordinates,
     PostcodeLocation,
     PostcodeLookupError,
     PostcodeNotFound,
@@ -27,13 +28,18 @@ from dashboard_feed.setup._directions import (
 from dashboard_feed.setup._keys import read_keys
 from dashboard_feed.setup._nearby import (
     NEARBY_METRES,
+    STOP_RADIUS_METRES,
     NearbyStation,
+    StopsUnreadable,
     nearby_stations,
+    nearby_stops,
 )
 from dashboard_feed.setup._writer import write_config
 
 DONE = "Done"
 _RDM = "Rail Data Marketplace"
+_TFL = "TfL"
+_KEY_NAMES = {_RDM: "rail.api_key", _TFL: "tfl.app_key"}
 
 
 async def _locate(
@@ -79,22 +85,27 @@ def _ask_for_home(
             return None
 
 
-def _say_failed(console: Console, service: str, error: httpx.HTTPError) -> None:
-    """Say which service failed and why, in one line. A rejected rail key
-    is named; the key itself is never shown."""
+def _say_failed(
+    console: Console,
+    service: str,
+    error: httpx.HTTPError,
+    outcome: str = "nothing written",
+) -> None:
+    """Say which service failed and why, in one line, ending in what became of
+    setup. A rejected key is named; the key itself is never shown."""
+    key = _KEY_NAMES.get(service)
     if (
-        isinstance(error, httpx.HTTPStatusError)
+        key
+        and isinstance(error, httpx.HTTPStatusError)
         and error.response.status_code in {401, 403}
-        and service == _RDM
     ):
         console.say(
-            f"{_RDM} rejected rail.api_key (HTTP "
-            f"{error.response.status_code}); nothing written"
+            f"{service} rejected {key} (HTTP {error.response.status_code}); {outcome}"
         )
         return
     # str(error) of a status error spans two lines and a timeout's is empty.
     reason = next(iter(str(error).splitlines()), "") or type(error).__name__
-    console.say(f"{service} request failed: {reason}; nothing written")
+    console.say(f"{service} request failed: {reason}; {outcome}")
 
 
 def _pick_boards(
@@ -145,6 +156,48 @@ def _pick_boards(
     return boards
 
 
+def _pick_stops(
+    config: dict[str, Any],
+    home: Coordinates,
+    transport: httpx.BaseTransport | None,
+    console: Console,
+) -> list[dict[str, str]]:
+    """List the bus and tram stops near home and return those the user picks, up to
+    MAX_BUS_STOPS, in pick order."""
+    try:
+        with httpx.Client(
+            transport=transport, timeout=BOARD_DEADLINE_SECONDS
+        ) as client:
+            remaining = nearby_stops(client, config["tfl"]["app_key"], home)
+    except httpx.HTTPError as error:
+        _say_failed(console, _TFL, error, "no bus or tram stops added")
+        return []
+    except StopsUnreadable:
+        console.say(
+            f"{_TFL} returned a response setup cannot read; "
+            "no bus or tram stops added"
+        )
+        return []
+    if not remaining:
+        console.say(
+            f"No bus or tram stop within {STOP_RADIUS_METRES / 1000:g} km: "
+            "bus and tram boards need TfL, which covers London only."
+        )
+    picked: list[dict[str, str]] = []
+    while remaining:
+        if len(picked) == MAX_BUS_STOPS:
+            console.say(
+                f"The screen fits no more than {MAX_BUS_STOPS} bus or tram stops."
+            )
+            break
+        labels = [stop.label for stop in remaining]
+        index = console.choose("Stop to add", [*labels, DONE])
+        if index == len(remaining):
+            break
+        picked.append({"naptan_id": remaining.pop(index).naptan_id})
+    return picked
+
+
 def _read_stations(
     transport: httpx.BaseTransport | None, console: Console
 ) -> list[RailStation] | None:
@@ -182,10 +235,17 @@ def _setup(
     boards = _pick_boards(config, nearby, stations, transport, console)
     if boards is None:
         return 1
-    backup = write_config(config_file, config, location.postcode, boards)
-    absent = "stations, bus or tram stops" if not boards else "bus or tram stops"
-    console.say(
-        f"Wrote {config_file}, keeping the previous file as {backup}. "
-        f"It has no {absent} yet: add them by hand (see the README)."
-    )
+    stops = _pick_stops(config, location.coordinates, transport, console)
+    backup = write_config(config_file, config, location.postcode, boards, stops)
+    absent = [
+        name
+        for name, picked in (("stations", boards), ("bus or tram stops", stops))
+        if not picked
+    ]
+    wrote = f"Wrote {config_file}, keeping the previous file as {backup}."
+    if absent:
+        wrote += (
+            f" It has no {', '.join(absent)} yet: add them by hand (see the README)."
+        )
+    console.say(wrote)
     return 0

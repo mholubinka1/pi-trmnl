@@ -188,11 +188,15 @@ keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`, in a terminal
    a name matches several stations, pick one from the list or pick **None of these** and type again. Then it does the
    same for direction B, leaving out A's destinations. Tick **No direction B** for a station you only travel from one
    way, or leave B's names blank when there is no list. Last, it asks for each direction's label.
-4. Rewrites `config.yml` with the keys kept, the stations, the default schedule, a 5-day forecast and
+4. Asks TfL for the bus and tram stops within 1 km and lists them nearest first, with each one's name, stop letter,
+   direction, routes and distance. Type a route number or part of a name to narrow the list, press Enter to add a
+   stop, and pick **Done** to finish. It stops at 6. Outside London there are none. If TfL fails, setup says why and
+   still writes the rail stations.
+5. Rewrites `config.yml` with the keys kept, the stations, the stops, the default schedule, a 5-day forecast and
    `Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored).
 
-Setup needs an interactive terminal: it stops before asking anything if it isn't in one. It writes no bus or tram
-stops yet: add those by hand (see [Find stop and station ids](#find-stop-and-station-ids)), in this shape:
+Setup needs an interactive terminal: it stops before asking anything if it isn't in one. To add stops or stations by
+hand (see [Find stop and station ids](#find-stop-and-station-ids)), use this shape:
 
 ```yaml
 boards:

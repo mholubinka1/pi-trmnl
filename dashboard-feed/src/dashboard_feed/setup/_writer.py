@@ -34,6 +34,7 @@ def write_config(
     keys: dict[str, Any],
     postcode: str,
     boards: list[dict[str, Any]],
+    bus_stops: list[dict[str, str]],
 ) -> Path:
     """Validate and write a complete config from the keys and a postcode, keeping
     the previous file beside it with .bak appended; return the backup's path."""
@@ -46,7 +47,7 @@ def write_config(
             "refresh_seconds": 60,
         },
         "boards": boards,
-        "bus_stops": [],
+        "bus_stops": bus_stops,
         "weather": {"postcode": postcode, "days": 5},
         "timezone": "Europe/London",
     }

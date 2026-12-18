@@ -4,10 +4,14 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from math import asin, cos, radians, sin, sqrt
 
+import httpx
+
 from dashboard_feed.naptan import RailStation
 from dashboard_feed.postcode import Coordinates
+from dashboard_feed.stoppoints import TFL_API, bus_and_tram_stops, towards
 
 NEARBY_METRES = 1500
+STOP_RADIUS_METRES = 1000
 _EARTH_RADIUS_METRES = 6_371_000
 
 
@@ -52,3 +56,79 @@ def nearby_stations(
             nearest.items(), key=lambda item: item[1][0]
         )
     ]
+
+
+@dataclass(frozen=True)
+class NearbyStop:
+    """A bus or tram stop near the home postcode."""
+
+    naptan_id: str
+    name: str
+    letter: str
+    towards: str
+    routes: tuple[str, ...]
+    metres: int
+
+    @property
+    def label(self) -> str:
+        """The stop as one list item."""
+        head = self.name + (f" ({self.letter})" if self.letter else "")
+        if self.towards:
+            head += f" towards {self.towards}"
+        return f"{head}; routes {', '.join(self.routes)}; {self.metres} m"
+
+
+class StopsUnreadable(Exception):
+    """TfL answered with stops of a shape setup does not know."""
+
+
+def _text(value: object) -> str:
+    """The value, which TfL gives as text; a TypeError when it is not."""
+    if not isinstance(value, str):
+        raise TypeError(f"expected text, got {type(value).__name__}")
+    return value
+
+
+def nearby_stops(
+    client: httpx.Client, app_key: str, home: Coordinates
+) -> list[NearbyStop]:
+    """Bus and tram stops with a line within STOP_RADIUS_METRES of home, nearest
+    first, from one TfL request."""
+    response = client.get(
+        f"{TFL_API}/StopPoint",
+        params={
+            "lat": home.latitude,
+            "lon": home.longitude,
+            "radius": STOP_RADIUS_METRES,
+            "stopTypes": "NaptanPublicBusCoachTram,NaptanMetroStation",
+            "modes": "bus,tram",
+        },
+        headers={"app_key": app_key},
+    )
+    response.raise_for_status()
+    try:
+        points = response.json()["stopPoints"]
+        if not all(
+            isinstance(p, dict) and isinstance(p["naptanId"], str) for p in points
+        ):
+            raise StopsUnreadable
+        found = [
+            stop
+            for point in points
+            for stop in bus_and_tram_stops(point)
+            if stop.get("lines")
+        ]
+        found.sort(key=lambda stop: stop.get("distance", 0))
+        return [
+            NearbyStop(
+                stop["naptanId"],
+                _text(stop["commonName"]),
+                stop.get("stopLetter", ""),
+                towards(stop),
+                tuple(_text(line["name"]) for line in stop["lines"]),
+                round(stop.get("distance", 0)),
+            )
+            for stop in found
+        ]
+    except ValueError, KeyError, TypeError, AttributeError:
+        raise StopsUnreadable from None

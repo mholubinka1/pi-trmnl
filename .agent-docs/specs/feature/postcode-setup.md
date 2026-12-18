@@ -77,17 +77,20 @@ config folder, Docker volumes, and starting the stack.
 
 ### Setup: bus and tram stops
 
-21. As a user, I want the bus and tram stops within 1 km listed nearest first, each showing its name, stop
-    letter, the direction it serves ("towards"), its routes and its distance in metres, 10 at a time, so that I
-    can recognise the stop I use.
+21. As a user, I want the bus and tram stops within 1 km in one arrow-key list after the rail stations, nearest
+    first, each showing its name, stop letter, the direction it serves ("towards"), its routes and its distance
+    in metres, so that I can recognise the stop I use.
 22. As a user, I want to narrow the list by typing a route (such as a bus number) or part of a stop name, so
     that I find my stop among dozens.
-23. As a user, I want to pick stops by number until I say I am done or reach 6, so that the screen and call
+23. As a user, I want to pick stops one at a time until I choose Done or reach 6, so that the screen and call
     budget are respected.
 24. As a user, I want a tram stop picked once, the feed splitting it into its two directions as it does today,
     so that I do not have to know which platform is which.
 25. As a user outside London, I want Setup to say that bus and tram boards need TfL, which covers London only,
-    then skip to rail and write no bus stops, so that I still get a working rail-only config.
+    and write no bus stops, so that I still get a working rail-only config.
+26. As a user whose TfL key is rejected or whose TfL call fails, I want Setup to say why (naming `tfl.app_key`
+    when it is rejected) and still write my rail boards with no bus stops, so that the rail answers I gave are
+    not lost.
 
 ### Setup: rail stations and directions
 
@@ -152,8 +155,10 @@ config folder, Docker volumes, and starting the stack.
     from the lookup module into a shared iterator yielding CRS, name, latitude, longitude and status, used by
     both find-station and Setup. It keeps active stations with a CRS within 1.5 km by haversine distance, one
     entry per CRS (the nearest), sorted nearest first. A progress line is printed before the 27 MB download.
-  - **picker**: a paged numbered list (10 per page) with commands for next page, filter by text (matches a route
-    or the name, case insensitive), pick by number and done. It stops at the cap with a message.
+  - **picker**: the console's arrow-key list, nearest first with Done last, picked one at a time until Done
+    or the cap, which it announces. Typing filters the list (questionary's search filter, on for every
+    pick-one list; the short destination tick lists stay unfiltered): it matches a route or the name, case
+    insensitive. Revised for #44 after setup moved to arrow-key lists.
   - **directions**: one Rail Data Marketplace board call per picked station, using the rail module's board URL,
     header and 25-row limit. It groups services by final destination CRS with a count, and the user assigns each
     to A, B or neither. Labels default to "Towards `<name of the first destination assigned>`". The typed
@@ -166,8 +171,9 @@ config folder, Docker volumes, and starting the stack.
     `config.yml`.
 - **Failures in Setup**: any `httpx.HTTPError` stops Setup with the service name (postcodes.io, TfL, NaPTAN,
   Rail Data Marketplace) and a one-line reason, as find-stop does today. 401 and 403 from TfL or Rail Data
-  Marketplace say which key was rejected. A cancellation prints "Setup cancelled; nothing written". All of these
-  exit non-zero and write nothing.
+  Marketplace say which key was rejected. The exception is TfL in the bus and tram step (#44): its failure is
+  said, then the rail boards are written with no bus stops and Setup exits 0. A cancellation prints "Setup
+  cancelled; nothing written". All of the others exit non-zero and write nothing.
 - **Template and ignore rules**: `config.yml.template` keeps only `tfl.app_key` and `rail.api_key` placeholders,
   with comments saying to run Setup next. `.gitignore` gains `config.yml.bak`.
 - **README**: a generic install section replaces the Pi-specific first-time steps. It covers prerequisites,

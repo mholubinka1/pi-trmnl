@@ -26,12 +26,14 @@ class Console(Protocol):
         """Tick any items in an arrow-key list; return their indexes in list order."""
 
 
-def _ask_list(factory: Callable[..., Any], prompt: str, items: list[str]) -> Any:
+def _ask_list(
+    factory: Callable[..., Any], prompt: str, items: list[str], **options: Any
+) -> Any:
     """Run a questionary list prompt over the items, valued by index; Ctrl-C and the
     end of input cancel setup."""
     choices = [questionary.Choice(item, value=i) for i, item in enumerate(items)]
     try:
-        return factory(prompt, choices=choices).unsafe_ask()
+        return factory(prompt, choices=choices, **options).unsafe_ask()
     except EOFError, KeyboardInterrupt:
         raise SetupCancelled from None
 
@@ -51,8 +53,18 @@ class StdioConsole:
         print(line)
 
     def choose(self, prompt: str, items: list[str]) -> int:
-        """Pick one item with the arrow keys; Ctrl-C cancels setup."""
-        return int(_ask_list(questionary.select, prompt, items))
+        """Pick one item with the arrow keys, or type to narrow the list; Ctrl-C
+        cancels setup."""
+        # The search filter needs the j/k keys off: they are letters to type.
+        return int(
+            _ask_list(
+                questionary.select,
+                prompt,
+                items,
+                use_search_filter=True,
+                use_jk_keys=False,
+            )
+        )
 
     def tick(self, prompt: str, items: list[str]) -> list[int]:
         """Tick items with Space; Ctrl-C cancels setup."""

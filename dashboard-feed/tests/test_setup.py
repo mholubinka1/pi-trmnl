@@ -38,6 +38,7 @@ class ScriptedConsole:
         self.questions: list[str] = []
         self.lines: list[str] = []
         self.lists: list[list[str]] = []
+        self.list_prompts: list[str] = []
 
     def _next(self) -> Answer:
         if not self.answers:
@@ -60,6 +61,7 @@ class ScriptedConsole:
     def choose(self, prompt: str, items: list[str]) -> int:
         self.questions.append(prompt)
         self.lists.append(list(items))
+        self.list_prompts.append(prompt)
         answer = self._next()
         assert isinstance(answer, str), f"{prompt!r} picks one item: {answer}"
         return self._item(answer, prompt, items)
@@ -67,6 +69,7 @@ class ScriptedConsole:
     def tick(self, prompt: str, items: list[str]) -> list[int]:
         self.questions.append(prompt)
         self.lists.append(list(items))
+        self.list_prompts.append(prompt)
         answer = self._next()
         assert isinstance(answer, list), f"{prompt!r} ticks a list: {answer!r}"
         return sorted(self._item(start, prompt, items) for start in answer)
@@ -106,7 +109,10 @@ def rail_data_marketplace(request: httpx.Request) -> httpx.Response:
 
 
 def upstream_services(request: httpx.Request) -> httpx.Response:
-    """Serve postcodes.io, NaPTAN and Rail Data Marketplace."""
+    """Serve postcodes.io, NaPTAN, Rail Data Marketplace, and TfL with no bus or tram
+    stop near anywhere."""
+    if request.url.host == "api.tfl.gov.uk":
+        return httpx.Response(200, json={"stopPoints": []})
     if request.url.host == "naptan.api.dft.gov.uk":
         return recorded_naptan(request)
     if request.url.host == "api1.raildata.org.uk":
@@ -553,7 +559,11 @@ def test_setup_names_the_backup_it_made_beside_a_custom_config_file(
 
 def station_lists(console: ScriptedConsole) -> list[list[str]]:
     """Every nearby-station list setup showed, in order."""
-    return [items for items in console.lists if items and items[-1] == "Done"]
+    return [
+        items
+        for prompt, items in zip(console.list_prompts, console.lists)
+        if prompt == "Station to add"
+    ]
 
 
 def test_setup_lists_the_active_rail_stations_within_1_5_km_nearest_first(
@@ -1318,3 +1328,366 @@ def test_setup_asks_for_more_of_a_name_that_matches_over_20_stations(
     assert not any("Ash U" in line for line in console.lines)
     directions = written_boards(config_file)[0]["directions"]
     assert [d["destinations"] for d in directions] == [["ZAC"], ["ZAD"]]
+
+
+def tfl_stop(
+    naptan_id: str,
+    name: str,
+    metres: float,
+    lines: tuple[str, ...],
+    *,
+    letter: str | None = None,
+    towards: str | None = None,
+    stop_type: str = "NaptanPublicBusCoachTram",
+    modes: tuple[str, ...] = ("bus",),
+) -> dict[str, object]:
+    """One stop as TfL's StopPoint radius search returns it."""
+    stop: dict[str, object] = {
+        "naptanId": naptan_id,
+        "commonName": name,
+        "stopType": stop_type,
+        "modes": list(modes),
+        "distance": metres,
+        "lines": [{"id": line.lower(), "name": line} for line in lines],
+        "additionalProperties": (
+            [{"category": "Direction", "key": "Towards", "value": towards}]
+            if towards
+            else []
+        ),
+        "children": [],
+    }
+    if letter:
+        stop["stopLetter"] = letter
+    return stop
+
+
+def tfl_near_home(
+    *stops: dict[str, object],
+) -> Callable[[httpx.Request], httpx.Response]:
+    """The usual upstream services, with TfL finding these stops near home."""
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.tfl.gov.uk":
+            return httpx.Response(200, json={"stopPoints": list(stops)})
+        return upstream_services(request)
+
+    return upstream
+
+
+def stop_lists(console: ScriptedConsole) -> list[list[str]]:
+    """Every bus and tram stop list setup showed, in order."""
+    return [
+        items
+        for prompt, items in zip(console.list_prompts, console.lists)
+        if prompt == "Stop to add"
+    ]
+
+
+def test_setup_lists_the_bus_and_tram_stops_near_home_nearest_first_after_rail(
+    tmp_path: Path,
+) -> None:
+    # Given TfL finds two bus stops near home, the further one first
+    config_file = keys_only_config(tmp_path)
+    upstream = tfl_near_home(
+        tfl_stop(
+            "490000000902M", "Beech Lane", 150.4, ("5",), letter="M", towards="Downtown"
+        ),
+        tfl_stop(
+            "490000000901K",
+            "Alder Road",
+            79.6,
+            ("12", "73"),
+            letter="K",
+            towards="Uptown",
+        ),
+    )
+
+    # When the user adds no station and reaches bus and tram
+    console = ScriptedConsole("ZZ2 2ZZ", "Done", "Done")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then, after the station list, one list shows the stops nearest first, each
+    # with its name, stop letter, towards, routes and metres, and Done last
+    assert exit_code == 0
+    assert console.list_prompts == ["Station to add", "Stop to add"]
+    assert stop_lists(console) == [
+        [
+            "Alder Road (K) towards Uptown; routes 12, 73; 80 m",
+            "Beech Lane (M) towards Downtown; routes 5; 150 m",
+            "Done",
+        ]
+    ]
+
+
+ALDER_ROAD = tfl_stop(
+    "490000000901K", "Alder Road", 79.6, ("12", "73"), letter="K", towards="Uptown"
+)
+BEECH_LANE = tfl_stop(
+    "490000000902M", "Beech Lane", 150.4, ("5",), letter="M", towards="Downtown"
+)
+
+
+def written_stops(config_file: Path) -> list[str]:
+    written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    return [stop["naptan_id"] for stop in written["bus_stops"]]
+
+
+def test_setup_writes_the_picked_stops_in_pick_order(tmp_path: Path) -> None:
+    # Given TfL finds Alder Road and Beech Lane near home
+    config_file = keys_only_config(tmp_path)
+    upstream = tfl_near_home(ALDER_ROAD, BEECH_LANE)
+
+    # When the user picks Beech Lane, then Alder Road
+    console = ScriptedConsole("ZZ2 2ZZ", "Done", "Beech Lane", "Alder Road")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then each pick leaves the list, and bus_stops holds both in pick order
+    assert exit_code == 0
+    assert stop_lists(console)[1] == [
+        "Alder Road (K) towards Uptown; routes 12, 73; 80 m",
+        "Done",
+    ]
+    assert len(stop_lists(console)) == 2
+    assert written_stops(config_file) == ["490000000902M", "490000000901K"]
+
+
+def test_setup_stops_asking_for_stops_at_the_six_the_screen_fits(
+    tmp_path: Path,
+) -> None:
+    # Given TfL finds seven bus stops near home
+    config_file = keys_only_config(tmp_path)
+    upstream = tfl_near_home(
+        *(
+            tfl_stop(f"49000000091{n}A", f"Stop {n}", 100 + n, ("1",), letter="A")
+            for n in range(7)
+        )
+    )
+
+    # When the user picks six of them
+    console = ScriptedConsole("ZZ2 2ZZ", "Done", *(f"Stop {n}" for n in range(6)))
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then setup says the screen fits no more and asks no further, and writes the six
+    assert exit_code == 0
+    assert len(stop_lists(console)) == 6
+    assert "The screen fits no more than 6 bus or tram stops." in console.lines
+    assert written_stops(config_file) == [f"49000000091{n}A" for n in range(6)]
+
+
+def test_setup_writes_a_picked_tram_stop_as_its_one_940_id(tmp_path: Path) -> None:
+    # Given TfL finds a tram stop near home, with no stop letter or towards
+    config_file = keys_only_config(tmp_path)
+    upstream = tfl_near_home(
+        tfl_stop(
+            "940GZZEXTRAM",
+            "Example Tram Stop",
+            210.2,
+            ("Tram",),
+            stop_type="NaptanMetroStation",
+            modes=("tram",),
+        )
+    )
+
+    # When the user picks it
+    console = ScriptedConsole("ZZ2 2ZZ", "Done", "Example Tram Stop")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then it was listed by name, route and distance, and bus_stops holds its 940 id
+    assert exit_code == 0
+    assert stop_lists(console)[0][0] == "Example Tram Stop; routes Tram; 210 m"
+    assert written_stops(config_file) == ["940GZZEXTRAM"]
+
+
+def test_setup_leaves_out_stops_with_no_lines_and_other_modes(tmp_path: Path) -> None:
+    # Given TfL finds a bus stop with no lines and an Underground station beside
+    # Alder Road
+    config_file = keys_only_config(tmp_path)
+    upstream = tfl_near_home(
+        ALDER_ROAD,
+        tfl_stop("490000000903P", "Unused Stand", 40, (), letter="P"),
+        tfl_stop(
+            "940GZZEXTUBE",
+            "Example Underground",
+            60,
+            ("Example",),
+            stop_type="NaptanMetroStation",
+            modes=("tube",),
+        ),
+    )
+
+    # When setup lists the stops near home
+    console = ScriptedConsole("ZZ2 2ZZ", "Done", "Done")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then only Alder Road is listed
+    assert exit_code == 0
+    assert stop_lists(console) == [
+        ["Alder Road (K) towards Uptown; routes 12, 73; 80 m", "Done"]
+    ]
+
+
+def test_setup_with_no_stop_near_home_says_tfl_covers_london_only(
+    tmp_path: Path,
+) -> None:
+    # Given TfL finds no bus or tram stop near home
+    config_file = keys_only_config(tmp_path)
+
+    # When setup reaches bus and tram
+    console = ScriptedConsole("ZZ2 2ZZ", "Done")
+    exit_code = run_setup(config_file, console)
+
+    # Then it says bus and tram boards need TfL, which covers London only, lists
+    # nothing, and writes no stops
+    assert exit_code == 0
+    assert (
+        "No bus or tram stop within 1 km: bus and tram boards need TfL, "
+        "which covers London only." in console.lines
+    )
+    assert stop_lists(console) == []
+    assert written_stops(config_file) == []
+
+
+ALDER_GREEN_BOARD = ("Alder Green", ["Northgate"], ["Westerton"], "", "", "Done")
+
+
+def tfl_answering(
+    respond: Callable[[httpx.Request], httpx.Response],
+) -> Callable[[httpx.Request], httpx.Response]:
+    """The usual upstream services, with TfL answering as respond does."""
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.tfl.gov.uk":
+            return respond(request)
+        return upstream_services(request)
+
+    return upstream
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_setup_names_a_rejected_tfl_key_and_still_writes_the_rail_boards(
+    tmp_path: Path, status: int
+) -> None:
+    # Given the user has added Alder Green's board, and TfL rejects the app key
+    config_file = keys_only_config(tmp_path)
+    upstream = tfl_answering(lambda request: httpx.Response(status))
+
+    # When setup searches TfL for stops
+    console = ScriptedConsole("ZZ2 2ZZ", *ALDER_GREEN_BOARD)
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then it names tfl.app_key without showing it, writes the rail board with no
+    # stops, and exits 0
+    assert exit_code == 0
+    assert any(
+        f"TfL rejected tfl.app_key (HTTP {status})" in line for line in console.lines
+    )
+    assert "test-tfl-key" not in console.output
+    assert [board["crs"] for board in written_boards(config_file)] == ["ZZA"]
+    assert written_stops(config_file) == []
+
+
+def tfl_times_out(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadTimeout("timed out", request=request)
+
+
+@pytest.mark.parametrize(
+    "respond",
+    [
+        lambda request: httpx.Response(503),
+        tfl_times_out,
+        lambda request: httpx.Response(200, content=b"<html>busy</html>"),
+        lambda request: httpx.Response(200, json={"message": "unexpected"}),
+        lambda request: httpx.Response(200, json={"stopPoints": [{"naptanId": 1}]}),
+        lambda request: httpx.Response(
+            200, json={"stopPoints": [{**ALDER_ROAD, "commonName": None}]}
+        ),
+        lambda request: httpx.Response(
+            200,
+            json={"stopPoints": [{**ALDER_ROAD, "lines": [{"id": "x", "name": None}]}]},
+        ),
+    ],
+    ids=[
+        "503",
+        "timeout",
+        "not JSON",
+        "no stopPoints",
+        "unreadable stop",
+        "no name",
+        "a route with no name",
+    ],
+)
+def test_setup_says_why_tfl_failed_and_still_writes_the_rail_boards(
+    tmp_path: Path, respond: Callable[[httpx.Request], httpx.Response]
+) -> None:
+    # Given the user has added Alder Green's board, and TfL fails
+    config_file = keys_only_config(tmp_path)
+
+    # When setup searches TfL for stops
+    console = ScriptedConsole("ZZ2 2ZZ", *ALDER_GREEN_BOARD)
+    exit_code = run_setup(config_file, console, tfl_answering(respond))
+
+    # Then it says TfL failed on one line, writes the rail board with no stops, and
+    # exits 0
+    assert exit_code == 0
+    said = [line for line in console.lines if line.startswith("TfL ")]
+    assert len(said) == 1
+    assert said[0].endswith("; no bus or tram stops added")
+    assert "\n" not in said[0]
+    assert [board["crs"] for board in written_boards(config_file)] == ["ZZA"]
+    assert written_stops(config_file) == []
+
+
+def test_setup_asks_tfl_for_stops_within_1_km_of_the_postcode_with_the_app_key(
+    tmp_path: Path,
+) -> None:
+    # Given TfL records what it is asked
+    config_file = keys_only_config(tmp_path)
+    asked: list[httpx.Request] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        asked.append(request)
+        return httpx.Response(200, json={"stopPoints": []})
+
+    # When setup searches TfL for stops near ZZ2 2ZZ
+    console = ScriptedConsole("ZZ2 2ZZ", "Done")
+    run_setup(config_file, console, tfl_answering(respond))
+
+    # Then it made one request, for a 1000 m radius around the postcode's
+    # full-precision coordinates, for bus and tram, with the app key
+    assert len(asked) == 1
+    params = asked[0].url.params
+    assert asked[0].url.path == "/StopPoint"
+    assert (params["lat"], params["lon"], params["radius"]) == (
+        "53.0025",
+        "2.002",
+        "1000",
+    )
+    assert params["modes"] == "bus,tram"
+    assert asked[0].headers["app_key"] == "test-tfl-key"
+
+
+@pytest.mark.parametrize(
+    ("rail_answers", "closing_mentions"),
+    [(("Done",), "stations"), (ALDER_GREEN_BOARD, None)],
+    ids=["no station", "a station"],
+)
+def test_setup_no_longer_says_to_add_stops_by_hand_once_one_is_picked(
+    tmp_path: Path, rail_answers: tuple[Answer, ...], closing_mentions: str | None
+) -> None:
+    # Given TfL finds Alder Road near home
+    config_file = keys_only_config(tmp_path)
+
+    # When the user picks it, with or without a station
+    console = ScriptedConsole("ZZ2 2ZZ", *rail_answers, "Alder Road", "Done")
+    exit_code = run_setup(config_file, console, tfl_near_home(ALDER_ROAD, BEECH_LANE))
+
+    # Then the closing line says where setup wrote, and asks for stations by hand
+    # only when none was picked
+    assert exit_code == 0
+    closing = console.lines[-1]
+    assert str(config_file) in closing
+    assert "stops" not in closing
+    if closing_mentions:
+        assert closing_mentions in closing
+    else:
+        assert "by hand" not in closing
