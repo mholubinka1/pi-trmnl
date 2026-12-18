@@ -1598,8 +1598,23 @@ def tfl_times_out(request: httpx.Request) -> httpx.Response:
         lambda request: httpx.Response(200, content=b"<html>busy</html>"),
         lambda request: httpx.Response(200, json={"message": "unexpected"}),
         lambda request: httpx.Response(200, json={"stopPoints": [{"naptanId": 1}]}),
+        lambda request: httpx.Response(
+            200, json={"stopPoints": [{**ALDER_ROAD, "commonName": None}]}
+        ),
+        lambda request: httpx.Response(
+            200,
+            json={"stopPoints": [{**ALDER_ROAD, "lines": [{"id": "x", "name": None}]}]},
+        ),
     ],
-    ids=["503", "timeout", "not JSON", "no stopPoints", "unreadable stop"],
+    ids=[
+        "503",
+        "timeout",
+        "not JSON",
+        "no stopPoints",
+        "unreadable stop",
+        "no name",
+        "a route with no name",
+    ],
 )
 def test_setup_says_why_tfl_failed_and_still_writes_the_rail_boards(
     tmp_path: Path, respond: Callable[[httpx.Request], httpx.Response]

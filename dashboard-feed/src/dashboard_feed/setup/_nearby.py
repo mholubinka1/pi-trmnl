@@ -85,6 +85,13 @@ class StopsUnreadable(Exception):
     """TfL answered with stops of a shape setup does not know."""
 
 
+def _text(value: object) -> str:
+    """The value, which TfL gives as text; a TypeError when it is not."""
+    if not isinstance(value, str):
+        raise TypeError(f"expected text, got {type(value).__name__}")
+    return value
+
+
 def nearby_stops(
     client: httpx.Client, app_key: str, home: Coordinates
 ) -> list[NearbyStop]:
@@ -118,10 +125,10 @@ def nearby_stops(
         return [
             NearbyStop(
                 stop["naptanId"],
-                stop["commonName"],
+                _text(stop["commonName"]),
                 stop.get("stopLetter", ""),
                 towards(stop),
-                tuple(line["name"] for line in stop["lines"]),
+                tuple(_text(line["name"]) for line in stop["lines"]),
                 round(stop.get("distance", 0)),
             )
             for stop in found

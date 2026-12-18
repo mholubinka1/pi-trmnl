@@ -171,8 +171,8 @@ config folder, Docker volumes, and starting the stack.
 - **Failures in Setup**: any `httpx.HTTPError` stops Setup with the service name (postcodes.io, TfL, NaPTAN,
   Rail Data Marketplace) and a one-line reason, as find-stop does today. 401 and 403 from TfL or Rail Data
   Marketplace say which key was rejected. The exception is TfL in the bus and tram step (#44): its failure is
-  said, then the rail boards are written with no bus stops and Setup exits 0. A cancellation prints "Setup cancelled; nothing written". All of these
-  exit non-zero and write nothing.
+  said, then the rail boards are written with no bus stops and Setup exits 0. A cancellation prints "Setup
+  cancelled; nothing written". All of the others exit non-zero and write nothing.
 - **Template and ignore rules**: `config.yml.template` keeps only `tfl.app_key` and `rail.api_key` placeholders,
   with comments saying to run Setup next. `.gitignore` gains `config.yml.bak`.
 - **README**: a generic install section replaces the Pi-specific first-time steps. It covers prerequisites,
