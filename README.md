@@ -79,17 +79,19 @@ paths are yours to choose. Everything is run from the root of the checkout unles
 
    ```bash
    set -a && . ./.env && set +a
-   mkdir -p "$TERMINUS_ROOT"/data/{postgres,valkey,uploads} "$TERMINUS_ROOT"/log/{postgres,valkey} \
+   sudo mkdir -p "$TERMINUS_ROOT"/data/{postgres,valkey,uploads} "$TERMINUS_ROOT"/log/{postgres,valkey} \
      "$TERMINUS_ROOT/backups" "$DASHBOARD_FEED_ROOT/config"
-   sudo chown 1000:1000 "$TERMINUS_ROOT/data/uploads" "$DASHBOARD_FEED_ROOT/config"
+   sudo chown "$(id -u):$(id -g)" "$TERMINUS_ROOT/backups" "$DASHBOARD_FEED_ROOT/config"
+   sudo chown 1000:1000 "$TERMINUS_ROOT/data/uploads"
    sudo chown 70 "$TERMINUS_ROOT/log/postgres"
    sudo chown 999 "$TERMINUS_ROOT/log/valkey"
    ```
 
    Terminus runs as uid 1000, PostgreSQL as uid 70 and Valkey as uid 999 in the pinned images. Each takes over its
-   data folder on start, but not its log folder. The config folder needs uid 1000 only if you run Setup in the image
-   (step 7), which writes `config.yml.bak` beside the file. `scripts/setup-storage.sh` is not for this: it builds the
-   pi-desktop and pi-media layout (NTFS with loop-mounted images) and refuses to run unless pi-media is mounted.
+   data folder on start, but not its log folder. You own `backups` and the config folder, so `scripts/backup.sh`,
+   Setup and `cp` write there without sudo. The feed reads `config.yml` as uid 1000, so keep the file readable by all
+   (`cp` gives it mode 644). `scripts/setup-storage.sh` is not for this: it builds the pi-desktop and pi-media layout
+   (NTFS with loop-mounted images) and refuses to run unless pi-media is mounted.
    What the stack mounts:
 
    | Source | Holds | Set by |
@@ -110,14 +112,15 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    ```
 
    `docker compose pull` would then fail for dashboard-feed unless you push the image to your own Docker Hub
-   account. To update the feed, pull the repo and rebuild.
+   account. Leave `DASHBOARD_FEED_VERSION` at `latest` in `.env`, or tag the build with its value instead. To update
+   the feed, pull the repo and rebuild.
 7. Build `config.yml`: copy the template, put both keys in it, then run Setup (see
    [Set up config.yml](#set-up-configyml) for what it asks). Either from the checkout:
 
    ```bash
    cp config.yml.template config.yml
    # edit config.yml: tfl.app_key and rail.api_key
-   cd dashboard-feed && uv run dashboard-feed setup --config-file ../config.yml && cd ..
+   (cd dashboard-feed && uv run dashboard-feed setup --config-file ../config.yml)
    ```
 
    or in the image, with the filled-in file copied into the config folder first:
@@ -125,7 +128,7 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    ```bash
    cp config.yml.template "$DASHBOARD_FEED_ROOT/config/config.yml"
    # edit that file: tfl.app_key and rail.api_key
-   docker run --rm -it -v "$DASHBOARD_FEED_ROOT/config:/config" \
+   docker run --rm -it --user "$(id -u):$(id -g)" -v "$DASHBOARD_FEED_ROOT/config:/config" \
      "docker.io/$DOCKERHUB_USERNAME/pi-trmnl-dashboard-feed:latest" setup --config-file /config/config.yml
    ```
 
@@ -329,8 +332,8 @@ bus_stops:
 ```
 
 Nothing is written if you cancel
-with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see
-[Deploy](#example-pi-desktop-deploy)). The file holds:
+with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/config.yml` on the host (see
+[Install](#install) step 7). The file holds:
 
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.

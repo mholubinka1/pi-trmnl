@@ -27,15 +27,28 @@ def mounted_sources() -> set[str]:
     return sources
 
 
+def mount_table() -> dict[str, str]:
+    """The Install section's mount table: each row's source and its "Set by" cell."""
+    rows = {}
+    for line in install_section().splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if line.strip().startswith("| `") and len(cells) == 3:
+            rows[cells[0].strip("`")] = cells[2]
+    return rows
+
+
 def test_the_install_section_names_every_folder_and_volume_the_stack_mounts() -> None:
     # Given the folders and named volumes docker-compose.yml mounts
     sources = mounted_sources()
     assert "$DASHBOARD_FEED_ROOT/config" in sources
     assert "web-fonts" in sources
 
-    # When a reader follows the README's Install section
-    section = install_section()
+    # When a reader looks them up in the Install section's mount table
+    table = mount_table()
 
-    # Then it names every one of them
-    missing = sorted(source for source in sources if f"`{source}" not in section)
-    assert missing == []
+    # Then it lists exactly those, each with the .env value that sets it
+    assert sorted(table) == sorted(sources)
+    for source, set_by in table.items():
+        variable = re.match(r"\$(\w+)/", source)
+        expected = f"`{variable.group(1)}`" if variable else "none: Docker manages it"
+        assert set_by == expected, source

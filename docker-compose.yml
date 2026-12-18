@@ -4,7 +4,7 @@
 #   - image version pinned via TERMINUS_VERSION (upgrade deliberately, not via :latest)
 #   - PostgreSQL and Valkey are NOT published on the host (only reachable inside the stack)
 #   - memory limits trimmed for a 4 GB Pi shared with other services
-#   - data and logs live on the pi-media USB disk, not the SD card (see README "Storage layout"):
+#   - data and logs live on the pi-media USB disk, not the SD card (see README "Example: pi-desktop storage layout"):
 #     ${TERMINUS_ROOT}/data/{postgres,valkey,uploads} and ${TERMINUS_ROOT}/log/{postgres,valkey}.
 #     data/postgres and data/uploads are loop-mounted ext4 images, because NTFS can't chmod/chown
 #     (PostgreSQL refuses its data dir; Terminus fails to chmod uploads).
@@ -13,7 +13,8 @@
 #   - fixed container names that say what each one does
 #   - added a dashboard-feed service (our own image, built by CI) that serves /dashboard.json to Terminus
 # This file is the source of truth. pi-desktop keeps a reference copy at docker/terminus/docker-compose.yml:
-# sync it by hand, and never run that copy. The Pi runs this stack from ~/pi-trmnl (see README "Deploy").
+# sync it by hand, and never run that copy. The Pi runs this stack from ~/pi-trmnl
+# (see README "Example: pi-desktop deploy").
 name: "terminus"
 
 x-logging: &logging
