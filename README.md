@@ -88,8 +88,8 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    ```
 
    Terminus runs as uid 1000, PostgreSQL as uid 70 and Valkey as uid 999 in the pinned images. Each takes over its
-   data folder on start, but not its log folder. You own `backups` and the config folder, so `scripts/backup.sh`,
-   Setup and `cp` write there without sudo. The feed reads `config.yml` as uid 1000, so it must stay readable by all:
+   data folder on start, but not its log folder. You own `backups` and the config folder, so Setup and `cp`
+   write there without sudo. The feed reads `config.yml` as uid 1000, so it must stay readable by all:
    `cp` gives it mode 644 under the usual umask, and Setup keeps the mode it finds (`chmod 644` it if not).
    `scripts/setup-storage.sh` is not for this: it builds the pi-desktop and pi-media layout (NTFS with loop-mounted
    images) and refuses to run unless pi-media is mounted.
@@ -105,7 +105,17 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    | `$DASHBOARD_FEED_ROOT/config` | `config.yml`, mounted read-only at `/config` | `DASHBOARD_FEED_ROOT` |
    | `web-fonts` | font cache, a named volume | none: Docker manages it |
 
-   `$TERMINUS_ROOT/backups` is where `scripts/backup.sh` writes.
+   `$TERMINUS_ROOT/backups` is for backups. `scripts/backup.sh` needs the pi-desktop layout (it refuses to run unless
+   `data/uploads` is a mount point), so on another host back up by hand:
+
+   ```bash
+   dest="$TERMINUS_ROOT/backups/$(date +%Y%m%d-%H%M%S)" && mkdir -p "$dest"
+   docker compose exec -T database pg_dump -U "$DATABASE_USER" -d "$DATABASE_NAME" --format=custom \
+     > "$dest/terminus.dump"
+   sudo tar czf "$dest/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads" .
+   ```
+
+   Restore as in [Backup and restore](#backup-and-restore).
 6. Build the dashboard-feed image on the host, under the name compose looks for, so it needs no pull:
 
    ```bash
@@ -373,9 +383,9 @@ On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<nam
 on 8080. To use another port, give the service `command: [serve, --port, <port>]` and change its healthcheck URL to match.
 
 `setup` takes `--config-file` (default `config.yml` at the checkout's root). It runs from a checkout, as above, or in
-the image with a terminal attached: `docker run --rm -it -v <config folder>:/config <image> setup --config-file
-/config/config.yml`. The folder must be writable by uid 1000, the container's user, since setup writes `config.yml.bak`
-beside the file.
+the image with a terminal attached: `docker run --rm -it --user <uid>:<gid> -v <config folder>:/config <image> setup
+--config-file /config/config.yml`. The folder must be writable by that user (uid 1000, the container's own, if you leave
+`--user` out), since setup writes `config.yml.bak` beside the file.
 
 ## Backup and restore
 
