@@ -23,10 +23,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # No python-version here: uv reads dashboard-feed/.python-version, which matches the image.
       - name: Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          python-version: "3.13"
       - name: Install the locked dependencies
         run: uv sync --locked
       - name: Check PR title is a Conventional Commit

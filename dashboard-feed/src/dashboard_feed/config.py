@@ -220,7 +220,7 @@ class Settings(_Strict):
         if isinstance(value, str):
             try:
                 return ZoneInfo(value)
-            except (ZoneInfoNotFoundError, ValueError):
+            except ZoneInfoNotFoundError, ValueError:
                 pass
         raise ValueError("use an IANA time zone such as Europe/London")
 

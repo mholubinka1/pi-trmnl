@@ -256,11 +256,17 @@ docker compose restart web worker
 
 ## Developing
 
-The dashboard-feed service lives in `dashboard-feed/` (Python 3.13, managed with uv). To set up a new machine:
+The dashboard-feed service lives in `dashboard-feed/`, managed with uv. Its Python is pinned in
+`dashboard-feed/.python-version`, which uv, CI and the PR title check all read. A test fails when the pin differs
+from the Dockerfile's `python` image, so a Dependabot bump of that image needs the pin moved with it. To set up a
+new machine:
 
 ```bash
 cd dashboard-feed && uv sync && uv run pre-commit install --install-hooks
 ```
+
+When the pin moves, run `uv run pre-commit clean` once: pre-commit keeps each hook's environment on the Python it
+was built with, and black then fails its safety check on code formatted for the newer one.
 
 That installs the pre-commit and commit-msg hooks from `.pre-commit-config.yaml`: formatting, lint, types, security,
 spelling, gitleaks (plus a rule for config keys in `.gitleaks.toml`) and the tests. Commit messages follow
