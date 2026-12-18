@@ -282,6 +282,9 @@ Then open <http://192.168.0.10:2300> and create the first account (the first acc
 cd ~/pi-trmnl && docker compose pull && docker compose up -d
 ```
 
+If you built the feed image yourself ([Install](#install) step 6), run `docker compose pull --ignore-pull-failures`
+instead, from your checkout, so the failed feed pull does not stop the rest.
+
 Database migrations run automatically when the `web` container starts. Watchtower on this Pi only updates
 labelled containers, so it leaves Terminus alone.
 
