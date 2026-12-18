@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/setup-arrow-keys-one-direction
 
 ## Setup picks from arrow-key lists
@@ -48,10 +50,10 @@ The README says one or two directions and shows a one-direction board.
 
 ### Acceptance criteria
 
-- [ ] Given direction A is chosen, when direction B's list is shown, then "No direction B" is first, and choosing it writes a board with only direction A and its label.
-- [ ] Given a config with a one-direction board, when the feed serves /dashboard.json, then that board has exactly one direction and the document passes the schema, whether the board is available or unavailable.
-- [ ] Given an existing config whose boards each have two directions, when the feed loads it, then it loads unchanged.
-- [ ] Given a board with no directions, three directions, or one destination in both directions, when the config is loaded, then it is refused.
-- [ ] Given the README, when the config fields are read, then `boards` says one or two directions and the example includes a one-direction board.
+- [x] Given direction A is chosen, when direction B's list is shown, then "No direction B" is first, and choosing it writes a board with only direction A and its label.
+- [x] Given a config with a one-direction board, when the feed serves /dashboard.json, then that board has exactly one direction and the document passes the schema, whether the board is available or unavailable.
+- [x] Given an existing config whose boards each have two directions, when the feed loads it, then it loads unchanged.
+- [x] Given a board with no directions, three directions, or one destination in both directions, when the config is loaded, then it is refused.
+- [x] Given the README, when the config fields are read, then `boards` says one or two directions and the example includes a one-direction board.
 
 ---

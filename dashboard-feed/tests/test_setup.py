@@ -738,7 +738,10 @@ def test_setup_leaves_direction_as_destinations_out_of_direction_bs_list(
     run_setup(config_file, console)
 
     # Then it offers only the other destinations, and typing names
-    assert sorted(console.lists[2][:-1]) == ["Southmoor (SMR) x1", "Westerton (WTN) x1"]
+    assert sorted(console.lists[2][1:-1]) == [
+        "Southmoor (SMR) x1",
+        "Westerton (WTN) x1",
+    ]
     assert console.lists[2][-1] == "Type station names instead"
 
 
@@ -1020,6 +1023,29 @@ def test_setup_asks_for_names_for_b_when_a_has_every_destination(
     assert directions[1]["destinations"] == ["ZZH"]
 
 
+def test_setup_skips_direction_b_left_blank_when_a_has_every_destination(
+    tmp_path: Path,
+) -> None:
+    # Given direction A holds every destination on the board, so B has no list
+    config_file = keys_only_config(tmp_path)
+
+    # When the user leaves B's names blank
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Westerton", "Southmoor"],
+        "",
+        "",
+        "Done",
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then the board has direction A only
+    assert exit_code == 0
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["NTH", "WTN", "SMR"]]
+
+
 def test_setup_keeps_ticked_destinations_and_adds_typed_names(tmp_path: Path) -> None:
     # Given a picked station whose board lists destinations
     config_file = keys_only_config(tmp_path)
@@ -1043,6 +1069,81 @@ def test_setup_keeps_ticked_destinations_and_adds_typed_names(tmp_path: Path) ->
     assert exit_code == 0
     directions = written_boards(config_file)[0]["directions"]
     assert [d["destinations"] for d in directions] == [["NTH", "ZZH"], ["WTN"]]
+
+
+def test_setup_writes_a_station_with_one_direction_when_b_is_skipped(
+    tmp_path: Path,
+) -> None:
+    # Given direction A holds Northgate Central from the board
+    config_file = keys_only_config(tmp_path)
+
+    # When the user ticks "No direction B" and accepts A's default label
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "Alder Green", ["Northgate"], ["No direction B"], "", "Done"
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then B's list offered "No direction B" first, and the board has direction A only
+    assert exit_code == 0
+    assert console.lists[2][0] == "No direction B"
+    assert written_boards(config_file) == [
+        {
+            "name": "Alder Green",
+            "crs": "ZZA",
+            "directions": [
+                {"label": "Towards Northgate Central", "destinations": ["NTH"]}
+            ],
+        }
+    ]
+    assert get_settings(config_file).boards[0].directions[0].label == (
+        "Towards Northgate Central"
+    )
+
+
+def test_setup_asks_again_when_no_direction_b_is_ticked_with_destinations(
+    tmp_path: Path,
+) -> None:
+    # Given direction A holds Northgate Central from the board
+    config_file = keys_only_config(tmp_path)
+
+    # When the user ticks "No direction B" and Westerton, then Westerton alone
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate"],
+        ["No direction B", "Westerton"],
+        ["Westerton"],
+        "",
+        "",
+        "Done",
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then setup says to tick it on its own, asks again, and writes both directions
+    assert exit_code == 0
+    assert any("on its own" in line for line in console.lines)
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["NTH"], ["WTN"]]
+
+
+def test_setup_skips_direction_b_when_its_names_are_left_blank(
+    tmp_path: Path,
+) -> None:
+    # Given a picked station whose board is empty, so B has no list
+    config_file = keys_only_config(tmp_path)
+
+    # When the user types Hazel Cross for A and leaves B's names blank
+    console = ScriptedConsole("ZZ2 2ZZ", "Alder Park", "hazel", "", "", "", "Done")
+    exit_code = run_setup(config_file, console)
+
+    # Then B's prompt said a blank answer skips it, and the board has direction A only
+    assert exit_code == 0
+    assert any(
+        "blank" in line and "direction B" in line
+        for line in console.lines + console.questions
+    )
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["ZZH"]]
 
 
 def test_setup_asks_for_station_names_when_nothing_is_ticked(tmp_path: Path) -> None:

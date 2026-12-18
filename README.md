@@ -186,7 +186,8 @@ keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`, in a terminal
 3. For each station, shows its live departure board's destinations for direction A. Tick them with Space and press
    Enter. Tick **Type station names instead** to add stations by name as well, or tick nothing to type them all. If
    a name matches several stations, pick one from the list or pick **None of these** and type again. Then it does the
-   same for direction B, leaving out A's destinations, and asks for each direction's label.
+   same for direction B, leaving out A's destinations. Tick **No direction B** for a station you only travel from one
+   way, or leave B's names blank when there is no list. Last, it asks for each direction's label.
 4. Rewrites `config.yml` with the keys kept, the stations, the default schedule, a 5-day forecast and
    `Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored).
 
@@ -202,6 +203,11 @@ boards:
             destinations: [BBB, CCC]
           - label: Southbound
             destinations: [DDD]
+    - name: Example Terminus
+      crs: EEE
+      directions:
+          - label: To town
+            destinations: [AAA]
 bus_stops:
     - naptan_id: 490000000000A
     - naptan_id: 940GZZEXAMPL
@@ -214,7 +220,8 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
 - `schedule`: times must be quoted, for example `"06:30"`.
-- `boards`: up to 4 rail stations in screen order, each with two directions and the destination CRS codes for each.
+- `boards`: up to 4 rail stations in screen order, each with one or two directions and the destination CRS codes for
+  each.
 - `bus_stops`: up to 6 bus and tram stops as NaPTAN ids, in screen order.
 - `weather`: your home `postcode` and `days` (1 to 7) of forecast to show. The block is required. The postcode is
   stored upper case with one space, and is never logged. The feed looks it up on postcodes.io (no key) at its first

@@ -1,7 +1,7 @@
 """A picked station's destinations, read from its live board."""
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple, cast
 
 import httpx
 
@@ -83,6 +83,7 @@ def _once_each(group: list[Destination]) -> list[Destination]:
 
 
 TYPE_NAMES_INSTEAD = "Type station names instead"
+NO_DIRECTION_B = "No direction B"
 NONE_OF_THESE = "None of these"
 MAX_LISTED_MATCHES = 20  # more is a long scroll: ask for more of the name
 
@@ -115,17 +116,28 @@ def _typed_group(
     return _once_each(group)
 
 
+class _Ticks(NamedTuple):
+    """What _tick_group collected: the ticked destinations, whether typed names
+    should follow, and whether a tick list was shown at all."""
+
+    group: list[Destination]
+    typing: bool
+    listed: bool
+
+
 def _tick_group(
     console: Console,
     side: str,
     destinations: list[Destination],
     taken: list[Destination],
-) -> tuple[list[Destination], bool]:
+    optional: bool,
+) -> _Ticks | None:
     """The board's destinations not in the other direction that the user ticks, and
     whether typed names should follow: when the board is empty, nothing is offered,
-    nothing is ticked, or typing names is ticked."""
+    nothing is ticked, or typing names is ticked. None when direction B is skipped
+    by ticking "No direction B", which only B's list offers, first."""
     if not destinations:
-        return [], True
+        return _Ticks([], True, listed=False)
     taken_crs = {item.crs for item in taken}
     offered = [item for item in destinations if item.crs not in taken_crs]
     if not offered:
@@ -134,13 +146,24 @@ def _tick_group(
             f"Every destination on the board is in direction {other}: "
             f"type station names for direction {side}."
         )
-        return [], True
+        return _Ticks([], True, listed=False)
     items = [f"{item.name} ({item.crs}) x{item.trains}" for item in offered]
-    ticked = console.tick(
-        f"Direction {side} destinations", [*items, TYPE_NAMES_INSTEAD]
-    )
-    group = [offered[index] for index in ticked if index < len(offered)]
-    return group, not group or len(offered) in ticked
+    skippable = [NO_DIRECTION_B] if optional else []
+    first_item = len(skippable)  # where the destinations start in the list
+    while True:
+        ticked = console.tick(
+            f"Direction {side} destinations", [*skippable, *items, TYPE_NAMES_INSTEAD]
+        )
+        if not (skippable and 0 in ticked and len(ticked) > 1):
+            break
+        console.say(f"Tick {NO_DIRECTION_B} on its own to skip direction B.")
+    if skippable and 0 in ticked:
+        return None
+    end = first_item + len(offered)
+    group = [
+        offered[index - first_item] for index in ticked if first_item <= index < end
+    ]
+    return _Ticks(group, not group or end in ticked, listed=True)
 
 
 def _ask_group(
@@ -149,14 +172,24 @@ def _ask_group(
     destinations: list[Destination],
     taken: list[Destination],
     stations: list[RailStation],
-) -> list[Destination]:
+) -> list[Destination] | None:
     """Ask until none of the chosen destinations is already in the other direction.
     Nothing ticked, or "Type station names instead" ticked, adds typed station
-    names; an empty board goes straight to them."""
+    names; an empty board goes straight to them. None when B is skipped: ticking
+    "No direction B", or, with no list shown, typing no names."""
     while True:
-        group, typing = _tick_group(console, side, destinations, taken)
+        optional = side == "B"  # only direction B can be left out
+        ticks = _tick_group(console, side, destinations, taken, optional)
+        if ticks is None:
+            return None
+        group, typing, listed = ticks
+        skippable = optional and not listed  # no list, so no "No direction B"
         if typing:
+            if skippable:
+                console.say("Leave the names blank for no direction B.")
             group = _once_each([*group, *_typed_group(console, side, stations)])
+        if not group and skippable:
+            return None
         if not group:
             console.say(f"Direction {side} needs at least one station.")
             continue
@@ -175,10 +208,14 @@ def ask_directions(
         console.say(
             "The board has no trains now: type station names for each direction."
         )
-    first = _ask_group(console, "A", destinations, [], stations)
+    # only direction B can be skipped, so A is never None
+    first = cast(
+        list[Destination], _ask_group(console, "A", destinations, [], stations)
+    )
     second = _ask_group(console, "B", destinations, first, stations)
     directions = []
-    for side, group in zip("AB", (first, second)):
+    groups = (first,) if second is None else (first, second)
+    for side, group in zip("AB", groups):
         default = f"Towards {group[0].name}"
         label = console.ask(f"Label for {side} [{default}]: ").strip() or default
         directions.append(

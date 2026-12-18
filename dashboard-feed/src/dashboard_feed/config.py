@@ -1,6 +1,7 @@
 """Validated settings loaded from config.yml."""
 
 import datetime
+import itertools
 import logging
 import re
 import sys
@@ -135,12 +136,14 @@ class Board(_Strict):
 
     name: str
     crs: Crs
-    directions: list[Direction] = Field(min_length=2, max_length=2)
+    directions: list[Direction] = Field(min_length=1, max_length=2)
 
     @model_validator(mode="after")
     def _a_destination_belongs_to_one_direction(self) -> Self:
-        first, second = self.directions
-        if set(first.destinations) & set(second.destinations):
+        if any(
+            set(a.destinations) & set(b.destinations)
+            for a, b in itertools.combinations(self.directions, 2)
+        ):
             raise ValueError("a destination may belong to only one direction")
         return self
 
