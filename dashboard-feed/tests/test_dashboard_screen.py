@@ -176,3 +176,18 @@ def test_a_train_delayed_with_no_expected_time_says_delayed() -> None:
 
     # Then its status reads "Delayed" rather than an empty time
     assert "17:12 Northgate Low Level Delayed" in text
+
+
+def test_a_tram_direction_with_nothing_due_is_still_told_apart_by_its_direction() -> (
+    None
+):
+    # Given a tram stop whose inbound direction has nothing due, so the feed knows
+    # neither its stop name nor where it is heading
+    document = fixture("normal")
+    document["trams"][1].update(stop=None, towards=None, arrivals=[])
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then that card is named by its direction
+    assert "Tram stop to Inbound" in text

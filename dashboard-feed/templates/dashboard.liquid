@@ -60,7 +60,7 @@
       {% endfor %}{% endfor %}
       {% for tram in source_1.trams %}
       <div class="card">
-        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span>{% if tram.towards %}<span class="to nw">to {{ tram.towards | escape }}</span>{% endif %}</div>
+        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span><span class="to nw">to {% if tram.towards %}{{ tram.towards | escape }}{% else %}{{ tram.direction | capitalize }}{% endif %}</span></div>
         {% if tram.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if tram.fetched_at %}<span class="dest nw">last updated {{ tram.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for a in tram.arrivals limit: 3 %}
         <div class="row"><span class="b">{{ a.time }}</span><span class="dest nw">{{ a.destination | escape }}</span></div>

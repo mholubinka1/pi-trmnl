@@ -64,8 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     failed = False
     pages: dict[Path, str] = {}
-    # All are rendered before any is shot, so a template that fails to parse writes no picture;
-    # one fixture failing to render still leaves the others' pictures.
+    # All are rendered before any is shot, so a template that fails to parse writes no picture.
     for fixture in args.fixtures:
         try:
             pages[fixture] = render(

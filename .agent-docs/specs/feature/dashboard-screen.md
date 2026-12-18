@@ -128,7 +128,8 @@ The mockup is not committed: it shows real stops and personal calendar entries.
 - **Header**, full width: the clock (`HH:MM`) and the long date from `generated_at`. On the right are the current
   temperature, the conditions in words (from the `icon` enum) and today's high and low.
 - **Left two-thirds**: one card per rail direction, then one per tram direction, in a two-column grid. Each card
-  has a title row: the station or stop name in bold, with "to `<label>`" or "to `<towards>`" on the right. Rail rows
+  has a title row: the station or stop name in bold, with "to `<label>`" or "to `<towards>`" on the right; a tram direction with
+  nothing due, whose `towards` the feed does not know, says "to Outbound" or "to Inbound". Rail rows
   show the scheduled time in bold, then the destination, ellipsised when too long, with the portions of a train
   that divides joined by " & ". The status is on the right: "On time", "Cancelled" struck through, the expected
   time inverted when late or delayed, and "No report". Tram rows show `time` ("Due" or "9 min") and the
