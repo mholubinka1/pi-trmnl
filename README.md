@@ -108,14 +108,15 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    | `web-fonts` | font cache, a named volume | none: Docker manages it |
 
    `$TERMINUS_ROOT/backups` is for backups. `scripts/backup.sh` needs the pi-desktop layout (it refuses to run unless
-   `data/uploads` is a mount point), so on another host back up by hand:
+   `data/uploads` is a mount point), so on another host back up by hand, once the stack is running (step 8):
 
    ```bash
    set -a && . ./.env && set +a
    dest="$TERMINUS_ROOT/backups/$(date +%Y%m%d-%H%M%S)" && mkdir -p "$dest" &&
      docker compose exec -T database pg_dump -U "$DATABASE_USER" -d "$DATABASE_NAME" --format=custom \
      > "$dest/terminus.dump" &&
-     sudo tar czf "$dest/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads" .
+     sudo tar czf "$dest/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads" . &&
+     cp "$DASHBOARD_FEED_ROOT/config/config.yml" "$dest/"
    ```
 
    Restore as in [Backup and restore](#backup-and-restore), from your checkout rather than `~/pi-trmnl`.
@@ -401,7 +402,8 @@ cd ~/pi-trmnl && ./scripts/backup.sh
 
 This writes `terminus.dump` and `uploads.tar.gz` to `/mnt/media/pi-media/containers/terminus/backups/<timestamp>/`.
 They're on the same disk as the live data, so copy them, and `~/pi-trmnl/.env`, somewhere else. The script doesn't
-back up the feed's `config.yml`: keep your copy in your checkout.
+back up the feed's `config.yml`: keep a copy of `$DASHBOARD_FEED_ROOT/config/config.yml` (here, the one in your
+checkout).
 
 Restore into a running stack:
 
