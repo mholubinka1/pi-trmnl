@@ -8,7 +8,6 @@ import httpx
 from dashboard_feed.naptan import RailStation, is_crs
 from dashboard_feed.rail import BOARD_ROWS, BOARD_URL
 from dashboard_feed.setup._console import Console
-from dashboard_feed.setup._picker import number_in_range, numbered, pick_number
 
 
 @dataclass(frozen=True)
@@ -83,6 +82,8 @@ def _once_each(group: list[Destination]) -> list[Destination]:
     return list(first.values())
 
 
+TYPE_NAMES_INSTEAD = "Type station names instead"
+NONE_OF_THESE = "None of these"
 MAX_LISTED_MATCHES = 20  # more is a long scroll: ask for more of the name
 
 
@@ -107,30 +108,39 @@ def _typed_group(
         elif len(found) == 1:
             group.append(found[0])
         else:
-            for number, match in enumerate(found, start=1):
-                console.say(numbered(number, f"{match.name} ({match.crs})"))
-            index = pick_number(console, "Station number: ", len(found))
-            if index is not None:
+            items = [f"{match.name} ({match.crs})" for match in found]
+            index = console.choose(f"Direction {side} station", [*items, NONE_OF_THESE])
+            if index < len(found):
                 group.append(found[index])
     return _once_each(group)
 
 
-def _ask_numbers(
-    console: Console, prompt: str, destinations: list[Destination]
-) -> list[Destination] | None:
-    """The destinations numbered in the answer: none when the board is empty or the
-    answer blank; None when part of the answer is not a listed number."""
+def _tick_group(
+    console: Console,
+    side: str,
+    destinations: list[Destination],
+    taken: list[Destination],
+) -> tuple[list[Destination], bool]:
+    """The board's destinations not in the other direction that the user ticks, and
+    whether typed names should follow: when the board is empty, nothing is offered,
+    nothing is ticked, or typing names is ticked."""
     if not destinations:
-        return []
-    answer = [part.strip() for part in console.ask(prompt).split(",")]
-    answer = [part for part in answer if part]
-    indexes = [number_in_range(part, len(destinations)) for part in answer]
-    if None in indexes:
+        return [], True
+    taken_crs = {item.crs for item in taken}
+    offered = [item for item in destinations if item.crs not in taken_crs]
+    if not offered:
+        other = "A" if side == "B" else "B"
         console.say(
-            f"Enter numbers from 1 to {len(destinations)}, separated by commas."
+            f"Every destination on the board is in direction {other}: "
+            f"type station names for direction {side}."
         )
-        return None
-    return _once_each([destinations[index] for index in indexes if index is not None])
+        return [], True
+    items = [f"{item.name} ({item.crs}) x{item.trains}" for item in offered]
+    ticked = console.tick(
+        f"Direction {side} destinations", [*items, TYPE_NAMES_INSTEAD]
+    )
+    group = [offered[index] for index in ticked if index < len(offered)]
+    return group, not group or len(offered) in ticked
 
 
 def _ask_group(
@@ -141,16 +151,12 @@ def _ask_group(
     stations: list[RailStation],
 ) -> list[Destination]:
     """Ask until none of the chosen destinations is already in the other direction.
-    An empty board, or a blank answer, falls back to typed station names."""
+    Nothing ticked, or "Type station names instead" ticked, adds typed station
+    names; an empty board goes straight to them."""
     while True:
-        prompt = (
-            f"Direction {side} destinations (numbers, e.g. 1,3; "
-            "blank to type names): "
-        )
-        group = _ask_numbers(console, prompt, destinations)
-        if group is None:
-            continue
-        group = group or _typed_group(console, side, stations)
+        group, typing = _tick_group(console, side, destinations, taken)
+        if typing:
+            group = _once_each([*group, *_typed_group(console, side, stations)])
         if not group:
             console.say(f"Direction {side} needs at least one station.")
             continue

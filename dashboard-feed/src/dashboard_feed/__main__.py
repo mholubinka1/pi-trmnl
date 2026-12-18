@@ -46,6 +46,15 @@ def main(
     commands.add_parser("find-station").add_argument("name")
     args = parser.parse_args(argv)
     if args.command == "setup":
+        # Only the terminal console needs a terminal; a scripted one is a test's.
+        if isinstance(console, StdioConsole) and not (
+            sys.stdin.isatty() and sys.stdout.isatty()
+        ):
+            print(
+                "setup needs an interactive terminal: run it in a terminal, "
+                "or with docker run -it"
+            )
+            return 1
         return run_setup(Path(args.config_file or _REPO_CONFIG), transport, console)
     if args.command in _LOOKUPS:
         service, lookup = _LOOKUPS[args.command]

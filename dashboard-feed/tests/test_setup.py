@@ -1,4 +1,5 @@
 import json
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -23,20 +24,52 @@ rail:
 """
 
 
-class ScriptedConsole:
-    """Replays the user's answers in order and records every line setup prints.
-    Running out of answers is the end of input."""
+Answer = str | list[str]
 
-    def __init__(self, *answers: str) -> None:
+
+class ScriptedConsole:
+    """Replays the user's answers in order and records every line setup prints and
+    every list it shows. A typed answer is the text typed; a pick from a list is the
+    start of the picked item's text, matching exactly one item; a tick list's answer
+    is a list of such starts. Running out of answers is the end of input."""
+
+    def __init__(self, *answers: Answer) -> None:
         self.answers = list(answers)
         self.questions: list[str] = []
         self.lines: list[str] = []
+        self.lists: list[list[str]] = []
 
-    def ask(self, prompt: str) -> str:
-        self.questions.append(prompt)
+    def _next(self) -> Answer:
         if not self.answers:
             raise SetupCancelled
         return self.answers.pop(0)
+
+    def ask(self, prompt: str) -> str:
+        self.questions.append(prompt)
+        answer = self._next()
+        assert isinstance(answer, str), f"{prompt!r} is typed, not ticked: {answer}"
+        return answer
+
+    def _item(self, start: str, prompt: str, items: list[str]) -> int:
+        matching = [i for i, item in enumerate(items) if item.startswith(start)]
+        assert (
+            len(matching) == 1
+        ), f"{start!r} picks {len(matching)} of {prompt!r}: {items}"
+        return matching[0]
+
+    def choose(self, prompt: str, items: list[str]) -> int:
+        self.questions.append(prompt)
+        self.lists.append(list(items))
+        answer = self._next()
+        assert isinstance(answer, str), f"{prompt!r} picks one item: {answer}"
+        return self._item(answer, prompt, items)
+
+    def tick(self, prompt: str, items: list[str]) -> list[int]:
+        self.questions.append(prompt)
+        self.lists.append(list(items))
+        answer = self._next()
+        assert isinstance(answer, list), f"{prompt!r} ticks a list: {answer!r}"
+        return sorted(self._item(start, prompt, items) for start in answer)
 
     def say(self, line: str) -> None:
         self.lines.append(line)
@@ -282,6 +315,29 @@ def test_setup_cancelled_at_the_end_of_input_writes_nothing(tmp_path: Path) -> N
     assert not (tmp_path / "config.yml.bak").exists()
 
 
+@pytest.mark.parametrize(
+    "answers",
+    [("ZZ2 2ZZ",), ("ZZ2 2ZZ", "Alder Green"), ("ZZ2 2ZZ", "Alder Park", "elm road")],
+    ids=["station list", "destinations list", "matching stations list"],
+)
+def test_setup_cancelled_at_a_list_writes_nothing(
+    tmp_path: Path, answers: tuple[str, ...]
+) -> None:
+    # Given setup is showing a list
+    config_file = keys_only_config(tmp_path)
+
+    # When the user cancels there
+    console = ScriptedConsole(*answers)
+    exit_code = run_setup(config_file, console)
+
+    # Then it says so, exits non-zero and writes nothing
+    assert console.lists
+    assert exit_code != 0
+    assert console.lines[-1] == "Setup cancelled; nothing written"
+    assert config_file.read_text(encoding="utf-8") == KEYS_ONLY
+    assert not (tmp_path / "config.yml.bak").exists()
+
+
 @pytest.mark.parametrize("interruption", [EOFError, KeyboardInterrupt])
 def test_setup_cancelled_at_the_terminal_writes_nothing(
     tmp_path: Path,
@@ -296,6 +352,8 @@ def test_setup_cancelled_at_the_terminal_writes_nothing(
         raise interruption
 
     monkeypatch.setattr("builtins.input", interrupted)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: True)
 
     # When the user presses Ctrl-D or Ctrl-C
     exit_code = main(
@@ -306,6 +364,33 @@ def test_setup_cancelled_at_the_terminal_writes_nothing(
     # Then it says it was cancelled, exits non-zero and writes nothing
     assert exit_code != 0
     assert "Setup cancelled; nothing written" in capsys.readouterr().out
+    assert config_file.read_text(encoding="utf-8") == KEYS_ONLY
+    assert not (tmp_path / "config.yml.bak").exists()
+
+
+def test_setup_without_an_interactive_terminal_says_so_and_asks_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Given setup's input is not a terminal, as under pytest or a docker run
+    # without -it
+    config_file = keys_only_config(tmp_path)
+    requests: list[httpx.Request] = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return upstream_services(request)
+
+    # When setup is run
+    exit_code = main(
+        ["setup", "--config-file", str(config_file)],
+        transport=httpx.MockTransport(upstream),
+    )
+
+    # Then it says it needs an interactive terminal, exits 1, and asks, fetches and
+    # writes nothing
+    assert exit_code == 1
+    assert "needs an interactive terminal" in capsys.readouterr().out
+    assert requests == []
     assert config_file.read_text(encoding="utf-8") == KEYS_ONLY
     assert not (tmp_path / "config.yml.bak").exists()
 
@@ -466,13 +551,9 @@ def test_setup_names_the_backup_it_made_beside_a_custom_config_file(
     assert str(tmp_path / "home.yml.bak") in console.lines[-1]
 
 
-def listed(console: ScriptedConsole) -> list[str]:
-    """The numbered lines setup printed, without their numbers."""
-    return [
-        line.split(".", 1)[1].split()
-        for line in console.lines
-        if line.lstrip().split(".", 1)[0].isdigit()
-    ]
+def station_lists(console: ScriptedConsole) -> list[list[str]]:
+    """Every nearby-station list setup showed, in order."""
+    return [items for items in console.lists if items and items[-1] == "Done"]
 
 
 def test_setup_lists_the_active_rail_stations_within_1_5_km_nearest_first(
@@ -487,12 +568,15 @@ def test_setup_lists_the_active_rail_stations_within_1_5_km_nearest_first(
     console = ScriptedConsole("ZZ2 2ZZ")
     run_setup(config_file, console)
 
-    # Then only the three are shown, nearest first, each with its distance in metres,
-    # and Alder Green once, at its nearer entry's distance
-    assert listed(console) == [
-        ["Alder", "Green", "(ZZA)", "124", "m"],
-        ["Alder", "Park", "(ZZB)", "203", "m"],
-        ["Hazel", "Cross", "(ZZH)", "991", "m"],
+    # Then only the three are listed, nearest first, each with its distance in
+    # metres, Alder Green once, at its nearer entry's distance, and "Done" last
+    assert station_lists(console) == [
+        [
+            "Alder Green (ZZA) 124 m",
+            "Alder Park (ZZB) 203 m",
+            "Hazel Cross (ZZH) 991 m",
+            "Done",
+        ]
     ]
 
 
@@ -514,7 +598,7 @@ def test_setup_lists_only_stations_whose_crs_is_three_upper_case_letters(
     run_setup(config_file, console, upstream)
 
     # Then only the valid CRS is listed
-    assert listed(console) == [["Elm", "(ZZQ)", "0", "m"]]
+    assert station_lists(console) == [["Elm (ZZQ) 0 m", "Done"]]
 
 
 def test_setup_says_it_is_downloading_naptan_before_it_starts(tmp_path: Path) -> None:
@@ -541,18 +625,20 @@ def test_setup_shows_each_destination_on_a_picked_stations_board_once_with_its_c
     # Given a picked station whose board has trains to three destinations, two of
     # them to Northgate Central
     config_file = keys_only_config(tmp_path)
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "")
+    console = ScriptedConsole("ZZ2 2ZZ", "Alder Green")
 
-    # When setup shows them
+    # When setup lists them for direction A
     run_setup(config_file, console)
 
-    # Then each destination appears once with its count of trains
-    destinations = listed(console)[3:]
+    # Then each destination appears once with its count of trains, followed by the
+    # way to type names instead
+    *destinations, last = console.lists[1]
     assert sorted(destinations) == [
-        ["Northgate", "Central", "(NTH)", "x2"],
-        ["Southmoor", "(SMR)", "x1"],
-        ["Westerton", "(WTN)", "x1"],
+        "Northgate Central (NTH) x2",
+        "Southmoor (SMR) x1",
+        "Westerton (WTN) x1",
     ]
+    assert last == "Type station names instead"
 
 
 def written_boards(config_file: Path) -> list[dict[str, object]]:
@@ -566,9 +652,17 @@ def test_setup_writes_a_board_with_default_labels_towards_each_directions_first(
     # Southmoor
     config_file = keys_only_config(tmp_path)
 
-    # When the user puts Northgate Central and Southmoor in A and Westerton in B,
+    # When the user ticks Northgate Central and Southmoor for A and Westerton for B,
     # and accepts the default labels
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1,3", "2", "", "", "")
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Southmoor"],
+        ["Westerton"],
+        "",
+        "",
+        "Done",
+    )
     exit_code = run_setup(config_file, console)
 
     # Then the board has directions towards the first destination of each, with
@@ -592,30 +686,20 @@ def test_setup_writes_the_label_the_user_types_for_a_direction(tmp_path: Path) -
     config_file = keys_only_config(tmp_path)
 
     # When the user types a new label for direction A
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1,3", "2", "Northbound", "", "")
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Southmoor"],
+        ["Westerton"],
+        "Northbound",
+        "",
+        "Done",
+    )
     run_setup(config_file, console)
 
     # Then that label is written, and B keeps its default
     labels = [d["label"] for d in written_boards(config_file)[0]["directions"]]
     assert labels == ["Northbound", "Towards Westerton"]
-
-
-def test_setup_refuses_a_destination_in_both_directions_and_asks_again(
-    tmp_path: Path,
-) -> None:
-    # Given Northgate Central is already in direction A
-    config_file = keys_only_config(tmp_path)
-
-    # When the user tries to put it in B too, then puts Westerton there instead
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1,3", "1", "2", "", "", "")
-    exit_code = run_setup(config_file, console)
-
-    # Then setup refuses, asks for B again, and writes only Westerton in B
-    assert exit_code == 0
-    b_questions = [q for q in console.questions if q.startswith("Direction B")]
-    assert len(b_questions) == 2
-    directions = written_boards(config_file)[0]["directions"]
-    assert directions[1]["destinations"] == ["WTN"]
 
 
 def test_setup_asks_for_station_names_when_the_board_is_empty(tmp_path: Path) -> None:
@@ -625,7 +709,7 @@ def test_setup_asks_for_station_names_when_the_board_is_empty(tmp_path: Path) ->
     # When setup builds its directions and the user types one station name for
     # each, then accepts the default labels
     console = ScriptedConsole(
-        "ZZ2 2ZZ", "2", "hazel", "", "elm road low", "", "", "", ""
+        "ZZ2 2ZZ", "Alder Park", "hazel", "", "elm road low", "", "", "", "Done"
     )
     exit_code = run_setup(config_file, console)
 
@@ -643,26 +727,57 @@ def test_setup_asks_for_station_names_when_the_board_is_empty(tmp_path: Path) ->
     ]
 
 
+def test_setup_leaves_direction_as_destinations_out_of_direction_bs_list(
+    tmp_path: Path,
+) -> None:
+    # Given direction A holds Northgate Central from the board
+    config_file = keys_only_config(tmp_path)
+
+    # When direction B's list is shown
+    console = ScriptedConsole("ZZ2 2ZZ", "Alder Green", ["Northgate"])
+    run_setup(config_file, console)
+
+    # Then it offers only the other destinations, and typing names
+    assert sorted(console.lists[2][:-1]) == ["Southmoor (SMR) x1", "Westerton (WTN) x1"]
+    assert console.lists[2][-1] == "Type station names instead"
+
+
 def test_setup_lists_several_matching_stations_to_pick_and_asks_again_for_none(
     tmp_path: Path,
 ) -> None:
     # Given a picked station whose board is empty
     config_file = keys_only_config(tmp_path)
 
-    # When the user types a name matching two stations for A and picks the second,
-    # then a name matching none for B, then one that matches
+    # When the user types a name matching two stations for A and picks "None of
+    # these", types it again and picks the second, then types a name matching no
+    # station for B, then one that matches
     console = ScriptedConsole(
-        "ZZ2 2ZZ", "2", "elm road", "2", "", "nowhere", "hazel", "", "", "", ""
+        "ZZ2 2ZZ",
+        "Alder Park",
+        "elm road",
+        "None of these",
+        "elm road",
+        "Elm Road Low",
+        "",
+        "nowhere",
+        "hazel",
+        "",
+        "",
+        "",
+        "Done",
     )
     exit_code = run_setup(config_file, console)
 
-    # Then setup lists both matches to pick from, says when none matches and asks
-    # again, and writes the stations picked
+    # Then setup lists both matches to pick from with a way out, asks for the name
+    # again after "None of these", says when none matches, and writes the stations
+    # picked
     assert exit_code == 0
-    assert listed(console)[-2:] == [
-        ["Elm", "Road", "(ZZD)"],
-        ["Elm", "Road", "Low", "Level", "(ZZF)"],
-    ]
+    match_lists = [items for items in console.lists if items[-1] == "None of these"]
+    assert (
+        match_lists
+        == [["Elm Road (ZZD)", "Elm Road Low Level (ZZF)", "None of these"]] * 2
+    )
+    assert console.questions.count("Direction A station name: ") == 3
     assert any("nowhere" in line for line in console.lines)
     directions = written_boards(config_file)[0]["directions"]
     assert [d["destinations"] for d in directions] == [["ZZF"], ["ZZH"]]
@@ -676,7 +791,7 @@ def test_setup_asks_again_when_a_direction_is_left_without_a_station(
 
     # When the user finishes direction A without typing a station, then types one
     console = ScriptedConsole(
-        "ZZ2 2ZZ", "2", "", "hazel", "", "elm road low", "", "", "", ""
+        "ZZ2 2ZZ", "Alder Park", "", "hazel", "", "elm road low", "", "", "", "Done"
     )
     exit_code = run_setup(config_file, console)
 
@@ -684,25 +799,6 @@ def test_setup_asks_again_when_a_direction_is_left_without_a_station(
     assert exit_code == 0
     directions = written_boards(config_file)[0]["directions"]
     assert [d["destinations"] for d in directions] == [["ZZH"], ["ZZF"]]
-
-
-def test_setup_asks_again_for_a_destination_number_not_on_the_board(
-    tmp_path: Path,
-) -> None:
-    # Given a picked station whose board lists three destinations
-    config_file = keys_only_config(tmp_path)
-
-    # When the user answers direction A with a number not listed, then with words,
-    # then with a listed number
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "9", "north", "1", "2", "", "", "")
-    exit_code = run_setup(config_file, console)
-
-    # Then setup asks for A again each time and writes the board
-    assert exit_code == 0
-    a_questions = [q for q in console.questions if q.startswith("Direction A")]
-    assert len(a_questions) == 3
-    directions = written_boards(config_file)[0]["directions"]
-    assert [d["destinations"] for d in directions] == [["NTH"], ["WTN"]]
 
 
 def naptan_of(*stations: tuple[str, str, float, float]) -> bytes:
@@ -743,15 +839,15 @@ def test_setup_stops_asking_for_stations_at_the_four_the_screen_fits(
     # When the user picks four of them, typing a station for each direction
     one_station = ["oak d", "", "oak e", "", "", ""]
     console = ScriptedConsole(
-        "ZZ2 2ZZ", *(answer for n in "1234" for answer in (n, *one_station))
+        "ZZ2 2ZZ",
+        *(answer for letter in "ABCD" for answer in (f"Oak {letter}", *one_station)),
     )
     exit_code = run_setup(config_file, console, upstream)
 
-    # Then setup says the screen fits no more, asks for no fifth, and writes four
+    # Then setup says the screen fits no more, lists no fifth time, and writes four
     assert exit_code == 0
     assert any("no more than 4" in line for line in console.lines)
-    picks = [q for q in console.questions if q.startswith("Station number to add")]
-    assert len(picks) == 4
+    assert len(station_lists(console)) == 4
     assert [board["crs"] for board in written_boards(config_file)] == [
         "ZOA",
         "ZOB",
@@ -782,7 +878,7 @@ def test_setup_stops_naming_the_key_or_service_that_failed_and_writes_nothing(
         return upstream_services(request)
 
     # When setup reads the stations, then a picked station's board
-    console = ScriptedConsole("ZZ2 2ZZ", "1")
+    console = ScriptedConsole("ZZ2 2ZZ", "Alder Green")
     exit_code = run_setup(config_file, console, upstream)
 
     # Then it exits non-zero naming the key or service, and config.yml is unchanged
@@ -804,7 +900,7 @@ def test_setup_with_no_active_station_within_1_5_km_says_so_and_writes_no_boards
     # Then it says none was found, asks for no station, and writes boards empty
     assert exit_code == 0
     assert any("No active rail station within 1.5 km" in line for line in console.lines)
-    assert not [q for q in console.questions if q.startswith("Station number")]
+    assert station_lists(console) == []
     assert written_boards(config_file) == []
 
 
@@ -825,7 +921,7 @@ def test_setup_stops_when_a_board_cannot_be_read_and_writes_nothing(
         return upstream_services(request)
 
     # When setup reads a picked station's board
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1", "2", "", "", "")
+    console = ScriptedConsole("ZZ2 2ZZ", "Alder Green")
     exit_code = run_setup(config_file, console, upstream)
 
     # Then it exits non-zero naming Rail Data Marketplace, and writes nothing
@@ -863,13 +959,15 @@ def test_setup_skips_the_places_a_board_gives_without_a_usable_destination(
             return httpx.Response(200, content=board)
         return upstream_services(request)
 
-    # When the user picks Northgate Central for A and types a name for B
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1", "", "hazel", "", "", "", "")
+    # When the user ticks Northgate Central for A and types a name for B
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "Alder Green", ["Northgate"], "hazel", "", "", "", "Done"
+    )
     exit_code = run_setup(config_file, console, upstream)
 
     # Then only Northgate Central is listed and setup completes
     assert exit_code == 0
-    assert listed(console)[3:] == [["Northgate", "Central", "(NTH)", "x1"]]
+    assert console.lists[1][:-1] == ["Northgate Central (NTH) x1"]
     directions = written_boards(config_file)[0]["directions"]
     assert [d["destinations"] for d in directions] == [["NTH"], ["ZZH"]]
 
@@ -882,7 +980,7 @@ def test_setup_explains_how_to_type_names_when_the_board_is_empty(
 
     # When setup asks for the directions
     console = ScriptedConsole(
-        "ZZ2 2ZZ", "2", "hazel", "", "elm road low", "", "", "", ""
+        "ZZ2 2ZZ", "Alder Park", "hazel", "", "elm road low", "", "", "", "Done"
     )
     run_setup(config_file, console)
 
@@ -890,26 +988,78 @@ def test_setup_explains_how_to_type_names_when_the_board_is_empty(
     said = "The board has no trains now: type station names for each direction."
     assert console.lines.count(said) == 1
     assert console.questions.index("Direction A station name: ") > 0
+    # and lists no destinations to tick
+    assert console.lists == station_lists(console)
 
 
-def test_setup_asks_again_for_a_number_that_is_not_ascii_digits(
+def test_setup_asks_for_names_for_b_when_a_has_every_destination(
     tmp_path: Path,
 ) -> None:
-    # Given a nearby station list and a board with destinations
+    # Given a picked station whose board lists Northgate Central, Westerton and
+    # Southmoor
     config_file = keys_only_config(tmp_path)
 
-    # When the user types a superscript two at each number prompt, then a real number
+    # When the user ticks all three for direction A
     console = ScriptedConsole(
-        "ZZ2 2ZZ", "\u00b2", "1", "\u00b2", "1,\u00b2", "1", "2", "", "", ""
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Westerton", "Southmoor"],
+        "hazel",
+        "",
+        "",
+        "",
+        "Done",
     )
     exit_code = run_setup(config_file, console)
 
-    # Then each is asked again, the number prompt says a blank answer types names,
-    # and setup completes
+    # Then setup says why and asks for B's station names without a list
     assert exit_code == 0
-    a_question = next(q for q in console.questions if q.startswith("Direction A"))
-    assert "blank to type names" in a_question
-    assert len(written_boards(config_file)) == 1
+    assert len(console.lists) == 3  # stations, A's destinations, stations again
+    assert any("Every destination" in line for line in console.lines)
+    directions = written_boards(config_file)[0]["directions"]
+    assert directions[1]["destinations"] == ["ZZH"]
+
+
+def test_setup_keeps_ticked_destinations_and_adds_typed_names(tmp_path: Path) -> None:
+    # Given a picked station whose board lists destinations
+    config_file = keys_only_config(tmp_path)
+
+    # When the user ticks Northgate Central and "Type station names instead" for A,
+    # types Hazel Cross, then ticks Westerton for B
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Type station names"],
+        "hazel",
+        "",
+        ["Westerton"],
+        "",
+        "",
+        "Done",
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then direction A holds both
+    assert exit_code == 0
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["NTH", "ZZH"], ["WTN"]]
+
+
+def test_setup_asks_for_station_names_when_nothing_is_ticked(tmp_path: Path) -> None:
+    # Given a picked station whose board lists destinations
+    config_file = keys_only_config(tmp_path)
+
+    # When the user ticks nothing for direction A, types Hazel Cross, then ticks
+    # Westerton for B
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "Alder Green", [], "hazel", "", ["Westerton"], "", "", "Done"
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then direction A is the typed station
+    assert exit_code == 0
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["ZZH"], ["WTN"]]
 
 
 def test_setup_refuses_a_station_typed_for_b_that_is_already_in_a_from_the_board(
@@ -924,9 +1074,20 @@ def test_setup_refuses_a_station_typed_for_b_that_is_already_in_a_from_the_board
             return httpx.Response(200, content=board)
         return upstream_services(request)
 
-    # When the user picks Hazel Cross from the board for A, then types its name for B,
-    # then picks Elm Road for B
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1", "", "hazel", "", "2", "", "", "")
+    # When the user ticks Hazel Cross for A, then types its name for B, then ticks
+    # Elm Road for B
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Hazel Cross"],
+        ["Type station names"],
+        "hazel",
+        "",
+        ["Elm Road"],
+        "",
+        "",
+        "Done",
+    )
     exit_code = run_setup(config_file, console, upstream)
 
     # Then setup refuses Hazel Cross for B, asks again, and writes one in each
@@ -934,23 +1095,6 @@ def test_setup_refuses_a_station_typed_for_b_that_is_already_in_a_from_the_board
     assert any("already in direction A" in line for line in console.lines)
     directions = written_boards(config_file)[0]["directions"]
     assert [d["destinations"] for d in directions] == [["ZZH"], ["ZZD"]]
-
-
-def test_setup_keeps_a_destination_once_when_the_user_lists_it_twice(
-    tmp_path: Path,
-) -> None:
-    # Given a picked station whose board lists Northgate Central, Westerton and
-    # Southmoor
-    config_file = keys_only_config(tmp_path)
-
-    # When the user answers direction A with a number twice
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1,1,3", "2", "", "", "")
-    exit_code = run_setup(config_file, console)
-
-    # Then A holds each destination once
-    assert exit_code == 0
-    directions = written_boards(config_file)[0]["directions"]
-    assert directions[0]["destinations"] == ["NTH", "SMR"]
 
 
 def test_setup_matches_typed_names_only_to_active_stations_with_a_crs(
@@ -963,7 +1107,16 @@ def test_setup_matches_typed_names_only_to_active_stations_with_a_crs(
     # When the user types Cedar Vale for A, then Hazel Cross, then Elm Road Low Level
     # for B
     console = ScriptedConsole(
-        "ZZ2 2ZZ", "2", "cedar", "hazel", "", "elm road low", "", "", "", ""
+        "ZZ2 2ZZ",
+        "Alder Park",
+        "cedar",
+        "hazel",
+        "",
+        "elm road low",
+        "",
+        "",
+        "",
+        "Done",
     )
     exit_code = run_setup(config_file, console)
 
@@ -1003,10 +1156,10 @@ def test_setup_stops_when_naptan_returns_a_file_it_cannot_read(
     assert config_file.read_text(encoding="utf-8") == KEYS_ONLY
 
 
-def test_setup_refuses_a_station_picked_twice_and_asks_for_its_board_once(
+def test_setup_leaves_an_added_station_out_of_the_list_and_writes_on_done(
     tmp_path: Path,
 ) -> None:
-    # Given a station already added
+    # Given Alder Green has been added
     config_file = keys_only_config(tmp_path)
     board_requests: list[str] = []
 
@@ -1015,15 +1168,21 @@ def test_setup_refuses_a_station_picked_twice_and_asks_for_its_board_once(
             board_requests.append(request.url.path)
         return upstream_services(request)
 
-    # When the user picks it again, then is done
-    console = ScriptedConsole("ZZ2 2ZZ", "1", "1", "2", "", "", "1", "")
+    # When the station list is shown again and the user chooses "Done"
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "Alder Green", ["Northgate"], ["Westerton"], "", "", "Done"
+    )
     exit_code = run_setup(config_file, console, upstream)
 
-    # Then setup says it is already added, asks again, and writes one board from one
-    # board request
+    # Then Alder Green is no longer listed, and the one board added is written from
+    # one board request
     assert exit_code == 0
-    assert any("Alder Green is already added." in line for line in console.lines)
-    assert len(written_boards(config_file)) == 1
+    assert station_lists(console)[1] == [
+        "Alder Park (ZZB) 203 m",
+        "Hazel Cross (ZZH) 991 m",
+        "Done",
+    ]
+    assert [board["crs"] for board in written_boards(config_file)] == ["ZZA"]
     assert len(board_requests) == 1
 
 
@@ -1047,7 +1206,7 @@ def test_setup_asks_for_more_of_a_name_that_matches_over_20_stations(
 
     # When the user types "ash" for A, then more of a name
     console = ScriptedConsole(
-        "ZZ2 2ZZ", "1", "ash", "ash c", "", "ash d", "", "", "", ""
+        "ZZ2 2ZZ", "Quay", "ash", "ash c", "", "ash d", "", "", "", "Done"
     )
     exit_code = run_setup(config_file, console, upstream)
 

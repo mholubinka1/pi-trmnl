@@ -29,13 +29,13 @@ The time the dashboard-feed makes no upstream calls: from the Kindle's sleep sta
 _Avoid_: night mode, off hours
 
 **Refresh**:
-One round of upstream calls, one per rail station and one per bus or tram stop, made at most once a minute however often Terminus asks; requests in between are answered from the last refresh. A board's `fetched_at` records its last successful refresh.
+One round of upstream calls, one per rail station and one per bus or tram stop, made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. A board's `fetched_at` records its last successful refresh.
 _Avoid_: poll, sync, update
 
 ### Configuration
 
 **Setup**:
-The interactive `dashboard-feed setup` command, run from a checkout, that turns a postcode and the user's picks into a complete `config.yml`. It needs the TfL and rail keys already in that file.
+The interactive `dashboard-feed setup` command, run in a terminal from a checkout or in the image, that turns a postcode and the user's picks into a complete `config.yml`. It needs the TfL and rail keys already in that file.
 _Avoid_: wizard, installer, onboarding
 
 **Search radius**:
