@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: chore/pin-python-to-image-version
 
 ## CI and dev Python follow one pin that matches the image
