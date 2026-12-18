@@ -109,13 +109,14 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    `data/uploads` is a mount point), so on another host back up by hand:
 
    ```bash
-   dest="$TERMINUS_ROOT/backups/$(date +%Y%m%d-%H%M%S)" && mkdir -p "$dest"
-   docker compose exec -T database pg_dump -U "$DATABASE_USER" -d "$DATABASE_NAME" --format=custom \
-     > "$dest/terminus.dump"
-   sudo tar czf "$dest/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads" .
+   set -a && . ./.env && set +a
+   dest="$TERMINUS_ROOT/backups/$(date +%Y%m%d-%H%M%S)" && mkdir -p "$dest" &&
+     docker compose exec -T database pg_dump -U "$DATABASE_USER" -d "$DATABASE_NAME" --format=custom \
+     > "$dest/terminus.dump" &&
+     sudo tar czf "$dest/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads" .
    ```
 
-   Restore as in [Backup and restore](#backup-and-restore).
+   Restore as in [Backup and restore](#backup-and-restore), from your checkout rather than `~/pi-trmnl`.
 6. Build the dashboard-feed image on the host, under the name compose looks for, so it needs no pull:
 
    ```bash
