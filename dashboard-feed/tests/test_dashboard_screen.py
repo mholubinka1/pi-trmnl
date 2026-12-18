@@ -7,6 +7,7 @@ from typing import Any
 
 import jsonschema
 import pytest
+from liquid.exceptions import LiquidError
 from screen import main, render
 
 FIXTURES = Path(__file__).parent / "fixtures" / "dashboard"
@@ -157,3 +158,16 @@ def test_the_template_job_fails_on_a_liquid_syntax_error(tmp_path: Path) -> None
     # Then it fails before taking any picture
     assert code == 1
     assert not list(tmp_path.glob("*.png"))
+
+
+def test_a_misspelt_field_in_the_template_fails_rather_than_rendering_blank(
+    tmp_path: Path,
+) -> None:
+    # Given a template naming a field the document does not have
+    misspelt = tmp_path / "misspelt.liquid"
+    misspelt.write_text("{{ source_1.weather.stael }}", "utf-8")
+
+    # When the screen is rendered with it
+    # Then rendering fails instead of leaving that text blank
+    with pytest.raises(LiquidError):
+        render(fixture("normal"), misspelt)
