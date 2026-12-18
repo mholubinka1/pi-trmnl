@@ -70,7 +70,7 @@ def rail_stations(transport: httpx.BaseTransport | None) -> Iterator[RailStation
                 element.clear()
 
 
-def _stations(stop_point: "Element") -> Iterator[RailStation]:
+def _stations(stop_point: Element) -> Iterator[RailStation]:
     """One station per rail reference on the StopPoint: most carry one, some none."""
     translation = f"{_NS}Place/{_NS}Location/{_NS}Translation/{_NS}"
     latitude = _coordinate(stop_point.findtext(f"{translation}Latitude"), 90)

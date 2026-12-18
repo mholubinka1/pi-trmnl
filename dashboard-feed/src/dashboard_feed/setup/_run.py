@@ -53,7 +53,7 @@ def run_setup(
     console.say(f"Setup writes {config_file}")
     try:
         return _setup(config_file, transport, console)
-    except (SetupCancelled, KeyboardInterrupt):
+    except SetupCancelled, KeyboardInterrupt:
         console.say("Setup cancelled; nothing written")
         return 1
 
@@ -168,7 +168,7 @@ def _read_stations(
         return list(rail_stations(transport))
     except httpx.HTTPError as error:
         _say_failed(console, "NaPTAN", error)
-    except (ParseError, DefusedXmlException):
+    except ParseError, DefusedXmlException:
         console.say("NaPTAN returned a file setup cannot read; nothing written")
     return None
 

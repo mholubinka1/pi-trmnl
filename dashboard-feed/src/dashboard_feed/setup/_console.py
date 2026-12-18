@@ -24,7 +24,7 @@ class StdioConsole:
         """Prompt on the terminal; the end of input cancels setup."""
         try:
             return input(prompt)
-        except (EOFError, KeyboardInterrupt):
+        except EOFError, KeyboardInterrupt:
             raise SetupCancelled from None
 
     def say(self, line: str) -> None:
