@@ -70,27 +70,28 @@ template becomes keys-only and `config.yml.bak` is gitignored.
 
 **Blocked by**: #43
 
-**User stories**: 13, 21, 22, 23, 24, 25
+**User stories**: 21, 22, 23, 24, 25, 26
 
 ### What to build
 
-After the postcode, Setup lists the bus and tram stops within 1 km from one TfL radius call, nearest first, 10 a
-page, with name, stop letter, towards, routes and distance. The user can filter by route or name and pick by
-number up to 6. The picks are written to `bus_stops` in pick order. Outside London it explains TfL's coverage and
-writes no stops.
+After the rail stations, Setup lists the bus and tram stops within 1 km from one TfL radius call in an arrow-key
+list, nearest first, with name, stop letter, towards, routes and distance, and Done last. Typing filters the
+list. The user picks one at a time up to 6, written to `bus_stops` in pick order. Outside London it explains
+TfL's coverage and writes no stops. A TfL failure is said, and the rail boards are still written with no stops.
 
 ### Acceptance criteria
 
-- [ ] Given TfL returns 14 stops within 1 km, when setup lists them, then the first page shows the 10 nearest, nearest first, each with name, stop letter, towards, routes and distance in metres.
-- [ ] Given the list, when the user asks for the next page, then the remaining 4 stops are shown.
-- [ ] Given the list, when the user filters by a route number, then only stops serving that route are shown; and when they filter by part of a name, only stops whose name contains it, case insensitive.
-- [ ] Given the user picks two stops by number and says done, when setup finishes, then bus_stops holds those two NaPTAN ids in pick order.
-- [ ] Given the user has picked 6 stops, when setup would ask for another, then it says the screen fits no more and moves on.
-- [ ] Given a tram stop is picked, when setup finishes, then bus_stops holds its single 940 id.
-- [ ] Given TfL returns stops with no lines, or stops for modes other than bus and tram, when setup lists them, then those stops are not shown.
-- [ ] Given TfL returns no stops, when setup reaches bus and tram, then it says bus and tram boards need TfL, which covers London only, and writes bus_stops as an empty list.
-- [ ] Given TfL rejects the app key with 401 or 403, when setup searches, then it exits non-zero naming tfl.app_key and config.yml is unchanged.
-- [ ] Given setup searches TfL, when the request is made, then it asks for a 1000 m radius around the postcode's full-precision coordinates and carries the app key.
+- [x] Given TfL returns stops within 1 km, when setup reaches bus and tram after rail, then one arrow-key list shows them nearest first, each with name, stop letter, towards, routes and metres, and Done last.
+- [x] Given the list, when the user types a route number or part of a name, then only matching stops are shown, case insensitive.
+- [x] Given the user picks two stops and then Done, when setup finishes, then bus_stops holds their NaPTAN ids in pick order, and a picked stop leaves the list.
+- [x] Given 6 stops are picked, when setup would ask for another, then it says the screen fits no more than 6 stops and moves on.
+- [x] Given a tram stop is picked, when setup finishes, then bus_stops holds its one 940 id.
+- [x] Given TfL returns stops with no lines, or modes other than bus and tram, when setup lists them, then they are not listed.
+- [x] Given TfL returns no stops, when setup reaches bus and tram, then it says bus and tram boards need TfL, which covers London only, and writes bus_stops as an empty list.
+- [x] Given TfL rejects the app key with 401 or 403, when setup searches, then it names tfl.app_key, writes the rail boards with bus_stops as an empty list and exits 0.
+- [x] Given any other TfL failure (timeout, 5xx or an unreadable body), when setup searches, then it says TfL failed and why, writes the rail boards with no stops and exits 0.
+- [x] Given setup searches TfL, when the request is made, then it asks for a 1000 m radius around the postcode's full-precision coordinates and carries the app key.
+- [x] Given stops were picked, when setup finishes, then the closing line no longer says to add bus or tram stops by hand.
 
 ---
 

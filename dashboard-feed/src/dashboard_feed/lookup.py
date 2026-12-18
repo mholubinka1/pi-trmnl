@@ -1,36 +1,11 @@
 """Look up the TfL stop ids and rail CRS codes that config.yml needs."""
 
 import sys
-from collections.abc import Iterator
-from typing import Any
 
 import httpx
 
 from dashboard_feed.naptan import rail_stations
-
-TFL_API = "https://api.tfl.gov.uk"
-_STOP_TYPES = {"NaptanPublicBusCoachTram", "NaptanMetroStation"}
-_MODES = {"bus", "tram"}
-
-
-def _bus_and_tram_stops(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
-    """Yield every bus stop and tram station in a StopPoint tree."""
-    # Underground and DLR stations are metro stations too: keep only bus and tram.
-    if node.get("stopType") in _STOP_TYPES and _MODES & set(node.get("modes", [])):
-        yield node
-    for child in node.get("children", []):
-        yield from _bus_and_tram_stops(child)
-
-
-def _towards(node: dict[str, Any]) -> str:
-    """The first Towards value on the node or, failing that, its descendants."""
-    for prop in node.get("additionalProperties", []):
-        if prop["key"] == "Towards":
-            return str(prop["value"])
-    for child in node.get("children", []):
-        if towards := _towards(child):
-            return towards
-    return ""
+from dashboard_feed.stoppoints import TFL_API, bus_and_tram_stops, towards
 
 
 def find_stop(name: str, transport: httpx.BaseTransport | None) -> int:
@@ -44,13 +19,13 @@ def find_stop(name: str, transport: httpx.BaseTransport | None) -> int:
         for match in search.json()["matches"]:
             response = client.get(f"/StopPoint/{match['id']}")
             response.raise_for_status()
-            for stop in _bus_and_tram_stops(response.json()):
+            for stop in bus_and_tram_stops(response.json()):
                 found = True
-                towards = _towards(stop)
+                stop_towards = towards(stop)
                 routes = ", ".join(line["name"] for line in stop.get("lines", []))
                 print(
                     f"{stop['commonName']}  {stop.get('stopLetter', '')}  "
-                    f"towards {towards}  routes {routes}  {stop['naptanId']}"
+                    f"towards {stop_towards}  routes {routes}  {stop['naptanId']}"
                 )
     if not found:
         print(f"No bus or tram stop found matching {name!r}", file=sys.stderr)

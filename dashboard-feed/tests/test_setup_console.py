@@ -67,3 +67,26 @@ def test_interrupting_a_terminal_list_cancels_setup(keys: Keys, kind: str) -> No
     # When the user presses Ctrl-C, then setup is cancelled
     with pytest.raises(SetupCancelled):
         getattr(StdioConsole(), kind)("Station to add", ["Elm", "Done"])
+
+
+STOPS = [
+    "Alder Road (K) towards Uptown; routes 12, 73; 80 m",
+    "Beech Lane (M) towards Downtown; routes 5; 150 m",
+    "Done",
+]
+
+
+@pytest.mark.parametrize(
+    ("typed", "picked"),
+    [("5", 1), ("BEECH", 1), ("alder", 0)],
+    ids=["a route", "a name in capitals", "part of a name"],
+)
+def test_typing_narrows_a_terminal_list_to_the_matching_items(
+    keys: Keys, typed: str, picked: int
+) -> None:
+    # Given a list of stops
+    # When the user types a route or part of a name and presses Enter
+    keys(typed + ENTER)
+
+    # Then the first item that matches, ignoring case, is picked
+    assert StdioConsole().choose("Stop to add", STOPS) == picked
