@@ -156,8 +156,9 @@ config folder, Docker volumes, and starting the stack.
     both find-station and Setup. It keeps active stations with a CRS within 1.5 km by haversine distance, one
     entry per CRS (the nearest), sorted nearest first. A progress line is printed before the 27 MB download.
   - **picker**: the console's arrow-key list, nearest first with Done last, picked one at a time until Done
-    or the cap, which it announces. Typing filters the list (questionary's search filter, on for every list):
-    it matches a route or the name, case insensitive. Revised for #44 after setup moved to arrow-key lists.
+    or the cap, which it announces. Typing filters the list (questionary's search filter, on for every
+    pick-one list; the short destination tick lists stay unfiltered): it matches a route or the name, case
+    insensitive. Revised for #44 after setup moved to arrow-key lists.
   - **directions**: one Rail Data Marketplace board call per picked station, using the rail module's board URL,
     header and 25-row limit. It groups services by final destination CRS with a count, and the user assigns each
     to A, B or neither. Labels default to "Towards `<name of the first destination assigned>`". The typed
