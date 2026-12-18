@@ -8,9 +8,12 @@ tool they run:
 - **Run Tests** (`run-tests`) is the long, deterministic test suite.
 - **Build Image** (`build-image`) builds, smoke-tests and scans the image. It is bound to the network and talks to
   registries.
+- **Render Template** (`render-template`, pi-trmnl only, added in #16) renders the Kindle screen in Chromium and fails
+  on a Liquid error or overflow. It is deterministic but needs a browser, so it stays out of Run Tests.
 - **Publish Image** (`publish-image`) runs on `main` only and pushes the image.
 
-Run Tests and Build Image both wait for the gate, then run in parallel, and Publish Image waits for both. A lint
+Run Tests, Render Template and Build Image all wait for the gate, then run in parallel, and Publish Image waits for Run
+Tests and Build Image. A lint
 failure stops a run before the long jobs start. "Re-run failed jobs" re-runs only the job that failed, so a
 registry flake re-runs the image job and never the tests.
 

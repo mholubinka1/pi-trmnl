@@ -73,12 +73,12 @@ def test_every_board_appears_in_the_configured_order() -> None:
     # Then each rail direction, then each tram direction, then each bus stop appears,
     # in the order the feed gives them, each with its first departure or arrival
     expected = [
-        "Alder Park", "to Northbound", "17:08", "Northgate",
-        "Alder Park", "to Southbound", "17:15", "Southmere",
-        "Cedar Vale", "to Northbound", "17:12", "Northgate Low Level",
-        "Elm Road", "to Westbound", "17:19", "Westwood",
-        "Placeholder Halt", "to Westwood", "9 min", "Westwood",
-        "Placeholder Halt", "to Eastfield", "Due", "Eastfield",
+        "Alder Park to Northbound", "17:08", "Northgate",
+        "Alder Park to Southbound", "17:15", "Southmere",
+        "Cedar Vale to Northbound", "17:12", "Northgate Low Level",
+        "Elm Road to Westbound", "17:19", "Westwood",
+        "Placeholder Halt to Westwood", "9 min", "Westwood",
+        "Placeholder Halt to Eastfield", "Due", "Eastfield",
         "AA Alder Park Station", "Southmere", "901 2",
         "BB Birch Lane", "Southmere",
         "K Hazel Road", "Northgate",

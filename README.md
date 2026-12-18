@@ -435,11 +435,16 @@ titled after the PR, and the `Check PR Title` job checks them against the same h
 `uv run pre-commit run --all-files`.
 
 CI has two workflows. `.github/workflows/ci.yml` ("CI") runs on every pull request, push to main and manual dispatch,
-with four jobs grouped by kind of failure:
+with five jobs grouped by kind of failure:
 
 - `Lint, Scan and Validate` runs first and is the fast gate: the pre-commit hooks except pytest, gitleaks over the git
   history and `docker compose config` against `.env.example`.
-- `Run Tests` (pytest, failing under 80% coverage) and `Build Image` run in parallel once the gate passes.
+- `Run Tests` (pytest except the browser tests, failing under 80% coverage), `Render Template` and `Build Image` run in
+  parallel once the gate passes.
+- `Render Template` renders the Kindle screen (`dashboard-feed/templates/dashboard.liquid`) from the fixtures in
+  `dashboard-feed/tests/fixtures/dashboard/` in Chromium at 1448x1072, in 16 greys and DejaVu Sans. It runs the browser
+  tests and fails on a Liquid error or on anything that overflows its place. The pictures are attached to the run as
+  the `dashboard-screens` artifact.
 - `Build Image` logs in to Docker Hub, builds the dashboard-feed image on arm64, runs `scripts/smoke-test-image.sh`
   against it and runs Trivy, which fails on any fixable HIGH or CRITICAL vulnerability. The login and the image pulls
   retry up to 3 times, so a registry glitch never re-runs the tests; the build and the scan run once. Without the
@@ -456,7 +461,7 @@ should be trusted with it, or `Build Image` should get a separate read-only toke
 edited without re-running CI.
 
 `main` must be protected by hand in the repo settings: a pull request is required, and `Lint, Scan and Validate`,
-`Run Tests`, `Build Image` and `Check PR Title` must pass.
+`Run Tests`, `Render Template`, `Build Image` and `Check PR Title` must pass.
 
 The smoke test runs anywhere with Docker. Build the image first, then run the script:
 
@@ -466,6 +471,15 @@ scripts/smoke-test-image.sh docker.io/<user>/pi-trmnl-dashboard-feed:dev
 ```
 
 Stop any running dashboard-feed first: the service has a fixed container name.
+
+To see the screen locally, install Chromium once, then render any fixture to a PNG:
+
+```bash
+cd dashboard-feed && uv run playwright install chromium
+uv run python tools/screen.py --out /tmp/screens tests/fixtures/dashboard/normal.json
+```
+
+Without DejaVu Sans installed, Chromium uses another font, so `Render Template` in CI is the reference for what fits.
 
 ## Troubleshooting
 
