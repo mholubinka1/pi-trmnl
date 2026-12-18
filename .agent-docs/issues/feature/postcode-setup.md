@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/postcode-setup
 
 ## Home postcode drives the forecast
