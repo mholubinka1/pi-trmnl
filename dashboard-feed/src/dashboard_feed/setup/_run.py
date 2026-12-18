@@ -9,7 +9,7 @@ import httpx
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import ParseError
 
-from dashboard_feed.config import MAX_BOARDS, normalise_postcode
+from dashboard_feed.config import MAX_BOARDS, MAX_BUS_STOPS, normalise_postcode
 from dashboard_feed.naptan import RailStation, rail_stations
 from dashboard_feed.postcode import (
     Coordinates,
@@ -37,7 +37,6 @@ from dashboard_feed.setup._nearby import (
 from dashboard_feed.setup._writer import write_config
 
 DONE = "Done"
-_MAX_STOPS = 6  # bus_stops in config.py holds no more
 _RDM = "Rail Data Marketplace"
 _TFL = "TfL"
 _KEY_NAMES = {_RDM: "rail.api_key", _TFL: "tfl.app_key"}
@@ -164,7 +163,7 @@ def _pick_stops(
     console: Console,
 ) -> list[dict[str, str]]:
     """List the bus and tram stops near home and return those the user picks, up to
-    _MAX_STOPS, in pick order."""
+    MAX_BUS_STOPS, in pick order."""
     try:
         with httpx.Client(
             transport=transport, timeout=BOARD_DEADLINE_SECONDS
@@ -186,8 +185,10 @@ def _pick_stops(
         )
     picked: list[dict[str, str]] = []
     while remaining:
-        if len(picked) == _MAX_STOPS:
-            console.say(f"The screen fits no more than {_MAX_STOPS} bus or tram stops.")
+        if len(picked) == MAX_BUS_STOPS:
+            console.say(
+                f"The screen fits no more than {MAX_BUS_STOPS} bus or tram stops."
+            )
             break
         labels = [stop.label for stop in remaining]
         index = console.choose("Stop to add", [*labels, DONE])

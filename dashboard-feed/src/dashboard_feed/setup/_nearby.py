@@ -72,13 +72,10 @@ class NearbyStop:
     @property
     def label(self) -> str:
         """The stop as one list item."""
-        parts = [self.name + (f" ({self.letter})" if self.letter else "")]
+        head = self.name + (f" ({self.letter})" if self.letter else "")
         if self.towards:
-            parts[0] += f" towards {self.towards}"
-        if self.routes:
-            parts.append("routes " + ", ".join(self.routes))
-        parts.append(f"{self.metres} m")
-        return "; ".join(parts)
+            head += f" towards {self.towards}"
+        return f"{head}; routes {', '.join(self.routes)}; {self.metres} m"
 
 
 class StopsUnreadable(Exception):

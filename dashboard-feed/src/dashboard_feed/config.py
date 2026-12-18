@@ -122,6 +122,7 @@ class Schedule(_Strict):
 
 
 MAX_BOARDS = 4  # the screen fits no more
+MAX_BUS_STOPS = 6  # nor more than these
 
 
 class Direction(_Strict):
@@ -209,7 +210,7 @@ class Settings(_Strict):
     rail: Rail
     schedule: Schedule
     boards: list[Board] = Field(max_length=MAX_BOARDS)
-    bus_stops: list[BusStop] = Field(max_length=6)
+    bus_stops: list[BusStop] = Field(max_length=MAX_BUS_STOPS)
     timezone: ZoneInfo = ZoneInfo("Europe/London")
     terminus: dict[str, object] | None = None
     weather: Weather
