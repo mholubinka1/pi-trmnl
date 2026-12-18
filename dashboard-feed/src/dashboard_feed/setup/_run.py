@@ -30,7 +30,6 @@ from dashboard_feed.setup._nearby import (
     NearbyStation,
     nearby_stations,
 )
-from dashboard_feed.setup._picker import numbered, pick_number
 from dashboard_feed.setup._writer import write_config
 
 _RDM = "Rail Data Marketplace"
@@ -106,28 +105,23 @@ def _pick_boards(
 ) -> list[dict[str, Any]] | None:
     """List the nearby stations and build a board for each the user picks, up to
     MAX_BOARDS; None when a board cannot be read."""
-    for number, station in enumerate(nearby, start=1):
-        console.say(
-            numbered(number, f"{station.name} ({station.crs}) {station.metres} m")
-        )
     if not nearby:
         console.say(f"No active rail station within {NEARBY_METRES / 1000:g} km.")
     boards: list[dict[str, Any]] = []
-    added: set[str] = set()
+    remaining = list(nearby)
     with httpx.Client(transport=transport, timeout=BOARD_DEADLINE_SECONDS) as client:
-        while nearby:
+        while remaining:
             if len(boards) == MAX_BOARDS:
                 console.say(f"The screen fits no more than {MAX_BOARDS} stations.")
                 break
-            index = pick_number(
-                console, "Station number to add, blank when done: ", len(nearby)
-            )
-            if index is None:
+            items = [
+                f"{station.name} ({station.crs}) {station.metres} m"
+                for station in remaining
+            ]
+            index = console.choose("Station to add", [*items, "Done"])
+            if index == len(remaining):
                 break
-            picked = nearby[index]
-            if picked.crs in added:
-                console.say(f"{picked.name} is already added.")
-                continue
+            picked = remaining.pop(index)
             try:
                 destinations = board_destinations(
                     client, config["rail"]["api_key"], picked.crs
@@ -140,15 +134,6 @@ def _pick_boards(
                     f"{_RDM} returned a board setup cannot read; nothing written"
                 )
                 return None
-            for number, destination in enumerate(destinations, start=1):
-                console.say(
-                    numbered(
-                        number,
-                        f"{destination.name} ({destination.crs}) "
-                        f"x{destination.trains}",
-                    )
-                )
-            added.add(picked.crs)
             boards.append(
                 {
                     "name": picked.name,

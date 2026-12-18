@@ -178,10 +178,20 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 ### Set up config.yml
 
 Copy `config.yml.template` to `config.yml` at the root of your checkout (it is git-ignored) and fill in the two
-keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`. It asks for your home postcode, checks it on
-postcodes.io, and rewrites `config.yml` with the keys kept, the default schedule, a 5-day forecast and
-`Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored). It writes no stations or stops yet:
-add those by hand (see [Find stop and station ids](#find-stop-and-station-ids)), in this shape:
+keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`, in a terminal. Setup:
+
+1. Asks for your home postcode and checks it on postcodes.io.
+2. Downloads NaPTAN's rail stations (about 27 MB) and lists the active ones within 1.5 km, nearest first. Move with
+   ↑/↓ and press Enter to add one, or pick **Done** to finish. Added stations leave the list, and it stops at 4.
+3. For each station, shows its live departure board's destinations for direction A. Tick them with Space and press
+   Enter. Tick **Type station names instead**, or nothing, to type names instead. If a name matches several
+   stations, pick one from the list or pick **None of these** and type again. Then it does the same for direction B,
+   leaving out A's destinations, and asks for each direction's label.
+4. Rewrites `config.yml` with the keys kept, the stations, the default schedule, a 5-day forecast and
+   `Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored).
+
+Setup needs an interactive terminal: it stops before asking anything if it isn't in one. It writes no bus or tram
+stops yet: add those by hand (see [Find stop and station ids](#find-stop-and-station-ids)), in this shape:
 
 ```yaml
 boards:
@@ -232,8 +242,9 @@ On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<nam
 `serve` is the default. It takes `--port` (default 8080) and `--config-file` (default `/config/config.yml`). Compose runs it
 on 8080. To use another port, give the service `command: [serve, --port, <port>]` and change its healthcheck URL to match.
 
-`setup` runs from a checkout, not in the container. It takes `--config-file` (default `config.yml` at the checkout's
-root).
+`setup` takes `--config-file` (default `config.yml` at the checkout's root). It runs from a checkout, as above, or in
+the image with a terminal attached: `docker run --rm -it -v <config folder>:/config <image> setup --config-file
+/config/config.yml`.
 
 ## Backup and restore
 
