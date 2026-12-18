@@ -86,8 +86,10 @@ jobs:
       # No coverage gate: it measures the shipped code, which this subset barely touches.
       - name: Run the browser tests
         run: uv run pytest -m browser --no-cov
-      # The oversized fixture is left out: it must fail, and the browser tests check that it does.
+      # The oversized fixture is left out: it must fail, and the browser tests check that it does. Runs after a
+      # failed browser test too, so the pictures are there when the layout needs looking at.
       - name: Render the fixtures and fail on any overflow
+        if: ${{ !cancelled() }}
         run: |
           uv run python tools/screen.py --out "$RUNNER_TEMP/screens" \
             tests/fixtures/dashboard/normal.json \
