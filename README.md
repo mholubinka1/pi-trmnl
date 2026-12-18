@@ -184,9 +184,9 @@ keys. Then run `uv run dashboard-feed setup` in `dashboard-feed/`, in a terminal
 2. Downloads NaPTAN's rail stations (about 27 MB) and lists the active ones within 1.5 km, nearest first. Move with
    ↑/↓ and press Enter to add one, or pick **Done** to finish. Added stations leave the list, and it stops at 4.
 3. For each station, shows its live departure board's destinations for direction A. Tick them with Space and press
-   Enter. Tick **Type station names instead**, or nothing, to type names instead. If a name matches several
-   stations, pick one from the list or pick **None of these** and type again. Then it does the same for direction B,
-   leaving out A's destinations, and asks for each direction's label.
+   Enter. Tick **Type station names instead** to add stations by name as well, or tick nothing to type them all. If
+   a name matches several stations, pick one from the list or pick **None of these** and type again. Then it does the
+   same for direction B, leaving out A's destinations, and asks for each direction's label.
 4. Rewrites `config.yml` with the keys kept, the stations, the default schedule, a 5-day forecast and
    `Europe/London`, copying the previous file to `config.yml.bak` (also git-ignored).
 
@@ -244,7 +244,8 @@ on 8080. To use another port, give the service `command: [serve, --port, <port>]
 
 `setup` takes `--config-file` (default `config.yml` at the checkout's root). It runs from a checkout, as above, or in
 the image with a terminal attached: `docker run --rm -it -v <config folder>:/config <image> setup --config-file
-/config/config.yml`.
+/config/config.yml`. The folder must be writable by uid 1000, the container's user, since setup writes `config.yml.bak`
+beside the file.
 
 ## Backup and restore
 

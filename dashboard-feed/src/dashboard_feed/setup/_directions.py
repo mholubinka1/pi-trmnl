@@ -83,6 +83,7 @@ def _once_each(group: list[Destination]) -> list[Destination]:
 
 
 TYPE_NAMES_INSTEAD = "Type station names instead"
+NONE_OF_THESE = "None of these"
 MAX_LISTED_MATCHES = 20  # more is a long scroll: ask for more of the name
 
 
@@ -108,9 +109,7 @@ def _typed_group(
             group.append(found[0])
         else:
             items = [f"{match.name} ({match.crs})" for match in found]
-            index = console.choose(
-                f"Direction {side} station", [*items, "None of these"]
-            )
+            index = console.choose(f"Direction {side} station", [*items, NONE_OF_THESE])
             if index < len(found):
                 group.append(found[index])
     return _once_each(group)
@@ -121,20 +120,27 @@ def _tick_group(
     side: str,
     destinations: list[Destination],
     taken: list[Destination],
-) -> list[Destination]:
-    """The board's destinations not in the other direction that the user ticks; none
-    when the board is empty, nothing is ticked, or typing names is ticked."""
+) -> tuple[list[Destination], bool]:
+    """The board's destinations not in the other direction that the user ticks, and
+    whether typed names should follow: when the board is empty, nothing is offered,
+    nothing is ticked, or typing names is ticked."""
+    if not destinations:
+        return [], True
     taken_crs = {item.crs for item in taken}
     offered = [item for item in destinations if item.crs not in taken_crs]
-    if not destinations:
-        return []
+    if not offered:
+        other = "A" if side == "B" else "B"
+        console.say(
+            f"Every destination on the board is in direction {other}: "
+            f"type station names for direction {side}."
+        )
+        return [], True
     items = [f"{item.name} ({item.crs}) x{item.trains}" for item in offered]
     ticked = console.tick(
         f"Direction {side} destinations", [*items, TYPE_NAMES_INSTEAD]
     )
-    if len(offered) in ticked:
-        return []
-    return [offered[index] for index in ticked]
+    group = [offered[index] for index in ticked if index < len(offered)]
+    return group, not group or len(offered) in ticked
 
 
 def _ask_group(
@@ -145,11 +151,12 @@ def _ask_group(
     stations: list[RailStation],
 ) -> list[Destination]:
     """Ask until none of the chosen destinations is already in the other direction.
-    An empty board, or a blank answer, falls back to typed station names."""
+    Nothing ticked, or "Type station names instead" ticked, adds typed station
+    names; an empty board goes straight to them."""
     while True:
-        group = _tick_group(console, side, destinations, taken) or _typed_group(
-            console, side, stations
-        )
+        group, typing = _tick_group(console, side, destinations, taken)
+        if typing:
+            group = _once_each([*group, *_typed_group(console, side, stations)])
         if not group:
             console.say(f"Direction {side} needs at least one station.")
             continue

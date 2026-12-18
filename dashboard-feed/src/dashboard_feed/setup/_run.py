@@ -32,6 +32,7 @@ from dashboard_feed.setup._nearby import (
 )
 from dashboard_feed.setup._writer import write_config
 
+DONE = "Done"
 _RDM = "Rail Data Marketplace"
 
 
@@ -118,7 +119,7 @@ def _pick_boards(
                 f"{station.name} ({station.crs}) {station.metres} m"
                 for station in remaining
             ]
-            index = console.choose("Station to add", [*items, "Done"])
+            index = console.choose("Station to add", [*items, DONE])
             if index == len(remaining):
                 break
             picked = remaining.pop(index)

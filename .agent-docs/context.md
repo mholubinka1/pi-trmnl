@@ -35,7 +35,7 @@ _Avoid_: poll, sync, update
 ### Configuration
 
 **Setup**:
-The interactive `dashboard-feed setup` command, run from a checkout, that turns a postcode and the user's picks into a complete `config.yml`. It needs the TfL and rail keys already in that file.
+The interactive `dashboard-feed setup` command, run in a terminal from a checkout or in the image, that turns a postcode and the user's picks into a complete `config.yml`. It needs the TfL and rail keys already in that file.
 _Avoid_: wizard, installer, onboarding
 
 **Search radius**:

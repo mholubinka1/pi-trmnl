@@ -970,15 +970,7 @@ def test_setup_skips_the_places_a_board_gives_without_a_usable_destination(
 
     # When the user ticks Northgate Central for A and types a name for B
     console = ScriptedConsole(
-        "ZZ2 2ZZ",
-        "Alder Green",
-        ["Northgate"],
-        ["Type station names"],
-        "hazel",
-        "",
-        "",
-        "",
-        "Done",
+        "ZZ2 2ZZ", "Alder Green", ["Northgate"], "hazel", "", "", "", "Done"
     )
     exit_code = run_setup(config_file, console, upstream)
 
@@ -1007,6 +999,59 @@ def test_setup_explains_how_to_type_names_when_the_board_is_empty(
     assert console.questions.index("Direction A station name: ") > 0
     # and lists no destinations to tick
     assert console.lists == station_lists(console)
+
+
+def test_setup_asks_for_names_for_b_when_a_has_every_destination(
+    tmp_path: Path,
+) -> None:
+    # Given a picked station whose board lists Northgate Central, Westerton and
+    # Southmoor
+    config_file = keys_only_config(tmp_path)
+
+    # When the user ticks all three for direction A
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Westerton", "Southmoor"],
+        "hazel",
+        "",
+        "",
+        "",
+        "Done",
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then setup says why and asks for B's station names without a list
+    assert exit_code == 0
+    assert len(console.lists) == 3  # stations, A's destinations, stations again
+    assert any("Every destination" in line for line in console.lines)
+    directions = written_boards(config_file)[0]["directions"]
+    assert directions[1]["destinations"] == ["ZZH"]
+
+
+def test_setup_keeps_ticked_destinations_and_adds_typed_names(tmp_path: Path) -> None:
+    # Given a picked station whose board lists destinations
+    config_file = keys_only_config(tmp_path)
+
+    # When the user ticks Northgate Central and "Type station names instead" for A,
+    # types Hazel Cross, then ticks Westerton for B
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Type station names"],
+        "hazel",
+        "",
+        ["Westerton"],
+        "",
+        "",
+        "Done",
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then direction A holds both
+    assert exit_code == 0
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["NTH", "ZZH"], ["WTN"]]
 
 
 def test_setup_asks_for_station_names_when_nothing_is_ticked(tmp_path: Path) -> None:
