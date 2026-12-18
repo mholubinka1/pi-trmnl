@@ -89,8 +89,8 @@ paths are yours to choose. Everything is run from the root of the checkout unles
 
    Terminus runs as uid 1000, PostgreSQL as uid 70 and Valkey as uid 999 in the pinned images. Each takes over its
    data folder on start, but not its log folder. You own `backups` and the config folder, so `scripts/backup.sh`,
-   Setup and `cp` write there without sudo. The feed reads `config.yml` as uid 1000, so keep the file readable by all
-   (`cp` gives it mode 644). `scripts/setup-storage.sh` is not for this: it builds the pi-desktop and pi-media layout
+   Setup and `cp` write there without sudo. The feed reads `config.yml` as uid 1000, so it must stay readable by all:
+   `cp` gives it mode 644 under the usual umask, and Setup keeps the mode it finds (`chmod 644` it if not). `scripts/setup-storage.sh` is not for this: it builds the pi-desktop and pi-media layout
    (NTFS with loop-mounted images) and refuses to run unless pi-media is mounted.
    What the stack mounts:
 
@@ -271,7 +271,8 @@ cd ~/pi-trmnl && docker compose pull && docker compose up -d
 Database migrations run automatically when the `web` container starts. Watchtower on this Pi only updates
 labelled containers, so it leaves Terminus alone.
 
-If any deploy file changed in the repo, copy the changed deploy files over with scp first (see Deploy). If
+If any deploy file changed in the repo, copy the changed deploy files over with scp first (see
+[Deploy](#example-pi-desktop-deploy)). If
 `docker-compose.yml` changed, update pi-desktop's reference copy too.
 
 The feed follows the `latest` tag by default. A `config.yml` whose `weather` block still gives `latitude` and
@@ -280,6 +281,9 @@ The feed follows the `latest` tag by default. A `config.yml` whose `weather` blo
 ```bash
 cd ~/pi-trmnl && docker compose pull dashboard-feed && docker compose up -d dashboard-feed
 ```
+
+If you built the image yourself ([Install](#install) step 6), pull the repo, rebuild, then
+`docker compose up -d dashboard-feed` instead.
 
 To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a commit on main that has a tag on Docker Hub.
 `Publish Image` tags the commit it builds, but a commit merged while another publish is still waiting can be skipped.
@@ -387,7 +391,7 @@ Restore into a running stack:
 ```bash
 cd ~/pi-trmnl && set -a && source .env && set +a
 docker compose exec -T database pg_restore -U "$DATABASE_USER" -d "$DATABASE_NAME" --clean --if-exists < "$TERMINUS_ROOT/backups/<timestamp>/terminus.dump"
-tar xzf "$TERMINUS_ROOT/backups/<timestamp>/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads"
+sudo tar xzf "$TERMINUS_ROOT/backups/<timestamp>/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads"
 docker compose restart web worker
 ```
 

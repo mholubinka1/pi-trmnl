@@ -45,6 +45,7 @@ def test_the_install_section_names_every_folder_and_volume_the_stack_mounts() ->
 
     # When a reader looks them up in the Install section's mount table
     table = mount_table()
+    assert table, "no mount table found in the Install section"
 
     # Then it lists exactly those, each with the .env value that sets it
     assert sorted(table) == sorted(sources)
