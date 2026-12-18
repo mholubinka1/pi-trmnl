@@ -3,9 +3,10 @@
 from pathlib import Path
 
 import pytest
+from conftest import DASHBOARD_FIXTURES as FIXTURES
+from conftest import fixture
 from PIL import Image
 from screen import main, render, shoot
-from test_dashboard_screen import FIXTURES, fixture
 
 pytestmark = pytest.mark.browser
 

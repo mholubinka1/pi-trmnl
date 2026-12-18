@@ -7,20 +7,14 @@ from typing import Any
 
 import jsonschema
 import pytest
+from conftest import DASHBOARD_FIXTURES as FIXTURES
+from conftest import fixture
 from liquid.exceptions import LiquidError
 from screen import main, render
 
-FIXTURES = Path(__file__).parent / "fixtures" / "dashboard"
 SCHEMA = json.loads(
     (Path(__file__).parents[1] / "schema" / "dashboard.schema.json").read_text()
 )
-
-
-def fixture(name: str) -> dict[str, Any]:
-    document: dict[str, Any] = json.loads(
-        (FIXTURES / f"{name}.json").read_text(encoding="utf-8")
-    )
-    return document
 
 
 @pytest.mark.parametrize(
@@ -171,3 +165,14 @@ def test_a_misspelt_field_in_the_template_fails_rather_than_rendering_blank(
     # Then rendering fails instead of leaving that text blank
     with pytest.raises(LiquidError):
         render(fixture("normal"), misspelt)
+
+
+def test_a_train_delayed_with_no_expected_time_says_delayed() -> None:
+    # Given a train the board shows as delayed, with no expected time
+    document = fixture("normal")
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then its status reads "Delayed" rather than an empty time
+    assert "17:12 Northgate Low Level Delayed" in text

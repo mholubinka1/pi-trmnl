@@ -1,6 +1,8 @@
+import json
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -92,3 +94,14 @@ def recorded_naptan(request: httpx.Request) -> httpx.Response:
     ):
         return httpx.Response(404)
     return httpx.Response(200, content=NAPTAN_EXCERPT.read_bytes())
+
+
+DASHBOARD_FIXTURES = Path(__file__).parent / "fixtures" / "dashboard"
+
+
+def fixture(name: str) -> dict[str, Any]:
+    """The dashboard document in the named screen fixture."""
+    document: dict[str, Any] = json.loads(
+        (DASHBOARD_FIXTURES / f"{name}.json").read_text(encoding="utf-8")
+    )
+    return document

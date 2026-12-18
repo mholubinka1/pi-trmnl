@@ -13,9 +13,8 @@ tool they run:
 - **Publish Image** (`publish-image`) runs on `main` only and pushes the image.
 
 Run Tests, Render Template and Build Image all wait for the gate, then run in parallel, and Publish Image waits for Run
-Tests and Build Image. A lint
-failure stops a run before the long jobs start. "Re-run failed jobs" re-runs only the job that failed, so a
-registry flake re-runs the image job and never the tests.
+Tests and Build Image. A lint failure stops a run before the long jobs start. "Re-run failed jobs" re-runs only the
+job that failed, so a registry flake re-runs the image job and never the tests.
 
 The PR-title check is its own workflow, `pr-title.yml` named `PR Title`, with one job, `Check PR Title`. Only that
 workflow listens for the pull-request `edited` event, so editing a title never re-runs CI. Every job and step has

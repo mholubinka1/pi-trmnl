@@ -54,7 +54,7 @@
         {% if board.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if board.fetched_at %}<span class="dest nw">last updated {{ board.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for d in direction.departures limit: 3 %}
         <div class="row"><span class="b">{{ d.scheduled }}</span><span class="dest nw">{{ d.destinations | join: " & " | escape }}</span>
-          <span class="st">{% case d.status %}{% when "on_time" %}On time{% when "cancelled" %}<span class="strike">Cancelled</span>{% when "no_report" %}No report{% else %}<span class="inv">{{ d.expected }}</span>{% endcase %}</span></div>
+          <span class="st">{% case d.status %}{% when "on_time" %}On time{% when "cancelled" %}<span class="strike">Cancelled</span>{% when "no_report" %}No report{% when "delayed" %}<span class="inv">Delayed</span>{% else %}<span class="inv">{{ d.expected }}</span>{% endcase %}</span></div>
         {% else %}<div class="row">No departures</div>{% endfor %}{% endif %}
       </div>
       {% endfor %}{% endfor %}

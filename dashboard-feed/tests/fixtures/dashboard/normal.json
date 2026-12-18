@@ -94,7 +94,7 @@
           "departures": [
             {
               "scheduled": "17:12",
-              "expected": "17:20",
+              "expected": null,
               "platform": "1",
               "destinations": [
                 "Northgate Low Level"
