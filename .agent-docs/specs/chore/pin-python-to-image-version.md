@@ -11,8 +11,8 @@ nothing bumps those pins, so the suite no longer runs on the Python that ships. 
 
 dashboard-feed gets one Python pin, `.python-version`, that CI, the PR title check and local uv all read. The
 supported floor moves to the shipped version. A test in the suite fails, naming both versions, whenever the pin
-and the Dockerfile's base image disagree, so a Dependabot Python bump goes red until the pin moves with it. A
-second test fails when the suite itself runs on any other Python, which proves CI honours the pin.
+and the Dockerfile's base image disagree, so a Dependabot Python bump goes red until the pin moves with it. The
+suite stops, naming both, when it runs on any other Python, which proves CI honours the pin.
 
 ## User Stories
 
@@ -38,15 +38,17 @@ second test fails when the suite itself runs on any other Python, which proves C
   pylint's `py-version` becomes `"3.15"`. `uv.lock` is re-locked to match.
 - **Drift test.** A new test module reads the pin and the Dockerfile's `FROM python:<X.Y>-…` lines, ignoring the
   uv stage. It fails, naming both, when they differ. It also fails when the Dockerfile has no python FROM line.
-- **Interpreter test.** The same module fails when `sys.version_info` major.minor is not the pin.
+- **Interpreter check.** The test suite's shared setup stops the run, naming both versions, when `sys.version_info`
+  major.minor is not the pin. It runs before anything imports the app, whose newer syntax would otherwise fail to
+  parse on an older Python and hide the cause behind a SyntaxError. A missing pin stops the run too, by name.
 - No ADR: this is easy to reverse, and ADR 0002 covers the CI job layout, which is unchanged.
 
 ## Testing Decisions
 
-- The checks are the tests. Each must fail for the right reason: changing the pin by hand during BDD shows both
-  tests fail with both versions in the message, and restoring it shows them pass.
-- The workflow change is proven by the PR's own CI run, where the interpreter test passes only if setup-uv and uv
-  honour the pin.
+- The checks are the tests. Each must fail for the right reason: changing the pin by hand during BDD shows the
+  drift test fail and the run stop, each naming both versions, and restoring it shows the suite pass.
+- The workflow change is proven by the PR's own CI run, where the interpreter check lets the suite run only if
+  setup-uv and uv honour the pin.
 - Prior art: `test_call_budget.py` reads a file beside the package through `Path(__file__).parents[1]`.
 
 ## Out of Scope

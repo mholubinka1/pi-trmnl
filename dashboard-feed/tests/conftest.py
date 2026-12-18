@@ -1,8 +1,26 @@
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
-import httpx
 import pytest
+
+# Before any import of the app: on an older Python its newer syntax fails to parse, which
+# would hide the real cause behind a SyntaxError.
+_PIN = Path(__file__).parents[1] / ".python-version"
+if not _PIN.is_file():
+    pytest.exit(
+        f"{_PIN.name} is missing: it pins the Python CI and uv use",
+        returncode=pytest.ExitCode.USAGE_ERROR,
+    )
+_RUNNING = f"{sys.version_info.major}.{sys.version_info.minor}"
+_PINNED = _PIN.read_text(encoding="utf-8").strip()
+if _RUNNING != _PINNED:
+    pytest.exit(
+        f"the suite runs on Python {_RUNNING}, but .python-version pins {_PINNED}",
+        returncode=pytest.ExitCode.USAGE_ERROR,
+    )
+
+import httpx
 
 from dashboard_feed.__main__ import main
 
