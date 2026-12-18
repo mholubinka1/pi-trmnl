@@ -130,6 +130,7 @@ def _tick_group(
     side: str,
     destinations: list[Destination],
     taken: list[Destination],
+    optional: bool,
 ) -> _Ticks | None:
     """The board's destinations not in the other direction that the user ticks, and
     whether typed names should follow: when the board is empty, nothing is offered,
@@ -147,7 +148,7 @@ def _tick_group(
         )
         return _Ticks([], True, listed=False)
     items = [f"{item.name} ({item.crs}) x{item.trains}" for item in offered]
-    skippable = [NO_DIRECTION_B] if side == "B" else []
+    skippable = [NO_DIRECTION_B] if optional else []
     first_item = len(skippable)  # where the destinations start in the list
     while True:
         ticked = console.tick(
@@ -177,11 +178,12 @@ def _ask_group(
     names; an empty board goes straight to them. None when B is skipped: ticking
     "No direction B", or, with no list shown, typing no names."""
     while True:
-        ticks = _tick_group(console, side, destinations, taken)
+        optional = side == "B"  # only direction B can be left out
+        ticks = _tick_group(console, side, destinations, taken, optional)
         if ticks is None:
             return None
         group, typing, listed = ticks
-        skippable = side == "B" and not listed  # no list, so no "No direction B"
+        skippable = optional and not listed  # no list, so no "No direction B"
         if typing:
             if skippable:
                 console.say("Leave the names blank for no direction B.")

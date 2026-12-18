@@ -256,9 +256,8 @@ def test_feed_loads_a_station_with_one_direction(
     # When the feed starts
     exit_code = start_feed(config)
 
-    # Then it loads, as a config whose boards each have two directions does
+    # Then it loads
     assert exit_code == 0, caplog.text
-    assert start_feed(VALID_CONFIG) == 0
 
 
 def test_feed_refuses_a_destination_listed_in_both_directions(

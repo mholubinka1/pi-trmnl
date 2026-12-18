@@ -1023,6 +1023,29 @@ def test_setup_asks_for_names_for_b_when_a_has_every_destination(
     assert directions[1]["destinations"] == ["ZZH"]
 
 
+def test_setup_skips_direction_b_left_blank_when_a_has_every_destination(
+    tmp_path: Path,
+) -> None:
+    # Given direction A holds every destination on the board, so B has no list
+    config_file = keys_only_config(tmp_path)
+
+    # When the user leaves B's names blank
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        "Alder Green",
+        ["Northgate", "Westerton", "Southmoor"],
+        "",
+        "",
+        "Done",
+    )
+    exit_code = run_setup(config_file, console)
+
+    # Then the board has direction A only
+    assert exit_code == 0
+    directions = written_boards(config_file)[0]["directions"]
+    assert [d["destinations"] for d in directions] == [["NTH", "WTN", "SMR"]]
+
+
 def test_setup_keeps_ticked_destinations_and_adds_typed_names(tmp_path: Path) -> None:
     # Given a picked station whose board lists destinations
     config_file = keys_only_config(tmp_path)
