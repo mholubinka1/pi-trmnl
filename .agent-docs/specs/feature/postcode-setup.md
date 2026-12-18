@@ -176,10 +176,13 @@ config folder, Docker volumes, and starting the stack.
   cancelled; nothing written". All of the others exit non-zero and write nothing.
 - **Template and ignore rules**: `config.yml.template` keeps only `tfl.app_key` and `rail.api_key` placeholders,
   with comments saying to run Setup next. `.gitignore` gains `config.yml.bak`.
-- **README**: a generic install section replaces the Pi-specific first-time steps. It covers prerequisites,
-  getting each key, Setup, copying `config.yml` to `$DASHBOARD_FEED_ROOT/config/`, the volumes and `.env`
-  values, and starting and checking the stack, with the repo owner's pi-media layout as an example rather than
-  the path. The config reference describes `weather.postcode` and the caps.
+- **README**: a generic install section near the top, for a fresh clone on any Linux host with Docker. It covers
+  prerequisites, getting each key, `.env`, the storage folders, building the dashboard-feed image on the host
+  under the reader's own Docker Hub name, Setup, putting `config.yml` in `$DASHBOARD_FEED_ROOT/config/`, a table of
+  the bind mounts and volumes with the `.env` value that sets each, and starting and checking the stack. The repo
+  owner's pi-desktop Deploy and Storage layout sections stay, labelled as an example rather than the path. A test
+  keeps the table in step with `docker-compose.yml`. The config reference describes `weather.postcode` and the caps.
+  Revised for #46.
 - **Unchanged**: `find-stop` and `find-station` keep their output; `/dashboard.json` keeps its contract.
 
 ## Testing Decisions

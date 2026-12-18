@@ -3,7 +3,7 @@
 #   uv run dashboard-feed setup
 # Setup asks for your home postcode and rewrites config.yml, keeping these keys and
 # copying the previous file to config.yml.bak.
-# On the Pi the result lives at $DASHBOARD_FEED_ROOT/config/config.yml (see the README).
+# On the host the stack reads it from $DASHBOARD_FEED_ROOT/config/config.yml (see the README).
 
 # TfL Unified API key, for bus and tram arrivals.
 tfl:

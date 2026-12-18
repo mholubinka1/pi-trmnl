@@ -7,10 +7,13 @@ old Kindle.
 | | |
 |---|---|
 | Web UI / device API | <http://192.168.0.10:2300> |
-| Deployed at | `~/pi-trmnl` on the Pi (deploy files and `.env` only, no git checkout; see [Deploy](#deploy)) |
+| Deployed at | `~/pi-trmnl` on the Pi (deploy files and `.env` only, no git checkout; see [Deploy](#example-pi-desktop-deploy)) |
 | Containers | `terminus-server`, `terminus-renderer`, `terminus-postgres`, `terminus-queue`, `terminus-dashboard-feed` (see [Containers](#containers)) |
-| Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#storage-layout)) |
+| Config, data, logs, backups | `/mnt/media/pi-media/containers/terminus/` on the pi-media USB disk (see [Storage layout](#example-pi-desktop-storage-layout)) |
 | Dashboard feed config | `/mnt/media/pi-media/containers/terminus-dashboard-feed/config/config.yml` (see [Dashboard feed](#dashboard-feed)) |
+
+New here? Follow [Install](#install) to set the stack up on your own Linux host. The rest of this README
+uses the repo owner's Pi as its worked example.
 
 PostgreSQL and Valkey are only reachable inside the compose network; nothing but port 2300 is published.
 Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack.
@@ -29,7 +32,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 
 - `docker-compose.yml` – the stack, adapted from upstream's `compose.yml` (pinned version, no DB ports, smaller
   memory limits, data and logs on pi-media). pi-desktop keeps a hand-synced reference copy that is never run (see
-  [Deploy](#deploy)).
+  [Deploy](#example-pi-desktop-deploy)).
 - `.env.example` – settings template. The real `.env` holds secrets, lives on the SD card at `~/pi-trmnl/.env` (mode 600) and is git-ignored.
 - `scripts/setup-storage.sh` – creates the pi-media directory layout and the PostgreSQL and uploads disk images + fstab entries.
 - `scripts/init-env.sh` – creates `.env` with generated secrets (won't overwrite an existing one).
@@ -39,7 +42,131 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
   machines; it needs a checkout, so it is not run on the Pi).
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
 
-## Storage layout
+## Install
+
+These steps take a fresh clone to a running stack on any Linux host. Values in `<angle brackets>` and the example
+paths are yours to choose. Everything is run from the root of the checkout unless it says otherwise.
+
+1. Prerequisites: a Linux host (arm64 or amd64) with Docker Engine and the Compose v2 plugin (`docker compose`),
+   git and openssl (`scripts/init-env.sh` uses it). [uv](https://docs.astral.sh/uv/) is optional: it runs Setup
+   from the checkout.
+2. Clone the repo onto the host:
+
+   ```bash
+   git clone <this repo's URL> pi-trmnl && cd pi-trmnl
+   ```
+
+3. Get two keys:
+   - a TfL Unified API app key from <https://api-portal.tfl.gov.uk>;
+   - a Rail Data Marketplace Live Departure Board *consumer key* from <https://raildata.org.uk> (the consumer secret
+     is not used).
+4. Create `.env` with generated secrets (mode 600), then edit it:
+
+   ```bash
+   ./scripts/init-env.sh
+   ```
+
+   Set these to suit your host:
+   - `TERMINUS_ROOT`: the folder for Terminus's data and logs, for example `/srv/terminus`.
+   - `DASHBOARD_FEED_ROOT`: the folder for the feed's config, for example `/srv/terminus-dashboard-feed`.
+   - `DOCKERHUB_USERNAME`: your own Docker Hub name, or any name if you only build the image locally.
+   - `HANAMI_PORT`: the port for the web UI and device API.
+   - `API_URI`: `http://<your host's IP>:<HANAMI_PORT>`.
+
+   Do not change `DATABASE_PASSWORD` or `KEYVALUE_PASSWORD` after the first start: the data folders keep the old
+   ones.
+5. Create the storage folders and give each container's user the folders it writes to:
+
+   This step's first line loads `.env` into the shell, and steps 6 and 7 use it too: run it again in any new terminal.
+
+   ```bash
+   set -a && . ./.env && set +a
+   sudo mkdir -p "$TERMINUS_ROOT"/data/{postgres,valkey,uploads} "$TERMINUS_ROOT"/log/{postgres,valkey} \
+     "$TERMINUS_ROOT/backups" "$DASHBOARD_FEED_ROOT/config"
+   sudo chown "$(id -u):$(id -g)" "$TERMINUS_ROOT/backups" "$DASHBOARD_FEED_ROOT/config"
+   sudo chown 1000:1000 "$TERMINUS_ROOT/data/uploads"
+   sudo chown 70 "$TERMINUS_ROOT/log/postgres"
+   sudo chown 999 "$TERMINUS_ROOT/log/valkey"
+   ```
+
+   Terminus runs as uid 1000, PostgreSQL as uid 70 and Valkey as uid 999 in the pinned images. Each takes over its
+   data folder on start, but not its log folder. You own `backups` and the config folder, so Setup and `cp`
+   write there without sudo. The feed reads `config.yml` as uid 1000, so it must stay readable by all:
+   `cp` gives it mode 644 under the usual umask, and Setup keeps the mode it finds (`chmod 644` it if not).
+   `scripts/setup-storage.sh` is not for this: it builds the pi-desktop and pi-media layout (NTFS with loop-mounted
+   images) and refuses to run unless pi-media is mounted.
+   What the stack mounts:
+
+   | Source | Holds | Set by |
+   |---|---|---|
+   | `$TERMINUS_ROOT/data/postgres` | PostgreSQL data | `TERMINUS_ROOT` |
+   | `$TERMINUS_ROOT/log/postgres` | PostgreSQL logs | `TERMINUS_ROOT` |
+   | `$TERMINUS_ROOT/data/valkey` | Valkey snapshot | `TERMINUS_ROOT` |
+   | `$TERMINUS_ROOT/log/valkey` | Valkey log | `TERMINUS_ROOT` |
+   | `$TERMINUS_ROOT/data/uploads` | rendered screens and uploads | `TERMINUS_ROOT` |
+   | `$DASHBOARD_FEED_ROOT/config` | `config.yml`, mounted read-only at `/config` | `DASHBOARD_FEED_ROOT` |
+   | `web-fonts` | font cache, a named volume | none: Docker manages it |
+
+   `$TERMINUS_ROOT/backups` is for backups. `scripts/backup.sh` needs the pi-desktop layout (it refuses to run unless
+   `data/uploads` is a mount point), so on another host back up by hand, once the stack is running (step 8):
+
+   ```bash
+   set -a && . ./.env && set +a
+   dest="$TERMINUS_ROOT/backups/$(date +%Y%m%d-%H%M%S)" && mkdir -p "$dest" &&
+     docker compose exec -T database pg_dump -U "$DATABASE_USER" -d "$DATABASE_NAME" --format=custom \
+     > "$dest/terminus.dump" &&
+     sudo tar czf "$dest/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads" . &&
+     cp "$DASHBOARD_FEED_ROOT/config/config.yml" "$dest/"
+   ```
+
+   Restore as in [Backup and restore](#backup-and-restore), from your checkout rather than `~/pi-trmnl`.
+6. Build the dashboard-feed image on the host, under the name compose looks for, so it needs no pull:
+
+   ```bash
+   docker build -t "docker.io/$DOCKERHUB_USERNAME/pi-trmnl-dashboard-feed:latest" dashboard-feed
+   ```
+
+   `docker compose pull` would then fail for dashboard-feed unless you push the image to your own Docker Hub
+   account. Leave `DASHBOARD_FEED_VERSION` at `latest` in `.env`, or tag the build with its value instead. To update
+   the feed, pull the repo and rebuild.
+7. Build `config.yml`: copy the template, put both keys in it, then run Setup (see
+   [Set up config.yml](#set-up-configyml) for what it asks). Either from the checkout:
+
+   ```bash
+   cp config.yml.template config.yml
+   # edit config.yml: tfl.app_key and rail.api_key
+   (cd dashboard-feed && uv run dashboard-feed setup --config-file ../config.yml)
+   ```
+
+   or in the image, with the filled-in file copied into the config folder first:
+
+   ```bash
+   cp config.yml.template "$DASHBOARD_FEED_ROOT/config/config.yml"
+   # edit that file: tfl.app_key and rail.api_key
+   docker run --rm -it --user "$(id -u):$(id -g)" -v "$DASHBOARD_FEED_ROOT/config:/config" \
+     "docker.io/$DOCKERHUB_USERNAME/pi-trmnl-dashboard-feed:latest" setup --config-file /config/config.yml
+   ```
+
+   If you ran Setup from the checkout, put the result where the stack reads it:
+
+   ```bash
+   cp config.yml "$DASHBOARD_FEED_ROOT/config/config.yml"
+   ```
+
+8. Start the stack and check it:
+
+   ```bash
+   docker compose up -d
+   docker compose ps   # wait until web, worker and dashboard-feed show (healthy)
+   docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json
+   ```
+
+   Then open `http://<your host's IP>:<HANAMI_PORT>` and register the first account (it becomes the admin). To
+   point a device at the server, follow Terminus's own docs: <https://github.com/usetrmnl/byos_hanami>.
+
+## Example: pi-desktop storage layout
+
+This is the repo owner's setup on one Raspberry Pi; on any other host follow [Install](#install) instead.
 
 Nothing but the deploy files and `.env` in `~/pi-trmnl` and a small font cache is on the SD card. Everything else is under
 `TERMINUS_ROOT=/mnt/media/pi-media/containers/terminus`, except the feed's config (below), following the same
@@ -91,7 +218,9 @@ Still on the SD card:
 - web and worker logs: Terminus only logs to stdout in production, so these logs stay in Docker's log store,
   capped at 3 × 10 MB per container (`docker compose logs`).
 
-## Deploy
+## Example: pi-desktop deploy
+
+This is the repo owner's setup on one Raspberry Pi; on any other host follow [Install](#install) instead.
 
 The Pi holds only the deploy files: `docker-compose.yml`, `.env.example` and `scripts/`. There's no git checkout
 there. Copy them from your Mac once they match `origin/main` exactly. This never touches the Pi's `.env`:
@@ -154,10 +283,14 @@ Then open <http://192.168.0.10:2300> and create the first account (the first acc
 cd ~/pi-trmnl && docker compose pull && docker compose up -d
 ```
 
+If you built the feed image yourself ([Install](#install) step 6), run `docker compose pull --ignore-pull-failures`
+instead, from your checkout, so the failed feed pull does not stop the rest.
+
 Database migrations run automatically when the `web` container starts. Watchtower on this Pi only updates
 labelled containers, so it leaves Terminus alone.
 
-If any deploy file changed in the repo, copy the changed deploy files over with scp first (see Deploy). If
+If any deploy file changed in the repo, copy the changed deploy files over with scp first (see
+[Deploy](#example-pi-desktop-deploy)). If
 `docker-compose.yml` changed, update pi-desktop's reference copy too.
 
 The feed follows the `latest` tag by default. A `config.yml` whose `weather` block still gives `latitude` and
@@ -166,6 +299,9 @@ The feed follows the `latest` tag by default. A `config.yml` whose `weather` blo
 ```bash
 cd ~/pi-trmnl && docker compose pull dashboard-feed && docker compose up -d dashboard-feed
 ```
+
+If you built the image yourself ([Install](#install) step 6), pull the repo, rebuild, then
+`docker compose up -d dashboard-feed` instead.
 
 To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a commit on main that has a tag on Docker Hub.
 `Publish Image` tags the commit it builds, but a commit merged while another publish is still waiting can be skipped.
@@ -218,8 +354,8 @@ bus_stops:
 ```
 
 Nothing is written if you cancel
-with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/config.yml` on the Pi (see
-[Deploy](#deploy)). The file holds:
+with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/config.yml` on the host (see
+[Install](#install) step 7). The file holds:
 
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
@@ -254,9 +390,9 @@ On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<nam
 on 8080. To use another port, give the service `command: [serve, --port, <port>]` and change its healthcheck URL to match.
 
 `setup` takes `--config-file` (default `config.yml` at the checkout's root). It runs from a checkout, as above, or in
-the image with a terminal attached: `docker run --rm -it -v <config folder>:/config <image> setup --config-file
-/config/config.yml`. The folder must be writable by uid 1000, the container's user, since setup writes `config.yml.bak`
-beside the file.
+the image with a terminal attached: `docker run --rm -it --user <uid>:<gid> -v <config folder>:/config <image> setup
+--config-file /config/config.yml`. The folder must be writable by that user (uid 1000, the container's own, if you leave
+`--user` out), since setup writes `config.yml.bak` beside the file.
 
 ## Backup and restore
 
@@ -266,14 +402,15 @@ cd ~/pi-trmnl && ./scripts/backup.sh
 
 This writes `terminus.dump` and `uploads.tar.gz` to `/mnt/media/pi-media/containers/terminus/backups/<timestamp>/`.
 They're on the same disk as the live data, so copy them, and `~/pi-trmnl/.env`, somewhere else. The script doesn't
-back up the feed's `config.yml`: keep your copy in your checkout.
+back up the feed's `config.yml`: keep a copy of `$DASHBOARD_FEED_ROOT/config/config.yml` (here, the one in your
+checkout).
 
 Restore into a running stack:
 
 ```bash
 cd ~/pi-trmnl && set -a && source .env && set +a
 docker compose exec -T database pg_restore -U "$DATABASE_USER" -d "$DATABASE_NAME" --clean --if-exists < "$TERMINUS_ROOT/backups/<timestamp>/terminus.dump"
-tar xzf "$TERMINUS_ROOT/backups/<timestamp>/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads"
+sudo tar xzf "$TERMINUS_ROOT/backups/<timestamp>/uploads.tar.gz" -C "$TERMINUS_ROOT/data/uploads"
 docker compose restart web worker
 ```
 

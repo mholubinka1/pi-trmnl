@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/postcode-setup
 
 ## Home postcode drives the forecast
@@ -166,8 +168,8 @@ pi-media layout becomes an example rather than the only path.
 
 ### Acceptance criteria
 
-- [ ] Given a reader with a fresh clone and no knowledge of pi-media, when they follow the install section top to bottom, then every command and path they need is given in order, with host-specific values marked as theirs to choose.
-- [ ] Given the install section, when it describes the stack's storage, then it names each Docker volume or bind mount, what it holds, and which .env value sets it.
-- [ ] Given the README, when it describes config.yml, then it points to Setup for building the file and documents weather.postcode and the 4-station and 6-stop limits.
+- [x] Given a reader with a fresh clone and no knowledge of pi-media, when they follow the install section top to bottom, then every command and path they need is given in order, with host-specific values marked as theirs to choose.
+- [x] Given the install section, when it describes the stack's storage, then it names each Docker volume or bind mount, what it holds, and which .env value sets it.
+- [x] Given the README, when it describes config.yml, then it points to Setup for building the file and documents weather.postcode and the 4-station and 6-stop limits.
 
 ---
