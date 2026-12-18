@@ -77,6 +77,8 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    ones.
 5. Create the storage folders and give each container's user the folders it writes to:
 
+   This step's first line loads `.env` into the shell, and steps 6 and 7 use it too: run it again in any new terminal.
+
    ```bash
    set -a && . ./.env && set +a
    sudo mkdir -p "$TERMINUS_ROOT"/data/{postgres,valkey,uploads} "$TERMINUS_ROOT"/log/{postgres,valkey} \
