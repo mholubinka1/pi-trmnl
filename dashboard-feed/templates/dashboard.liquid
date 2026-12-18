@@ -1,0 +1,89 @@
+<style>
+  .dash, .dash * { box-sizing: border-box; margin: 0; padding: 0; }
+  .dash { width: 1448px; height: 1072px; overflow: hidden; position: relative; background: #fff; color: #000;
+    font-family: Helvetica, Arial, sans-serif; font-size: 22px; }
+  .dash .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .dash .b { font-weight: 700; }
+  .dash .inv { background: #000; color: #fff; padding: 0 6px; }
+  .dash .strike { text-decoration: line-through; }
+  .dash .header { position: absolute; left: 0; top: 0; width: 1448px; height: 96px; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #000; overflow: hidden; }
+  .dash .clock { font-size: 64px; font-weight: 700; margin-right: 24px; }
+  .dash .date { font-size: 28px; }
+  .dash .now { display: flex; align-items: baseline; gap: 12px; font-size: 28px; }
+  .dash .temp { font-size: 56px; font-weight: 700; }
+  .dash .left { position: absolute; left: 16px; top: 108px; width: 944px; height: 948px; }
+  .dash .grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 160px; gap: 10px;
+    width: 944px; height: 670px; overflow: hidden; }
+  .dash .card { border: 2px solid #000; overflow: hidden; min-width: 0; }
+  .dash .title { display: flex; justify-content: space-between; gap: 8px; height: 38px; padding: 0 10px;
+    align-items: center; border-bottom: 2px solid #000; background: #ddd; }
+  .dash .title .to { font-size: 18px; flex: none; max-width: 45%; }
+  .dash .row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; font-size: 20px; }
+  .dash .row .dest { flex: 1; }
+  .dash .row .st { flex: none; }
+  .dash .buses { margin-top: 10px; width: 944px; height: 268px; overflow: hidden; }
+  .dash .bus { display: flex; align-items: center; gap: 20px; height: 44px; padding: 0 10px; font-size: 20px; }
+  .dash .bus .who { flex: none; width: 520px; }
+  .dash .bus .toward { color: #444; }
+  .dash .bus .arr { flex: 1; display: flex; align-items: center; gap: 8px; }
+  .dash .bus .arr .gap { margin-right: 10px; }
+  .dash .badge { border: 2px solid #000; padding: 0 6px; font-weight: 700; font-size: 18px; }
+  .dash .right { position: absolute; left: 976px; top: 108px; width: 456px; height: 948px; border: 2px solid #000;
+    overflow: hidden; }
+  .dash .day { display: flex; align-items: center; gap: 10px; height: 80px; padding: 0 10px; border-bottom: 1px solid #888; }
+  .dash .day .name { width: 70px; font-weight: 700; }
+  .dash .day .hl { flex: 1; }
+  .dash .updated { position: absolute; left: 10px; bottom: 8px; font-size: 18px; color: #444; }
+</style>
+<div class="dash">
+  <div class="header">
+    <div class="nw"><span class="clock">{{ source_1.generated_at | slice: 11, 5 }}</span><span class="date">{{ source_1.generated_at | date: "%A %-d %B" }}</span></div>
+    <div class="now">
+      {% if source_1.weather.current %}<span class="temp">{{ source_1.weather.current.temp_c }}&deg;</span>
+      <span>{{ source_1.weather.current.icon | replace: "_", " " | capitalize }}</span>{% endif %}
+      {% if source_1.weather.current and source_1.weather.days.size > 0 %}<span>&middot;</span>{% endif %}
+      {% if source_1.weather.days.size > 0 %}<span>H {{ source_1.weather.days[0].high_c }}&deg; L {{ source_1.weather.days[0].low_c }}&deg;</span>{% endif %}
+    </div>
+  </div>
+  <div class="left">
+    <div class="grid">
+      {% for board in source_1.rail %}{% for direction in board.directions %}
+      <div class="card">
+        <div class="title"><span class="b nw">{{ board.station | escape }}</span><span class="to nw">to {{ direction.label | escape }}</span></div>
+        {% if board.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if board.fetched_at %}<span class="dest nw">last updated {{ board.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
+        {% for d in direction.departures limit: 3 %}
+        <div class="row"><span class="b">{{ d.scheduled }}</span><span class="dest nw">{{ d.destinations | join: " & " | escape }}</span>
+          <span class="st">{% case d.status %}{% when "on_time" %}On time{% when "cancelled" %}<span class="strike">Cancelled</span>{% when "no_report" %}No report{% else %}<span class="inv">{{ d.expected }}</span>{% endcase %}</span></div>
+        {% endfor %}{% endif %}
+      </div>
+      {% endfor %}{% endfor %}
+      {% for tram in source_1.trams %}
+      <div class="card">
+        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span>{% if tram.towards %}<span class="to nw">to {{ tram.towards | escape }}</span>{% endif %}</div>
+        {% if tram.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if tram.fetched_at %}<span class="dest nw">last updated {{ tram.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
+        {% for a in tram.arrivals limit: 3 %}
+        <div class="row"><span class="b">{{ a.time }}</span><span class="dest nw">{{ a.destination | escape }}</span></div>
+        {% endfor %}{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="card buses">
+      <div class="title"><span class="b">Buses</span><span class="to">next arrivals, minutes</span></div>
+      {% for stop in source_1.buses %}
+      <div class="bus"><span class="who nw">{% if stop.letter %}<span class="b">{{ stop.letter | escape }}</span> {% endif %}{% if stop.stop %}{{ stop.stop | escape }}{% else %}Bus stop{% endif %}{% if stop.towards %} <span class="toward">&rarr; {{ stop.towards | escape }}</span>{% endif %}</span>
+        {% if stop.status == "unavailable" %}<span class="arr"><span class="b">Unavailable</span>{% if stop.fetched_at %}<span>last updated {{ stop.fetched_at | slice: 11, 5 }}</span>{% endif %}</span>{% else %}<span class="arr">{% for a in stop.arrivals limit: 3 %}<span class="badge">{{ a.route | escape }}</span><span class="gap">{% if a.minutes == 0 %}Due{% else %}{{ a.minutes }}{% endif %}</span>{% endfor %}</span>{% endif %}</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="right">
+    <div class="title"><span class="b">Weather</span></div>
+    {% if source_1.weather.status == "unavailable" %}<div class="day"><span class="b">Weather unavailable</span></div>{% endif %}
+    {% if source_1.weather.stale %}<div class="day"><span class="inv b">STALE &middot; {{ source_1.weather.fetched_at | slice: 11, 5 }}</span></div>{% endif %}
+    {% for day in source_1.weather.days %}
+    <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
+      <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.icon | replace: "_", " " }}</span></div>
+    {% endfor %}
+    <div class="updated">Updated {{ source_1.generated_at | slice: 11, 8 }}</div>
+  </div>
+</div>

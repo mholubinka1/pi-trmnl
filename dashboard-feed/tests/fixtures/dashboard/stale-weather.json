@@ -1,0 +1,328 @@
+{
+  "generated_at": "2026-12-11T17:05:12+00:00",
+  "asleep": false,
+  "rail": [
+    {
+      "station": "Alder Park",
+      "crs": "ZZA",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "directions": [
+        {
+          "label": "Northbound",
+          "departures": [
+            {
+              "scheduled": "17:08",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Northgate"
+              ],
+              "status": "on_time"
+            },
+            {
+              "scheduled": "17:22",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Northgate"
+              ],
+              "status": "cancelled"
+            },
+            {
+              "scheduled": "17:38",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Northgate"
+              ],
+              "status": "on_time"
+            },
+            {
+              "scheduled": "17:52",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Northgate"
+              ],
+              "status": "on_time"
+            }
+          ]
+        },
+        {
+          "label": "Southbound",
+          "departures": [
+            {
+              "scheduled": "17:15",
+              "expected": null,
+              "platform": "2",
+              "destinations": [
+                "Southmere"
+              ],
+              "status": "on_time"
+            },
+            {
+              "scheduled": "17:28",
+              "expected": "17:31",
+              "platform": "2",
+              "destinations": [
+                "Fernhill"
+              ],
+              "status": "late"
+            },
+            {
+              "scheduled": "17:45",
+              "expected": null,
+              "platform": null,
+              "destinations": [
+                "Southmere"
+              ],
+              "status": "on_time"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "station": "Cedar Vale",
+      "crs": "ZZC",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "directions": [
+        {
+          "label": "Northbound",
+          "departures": [
+            {
+              "scheduled": "17:12",
+              "expected": "17:20",
+              "platform": "1",
+              "destinations": [
+                "Northgate Low Level"
+              ],
+              "status": "delayed"
+            },
+            {
+              "scheduled": "17:27",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Northgate",
+                "Riverside"
+              ],
+              "status": "on_time"
+            },
+            {
+              "scheduled": "17:42",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Northgate"
+              ],
+              "status": "no_report"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "station": "Elm Road",
+      "crs": "ZZD",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "directions": [
+        {
+          "label": "Westbound",
+          "departures": [
+            {
+              "scheduled": "17:19",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Westwood"
+              ],
+              "status": "on_time"
+            },
+            {
+              "scheduled": "17:49",
+              "expected": null,
+              "platform": "1",
+              "destinations": [
+                "Westwood"
+              ],
+              "status": "on_time"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "buses": [
+    {
+      "naptan_id": "490000000001A",
+      "stop": "Alder Park Station",
+      "letter": "AA",
+      "towards": "Southmere",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "arrivals": [
+        {
+          "route": "901",
+          "destination": "Southmere",
+          "minutes": 2,
+          "time": "2 min"
+        },
+        {
+          "route": "903",
+          "destination": "Southmere",
+          "minutes": 3,
+          "time": "3 min"
+        },
+        {
+          "route": "903",
+          "destination": "Southmere",
+          "minutes": 14,
+          "time": "14 min"
+        }
+      ]
+    },
+    {
+      "naptan_id": "490000000002B",
+      "stop": "Birch Lane",
+      "letter": "BB",
+      "towards": "Southmere",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "arrivals": [
+        {
+          "route": "901",
+          "destination": "Southmere",
+          "minutes": 0,
+          "time": "Due"
+        },
+        {
+          "route": "901",
+          "destination": "Southmere",
+          "minutes": 28,
+          "time": "28 min"
+        }
+      ]
+    },
+    {
+      "naptan_id": "490000000003C",
+      "stop": "Hazel Road",
+      "letter": "K",
+      "towards": "Northgate",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "arrivals": [
+        {
+          "route": "905",
+          "destination": "Northgate",
+          "minutes": 1,
+          "time": "1 min"
+        }
+      ]
+    },
+    {
+      "naptan_id": "490000000004D",
+      "stop": "Hazel Road",
+      "letter": "E",
+      "towards": "Eastfield",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "arrivals": []
+    }
+  ],
+  "trams": [
+    {
+      "naptan_id": "940GZZPLACEH",
+      "stop": "Placeholder Halt",
+      "direction": "outbound",
+      "towards": "Westwood",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "arrivals": [
+        {
+          "route": "Tram",
+          "destination": "Westwood",
+          "minutes": 9,
+          "time": "9 min"
+        },
+        {
+          "route": "Tram",
+          "destination": "Westwood",
+          "minutes": 19,
+          "time": "19 min"
+        },
+        {
+          "route": "Tram",
+          "destination": "Westwood",
+          "minutes": 29,
+          "time": "29 min"
+        }
+      ]
+    },
+    {
+      "naptan_id": "940GZZPLACEH",
+      "stop": "Placeholder Halt",
+      "direction": "inbound",
+      "towards": "Eastfield",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "arrivals": [
+        {
+          "route": "Tram",
+          "destination": "Eastfield",
+          "minutes": 0,
+          "time": "Due"
+        },
+        {
+          "route": "Tram",
+          "destination": "Eastfield",
+          "minutes": 11,
+          "time": "11 min"
+        }
+      ]
+    }
+  ],
+  "weather": {
+    "status": "available",
+    "fetched_at": "2026-12-11T16:41:00+00:00",
+    "stale": true,
+    "current": {
+      "temp_c": 8,
+      "icon": "rain"
+    },
+    "days": [
+      {
+        "date": "2026-12-11",
+        "high_c": 10,
+        "low_c": 4,
+        "rain_pct": 60,
+        "icon": "rain"
+      },
+      {
+        "date": "2026-12-12",
+        "high_c": 9,
+        "low_c": 3,
+        "rain_pct": 50,
+        "icon": "clear"
+      },
+      {
+        "date": "2026-12-13",
+        "high_c": 8,
+        "low_c": 2,
+        "rain_pct": null,
+        "icon": "partly_cloudy"
+      },
+      {
+        "date": "2026-12-14",
+        "high_c": 7,
+        "low_c": 1,
+        "rain_pct": 30,
+        "icon": "cloudy"
+      }
+    ]
+  },
+  "calendar": null
+}

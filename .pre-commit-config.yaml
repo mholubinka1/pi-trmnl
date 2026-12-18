@@ -31,9 +31,10 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
-        files: ^dashboard-feed/src/
+        files: ^dashboard-feed/(src|tools)/
         args: [--config-file=dashboard-feed/pyproject.toml]
-        additional_dependencies: [types-PyYAML, types-defusedxml, defusedxml, pydantic, httpx, questionary]
+        additional_dependencies:
+          [types-PyYAML, types-defusedxml, defusedxml, pydantic, httpx, questionary, python-liquid, pillow, playwright]
   - repo: https://github.com/PyCQA/isort
     rev: 9.0.2
     hooks:
@@ -53,16 +54,16 @@ repos:
     rev: 1.9.4
     hooks:
       - id: bandit
-        files: ^dashboard-feed/src/
+        files: ^dashboard-feed/(src|tools)/
         args: [-c, dashboard-feed/pyproject.toml]
         additional_dependencies: ["bandit[toml]"]
   - repo: local
     hooks:
       - id: pylint
         name: pylint
-        entry: uv run --directory dashboard-feed pylint src
+        entry: uv run --directory dashboard-feed pylint src tools
         language: system
-        files: ^dashboard-feed/src/
+        files: ^dashboard-feed/(src|tools)/
         pass_filenames: false
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
@@ -110,7 +111,7 @@ repos:
     hooks:
       - id: pytest
         name: pytest
-        entry: uv run --directory dashboard-feed pytest -q
+        entry: uv run --directory dashboard-feed pytest -q -m 'not browser'
         language: system
         pass_filenames: false
         always_run: true

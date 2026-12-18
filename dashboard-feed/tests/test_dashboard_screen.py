@@ -1,0 +1,127 @@
+"""The dashboard screen: the Liquid template rendered from the contract fixtures."""
+
+import json
+from html.parser import HTMLParser
+from pathlib import Path
+from typing import Any
+
+from screen import main, render
+
+FIXTURES = Path(__file__).parent / "fixtures" / "dashboard"
+
+
+def fixture(name: str) -> dict[str, Any]:
+    document: dict[str, Any] = json.loads(
+        (FIXTURES / f"{name}.json").read_text(encoding="utf-8")
+    )
+    return document
+
+
+class _Text(HTMLParser):
+    """Collects the text a reader sees, leaving out styles and scripts."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self._hidden = 0
+
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
+        if tag in ("style", "script"):
+            self._hidden += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("style", "script"):
+            self._hidden -= 1
+
+    def handle_data(self, data: str) -> None:
+        if not self._hidden and data.strip():
+            self.parts.append(" ".join(data.split()))
+
+
+def screen_text(html: str) -> str:
+    """The rendered screen's visible text, as one line."""
+    parser = _Text()
+    parser.feed(html)
+    return " ".join(parser.parts)
+
+
+def test_every_board_appears_in_the_configured_order() -> None:
+    # Given the normal fixture
+    document = fixture("normal")
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then each rail direction, then each tram direction, then each bus stop appears,
+    # in the order the feed gives them, each with its first departure or arrival
+    expected = [
+        "Alder Park", "to Northbound", "17:08", "Northgate",
+        "Alder Park", "to Southbound", "17:15", "Southmere",
+        "Cedar Vale", "to Northbound", "17:12", "Northgate Low Level",
+        "Elm Road", "to Westbound", "17:19", "Westwood",
+        "Placeholder Halt", "to Westwood", "9 min", "Westwood",
+        "Placeholder Halt", "to Eastfield", "Due", "Eastfield",
+        "AA", "Alder Park Station", "Southmere", "901", "2",
+        "BB", "Birch Lane", "Southmere",
+        "K", "Hazel Road", "Northgate",
+        "E", "Hazel Road", "Eastfield",
+    ]  # fmt: skip
+    position = 0
+    for item in expected:
+        found = text.find(item, position)
+        assert found >= 0, f"{item!r} missing after {text[position:position + 80]!r}"
+        position = found + len(item)
+
+
+def test_every_board_says_unavailable_when_every_source_failed() -> None:
+    # Given a fixture where every rail board, tram direction, bus stop and the
+    # weather failed, some of them before ever answering
+    document = fixture("all-failed")
+    boards = (
+        sum(len(board["directions"]) for board in document["rail"])
+        + len(document["trams"])
+        + len(document["buses"])
+    )
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then each board says it is unavailable, with when it last answered if it ever
+    # did, and the weather says so too: nothing is left blank
+    assert text.count("Unavailable") == boards
+    assert (
+        text.count("last updated 17:05") == boards - 2
+    )  # one direction, one stop never answered
+    assert "Weather unavailable" in text
+
+
+def test_stale_weather_is_marked_with_when_it_last_answered() -> None:
+    # Given weather whose latest fetch failed, so the 16:41 forecast is served
+    document = fixture("stale-weather")
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the weather is marked stale, with the time of its last good fetch
+    assert "STALE · 16:41" in text
+
+
+def test_the_template_job_fails_on_a_liquid_syntax_error(tmp_path: Path) -> None:
+    # Given a template with an unclosed tag
+    broken = tmp_path / "broken.liquid"
+    broken.write_text("{% for board in source_1.rail %}{{ board.station }}", "utf-8")
+
+    # When the template job renders a fixture with it
+    code = main(
+        [
+            "--template",
+            str(broken),
+            "--out",
+            str(tmp_path),
+            str(FIXTURES / "normal.json"),
+        ]
+    )
+
+    # Then it fails before taking any picture
+    assert code == 1
+    assert not list(tmp_path.glob("*.png"))

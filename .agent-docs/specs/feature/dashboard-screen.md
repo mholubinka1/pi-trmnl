@@ -120,3 +120,29 @@ the access token in the header and `refresh_token` in the body. It returns a new
 | Playlist | `PATCH /api/playlists/:id` | `name` is required on every PATCH, despite the docs. `items` replaces the whole list. |
 | Screen, playlist | `DELETE /api/screens/:id`, `DELETE /api/playlists/:id` | Both return 200. Used in the spike's cleanup. |
 | Device | `PATCH /api/devices/:id` | `{"device": {"refresh_rate": 60, "sleep_start_at": "00:30", "sleep_stop_at": "06:30"}}`. `HH:MM` is accepted and stored as `HH:MM:SS`. `playlist_id` assigns a playlist. `playlist_id: null` is refused (422). The only way to unassign is to delete the playlist (FK `on_delete: set_null`). |
+
+### Screen layout (#16, agreed 18 Dec 2026 from the owner's mockup)
+
+The mockup is not committed: it shows real stops and personal calendar entries.
+
+- **Header**, full width: the clock (`HH:MM`) and the long date from `generated_at`. On the right are the current
+  temperature, the conditions in words (from the `icon` enum) and today's high and low.
+- **Left two-thirds**: one card per rail direction, then one per tram direction, in a two-column grid. Each card
+  has a title row: the station or stop name in bold, with "to `<label>`" or "to `<towards>`" on the right. Rail rows
+  show the scheduled time in bold, then the destination, ellipsised when too long, with the portions of a train
+  that divides joined by " & ". The status is on the right: "On time", "Cancelled" struck through, the expected
+  time inverted when late or delayed, and "No report". Tram rows show `time` ("Due" or "9 min") and the
+  destination. Each card shows 3 rows.
+- **Buses card**, full width under the grid: one row per bus stop. A row shows the letter in bold, the stop name,
+  "→ `<towards>`", then up to 3 arrivals, each a bordered route badge followed by the minutes.
+- **Right third**: a "Weather" list of the forecast days (day name, high / low, rain %, conditions). This is where
+  "Coming up" goes when feature/calendar lands. "Updated HH:MM:SS" is shown at the bottom.
+- **Unavailable and stale**: an unavailable board says "Unavailable", and adds "last updated HH:MM" when its
+  `fetched_at` is set, so it is never blank. When the weather is stale, it carries an inverted "STALE · HH:MM"
+  tag. When it is unavailable, it says "Weather unavailable". The template trusts `status` and `stale`: it works
+  out no ages of its own.
+- **Capacity**: the screen holds at most 8 cards (rail directions plus tram directions) and 5 bus stops. The
+  maximum-length fixture fills exactly that with the longest names and must not overflow. A larger fixture must
+  fail the CI job. Config validation does not yet refuse configs beyond this (follow-up issue).
+- **Not in this slice**: hourly weather and a "rain stops ~HH:MM" hint need data the feed does not have
+  (follow-up issue).

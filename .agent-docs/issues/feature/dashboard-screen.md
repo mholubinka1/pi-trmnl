@@ -39,11 +39,11 @@ quantises to 16 greys, attaches the PNG and fails on errors or overflow.
 
 ### Acceptance criteria
 
-- [ ] Given the normal fixture, when the template job runs, then a 1448x1072 16-grey PNG is attached to the run.
-- [ ] Given a fixture where every board failed, when rendered, then each board says unavailable and nothing is blank.
-- [ ] Given stale weather, when rendered, then the strip shows it is stale.
-- [ ] Given a maximum-length board fixture, when rendered, then no element overflows; and a deliberately oversized fixture fails the job.
-- [ ] Given a Liquid syntax error, when the template job runs, then it fails.
+- [x] Given the normal fixture, when the template job runs, then a 1448x1072 16-grey PNG is attached to the run.
+- [x] Given a fixture where every board failed, when rendered, then each board says unavailable and nothing is blank.
+- [x] Given stale weather, when rendered, then the strip shows it is stale.
+- [x] Given a maximum-length board fixture, when rendered, then no element overflows; and a deliberately oversized fixture fails the job.
+- [x] Given a Liquid syntax error, when the template job runs, then it fails.
 
 ---
 
