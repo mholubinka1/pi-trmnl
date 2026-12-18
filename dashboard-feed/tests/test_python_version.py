@@ -20,14 +20,15 @@ def _shipped() -> set[str]:
 
 def test_the_pinned_python_is_the_one_the_image_ships() -> None:
     pinned, shipped = _pinned(), _shipped()
+    assert shipped, "no FROM python:<major>.<minor>-… line in the Dockerfile to compare"
     assert shipped == {pinned}, (
         f".python-version pins {pinned}, but the Dockerfile's python FROM lines say "
-        f"{', '.join(sorted(shipped)) or 'nothing'}: move the pin with the image"
+        f"{', '.join(sorted(shipped))}: move the pin with the image"
     )
 
 
 def test_the_suite_runs_on_the_pinned_python() -> None:
-    running = f"{sys.version_info.major}.{sys.version_info.minor}"
+    running, pinned = f"{sys.version_info.major}.{sys.version_info.minor}", _pinned()
     assert (
-        running == _pinned()
-    ), f"the suite runs on Python {running}, but .python-version pins {_pinned()}"
+        running == pinned
+    ), f"the suite runs on Python {running}, but .python-version pins {pinned}"
