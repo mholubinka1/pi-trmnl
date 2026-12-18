@@ -38,7 +38,7 @@ def test_the_fullest_screen_the_config_allows_does_not_overflow(
     # When the screen is photographed
     overflowing = shoot(render(document), tmp_path / "maximum.png")
 
-    # Then everything fits
+    # Then every board fits its place; long names are ellipsised, as the layout allows
     assert overflowing == []
 
 
@@ -52,6 +52,19 @@ def test_a_screen_with_more_boards_than_fit_is_reported_as_overflowing(
     overflowing = shoot(render(document), tmp_path / "oversized.png")
 
     # Then the overflow is reported
+    assert overflowing
+
+
+def test_a_bus_row_clipped_on_the_right_is_reported_as_overflowing(
+    tmp_path: Path,
+) -> None:
+    # Given bus arrivals whose route badges are wider than the row
+    document = fixture("overwide")
+
+    # When the screen is photographed
+    overflowing = shoot(render(document), tmp_path / "overwide.png")
+
+    # Then the sideways overflow is reported
     assert overflowing
 
 

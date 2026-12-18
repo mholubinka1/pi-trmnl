@@ -140,9 +140,11 @@ The mockup is not committed: it shows real stops and personal calendar entries.
 - **Unavailable and stale**: an unavailable board says "Unavailable", and adds "last updated HH:MM" when its
   `fetched_at` is set, so it is never blank. When the weather is stale, it carries an inverted "STALE · HH:MM"
   tag. When it is unavailable, it says "Weather unavailable". The template trusts `status` and `stale`: it works
-  out no ages of its own.
+  out no ages of its own. A board that answered with nothing on its way says "No departures" or
+  "No arrivals".
 - **Capacity**: the screen holds at most 8 cards (rail directions plus tram directions) and 5 bus stops. The
-  maximum-length fixture fills exactly that with the longest names and must not overflow. A larger fixture must
+  maximum-length fixture fills exactly that with the longest names and must not overflow. Station, stop and
+  destination names too long for their place are ellipsised, as for rail destinations. A larger fixture must
   fail the CI job. Config validation does not yet refuse configs beyond this (follow-up issue).
 - **Not in this slice**: hourly weather and a "rain stops ~HH:MM" hint need data the feed does not have
   (follow-up issue).

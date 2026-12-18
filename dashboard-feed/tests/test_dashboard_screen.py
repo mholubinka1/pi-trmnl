@@ -5,9 +5,14 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
+import jsonschema
+import pytest
 from screen import main, render
 
 FIXTURES = Path(__file__).parent / "fixtures" / "dashboard"
+SCHEMA = json.loads(
+    (Path(__file__).parents[1] / "schema" / "dashboard.schema.json").read_text()
+)
 
 
 def fixture(name: str) -> dict[str, Any]:
@@ -15,6 +20,18 @@ def fixture(name: str) -> dict[str, Any]:
         (FIXTURES / f"{name}.json").read_text(encoding="utf-8")
     )
     return document
+
+
+@pytest.mark.parametrize(
+    "path", sorted(FIXTURES.glob("*.json")), ids=lambda path: path.stem
+)
+def test_every_screen_fixture_meets_the_dashboard_contract(path: Path) -> None:
+    # Given a fixture the screen is rendered from
+    document = json.loads(path.read_text(encoding="utf-8"))
+
+    # When it is checked against the dashboard schema
+    # Then it is valid, so the fixtures cannot drift from the contract
+    jsonschema.validate(document, SCHEMA)
 
 
 class _Text(HTMLParser):
@@ -61,10 +78,10 @@ def test_every_board_appears_in_the_configured_order() -> None:
         "Elm Road", "to Westbound", "17:19", "Westwood",
         "Placeholder Halt", "to Westwood", "9 min", "Westwood",
         "Placeholder Halt", "to Eastfield", "Due", "Eastfield",
-        "AA", "Alder Park Station", "Southmere", "901", "2",
-        "BB", "Birch Lane", "Southmere",
-        "K", "Hazel Road", "Northgate",
-        "E", "Hazel Road", "Eastfield",
+        "AA Alder Park Station", "Southmere", "901 2",
+        "BB Birch Lane", "Southmere",
+        "K Hazel Road", "Northgate",
+        "E Hazel Road", "Eastfield",
     ]  # fmt: skip
     position = 0
     for item in expected:
@@ -93,6 +110,21 @@ def test_every_board_says_unavailable_when_every_source_failed() -> None:
         text.count("last updated 17:05") == boards - 2
     )  # one direction, one stop never answered
     assert "Weather unavailable" in text
+
+
+def test_a_board_with_nothing_coming_says_so() -> None:
+    # Given a rail direction, a tram direction and a bus stop that answered with
+    # nothing on its way
+    document = fixture("normal")
+    document["rail"][2]["directions"][0]["departures"] = []
+    document["trams"][1]["arrivals"] = []
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then each says so rather than showing an empty board
+    assert text.count("No departures") == 1
+    assert text.count("No arrivals") == 2  # the tram direction and the bus stop E
 
 
 def test_stale_weather_is_marked_with_when_it_last_answered() -> None:

@@ -38,7 +38,7 @@ build-backend = "uv_build"
 addopts = "--cov --cov-report=term-missing"
 testpaths = ["tests"]
 pythonpath = ["tools"]
-markers = ["browser: needs Chromium (Render Template job)"]
+markers = ["browser: needs Chromium; CI's Render Template job, with DejaVu Sans installed, is the reference"]
 
 [tool.mypy]
 # Paths are relative to the repo root: mypy runs through pre-commit from there.

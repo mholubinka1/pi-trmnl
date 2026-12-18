@@ -31,7 +31,8 @@ def render(document: dict[str, Any], template: Path = TEMPLATE) -> str:
 
 _SIZE = ViewportSize(width=1448, height=1072)
 _OVERFLOWING = """() => [...document.querySelectorAll('*')]
-  .filter(e => e.scrollHeight > e.clientHeight && e.clientHeight > 0)
+  .filter(e => e.clientHeight > 0 && (e.scrollHeight > e.clientHeight
+    || (e.scrollWidth > e.clientWidth && !e.classList.contains('nw'))))
   .map(e => (e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 40))"""
 
 
@@ -63,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     failed = False
     pages: dict[Path, str] = {}
-    # All are rendered before any is shot: a Liquid error writes no picture.
+    # All are rendered before any is shot, so a template syntax error writes no picture.
     for fixture in args.fixtures:
         try:
             pages[fixture] = render(

@@ -80,6 +80,9 @@ jobs:
         run: uv sync --locked
       - name: Install Chromium
         run: uv run playwright install --with-deps chromium
+      # After Chromium, whose --with-deps has updated the package index.
+      - name: Install the template's font
+        run: sudo apt-get install --yes --no-install-recommends fonts-dejavu-core
       # No coverage gate: it measures the shipped code, which this subset barely touches.
       - name: Run the browser tests
         run: uv run pytest -m browser --no-cov
