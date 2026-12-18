@@ -146,9 +146,22 @@ def test_feed_refuses_a_schedule_time_that_is_not_a_clock_time(
         ),
         ("a lower-case CRS code", "crs: PHJ", "crs: phj", "boards.0.crs"),
         (
-            "a station with one direction",
-            "      - label: Southbound\n        destinations: [CCC]\n",
-            "",
+            "a station with no directions",
+            (
+                "    directions:\n      - label: Northbound\n"
+                "        destinations: [AAA, BBB]\n"
+                "      - label: Southbound\n        destinations: [CCC]\n"
+            ),
+            "    directions: []\n",
+            "boards.0.directions",
+        ),
+        (
+            "a station with three directions",
+            "        destinations: [CCC]\n",
+            (
+                "        destinations: [CCC]\n      - label: Eastbound\n"
+                "        destinations: [DDD]\n"
+            ),
             "boards.0.directions",
         ),
         (
@@ -230,6 +243,22 @@ def test_feed_never_logs_a_secret_pasted_into_the_wrong_field(
     assert exit_code == 1
     assert "timezone:" in caplog.text
     assert "pasted-secret-key-0123456789" not in caplog.text
+
+
+def test_feed_loads_a_station_with_one_direction(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a board with only its northbound direction
+    config = VALID_CONFIG.replace(
+        "      - label: Southbound\n        destinations: [CCC]\n", ""
+    )
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it loads, as a config whose boards each have two directions does
+    assert exit_code == 0, caplog.text
+    assert start_feed(VALID_CONFIG) == 0
 
 
 def test_feed_refuses_a_destination_listed_in_both_directions(

@@ -83,7 +83,7 @@
     },
     "clock_time": { "type": "string", "pattern": "^\\d{2}:\\d{2}$" },
     "rail_board": {
-      "description": "One station's departures, split into its two configured directions. An unavailable board keeps its directions, each with no departures.",
+      "description": "One station's departures, split into its one or two configured directions. An unavailable board keeps its directions, each with no departures.",
       "type": "object",
       "required": ["station", "crs", "status", "fetched_at", "directions"],
       "additionalProperties": false,
@@ -94,7 +94,7 @@
         "fetched_at": { "$ref": "#/$defs/fetched_at" },
         "directions": {
           "type": "array",
-          "minItems": 2,
+          "minItems": 1,
           "maxItems": 2,
           "items": { "$ref": "#/$defs/direction" }
         }

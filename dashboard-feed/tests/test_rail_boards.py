@@ -252,6 +252,33 @@ def a_board_whose_first_service_has(**fields: object) -> RailReply:
 
 
 @pytest.mark.parametrize(
+    ("reply", "status"),
+    [(recorded("board-PHJ.json"), "available"), (answers(503), "unavailable")],
+    ids=["available", "unavailable"],
+)
+def test_a_station_with_one_direction_shows_only_that_direction(
+    reply: RailReply, status: str
+) -> None:
+    # Given a station configured with only its northbound direction
+    config = config_for("PHJ")
+    config["boards"][0]["directions"] = [
+        {"label": "Northbound", "destinations": ["NTH"]}
+    ]
+    settings = Settings.model_validate(config)
+    moment = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=LONDON)
+
+    # When Terminus GETs /dashboard.json
+    with Feed(settings, FixedClock(moment), rail_transport({"PHJ": reply})) as feed:
+        document = json.loads(feed.get("/dashboard.json").body)
+
+    # Then the board has just that direction, and the document meets the schema
+    jsonschema.validate(document, SCHEMA)
+    (board,) = document["rail"]
+    assert board["status"] == status
+    assert [d["label"] for d in board["directions"]] == ["Northbound"]
+
+
+@pytest.mark.parametrize(
     "failure",
     [
         pytest.param(times_out, id="timeout"),
