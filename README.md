@@ -90,8 +90,9 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    Terminus runs as uid 1000, PostgreSQL as uid 70 and Valkey as uid 999 in the pinned images. Each takes over its
    data folder on start, but not its log folder. You own `backups` and the config folder, so `scripts/backup.sh`,
    Setup and `cp` write there without sudo. The feed reads `config.yml` as uid 1000, so it must stay readable by all:
-   `cp` gives it mode 644 under the usual umask, and Setup keeps the mode it finds (`chmod 644` it if not). `scripts/setup-storage.sh` is not for this: it builds the pi-desktop and pi-media layout
-   (NTFS with loop-mounted images) and refuses to run unless pi-media is mounted.
+   `cp` gives it mode 644 under the usual umask, and Setup keeps the mode it finds (`chmod 644` it if not).
+   `scripts/setup-storage.sh` is not for this: it builds the pi-desktop and pi-media layout (NTFS with loop-mounted
+   images) and refuses to run unless pi-media is mounted.
    What the stack mounts:
 
    | Source | Holds | Set by |
