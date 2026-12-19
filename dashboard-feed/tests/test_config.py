@@ -345,37 +345,82 @@ def test_feed_refuses_a_weather_block_with_latitude_and_longitude_and_asks_for_p
     assert "use postcode" in caplog.text
 
 
-FIVE_STATIONS = "boards:\n" + "".join(f"""  - name: Station {crs}
-    crs: {crs}
-    directions:
-      - label: Northbound
-        destinations: [AAA]
-      - label: Southbound
-        destinations: [CCC]
-""" for crs in ("QAA", "QBB", "QCC", "QDD", "QEE"))
-SEVEN_STOPS = "bus_stops:\n" + "".join(
-    f"  - naptan_id: 49000000000{n}A\n" for n in range(1, 8)
-)
+def stations(*directions: int) -> str:
+    """A boards block of invented stations, each with this many directions."""
+    blocks = []
+    for letter, count in zip("ABCDEFGHIJ", directions):
+        sides = [("Northbound", "AAA"), ("Southbound", "CCC")][:count]
+        blocks.append(
+            f"  - name: Station {letter}\n    crs: Q{letter}Z\n    directions:\n"
+            + "".join(
+                f"      - label: {label}\n        destinations: [{crs}]\n"
+                for label, crs in sides
+            )
+        )
+    return "boards:\n" + "".join(blocks)
 
 
-@pytest.mark.parametrize(
-    ("too_many", "field"),
-    [
-        pytest.param(FIVE_STATIONS, "boards", id="5 rail stations"),
-        pytest.param(SEVEN_STOPS, "bus_stops", id="7 bus and tram stops"),
-    ],
-)
-def test_feed_refuses_more_stations_or_stops_than_the_screen_holds(
-    too_many: str, field: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+def stops(buses: int, trams: int) -> str:
+    """A bus_stops block of invented bus stops (490...) and tram stops (940...)."""
+    ids = [f"49000000080{n}A" for n in range(buses)]
+    ids += [f"940GZZPLAC{n:02}" for n in range(trams)]
+    return "bus_stops:\n" + "".join(f"  - naptan_id: {i}\n" for i in ids)
+
+
+def config_with(boards: str, bus_stops: str) -> str:
+    """VALID_CONFIG with its boards and bus_stops blocks replaced."""
+    config = re.sub(r"^boards:\n(?:  .*\n)*", boards, VALID_CONFIG, flags=re.MULTILINE)
+    return re.sub(r"^bus_stops:\n(?:  .*\n)*", bus_stops, config, flags=re.MULTILINE)
+
+
+def test_feed_refuses_more_cards_than_the_screen_holds(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Given 5 rail stations or 7 bus and tram stops
-    config = re.sub(
-        rf"^{field}:\n(?:  .*\n)*", too_many, VALID_CONFIG, flags=re.MULTILINE
-    )
+    # Given three two-direction stations, a one-direction station and a tram
+    # stop: 9 cards
+    config = config_with(stations(2, 2, 2, 1), stops(buses=1, trams=1))
 
     # When the feed starts
     exit_code = start_feed(config)
 
-    # Then it exits naming boards or bus_stops
+    # Then it exits naming the count, the limit and what to drop
     assert exit_code == 1
-    assert f"{field}:" in caplog.text
+    [message] = caplog.messages
+    assert message.startswith("config: ")
+    assert "9 cards" in message
+    assert "the screen's 8" in message
+    assert "drop a direction, station or tram stop" in message
+
+
+def test_feed_refuses_more_bus_stops_than_the_screen_holds(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given six bus stops and a tram stop, which is not counted as a bus stop
+    config = config_with(stations(2), stops(buses=6, trams=1))
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it exits naming the count, the limit and what to drop
+    assert exit_code == 1
+    [message] = caplog.messages
+    assert message.startswith("bus_stops: ")
+    assert "6 bus stops" in message
+    assert "the screen's 5" in message
+    assert "drop a bus stop" in message
+
+
+def test_feed_starts_on_a_config_that_fills_the_screen_exactly(
+    start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given four one-direction stations, a two-direction station and a tram stop
+    # (8 cards), and five bus stops
+    config = config_with(stations(1, 1, 1, 1, 2), stops(buses=5, trams=1))
+
+    # When the feed starts
+    with caplog.at_level(logging.INFO):
+        exit_code = start_feed(config)
+
+    # Then settings load with no error
+    assert exit_code == 0
+    assert "Loaded settings" in caplog.text

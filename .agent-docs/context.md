@@ -24,6 +24,10 @@ _Avoid_: media disk, USB drive, data disk
 One block of departures on the screen: a rail station's direction, the tram stop, or a bus stop. Each board fails or goes stale independently.
 _Avoid_: panel, widget, tile
 
+**Card**:
+One rail direction's or one tram direction's place in the screen's grid; a tram stop always takes two. The screen holds at most 8 cards and, below them, 5 bus stops.
+_Avoid_: slot, tile
+
 **Quiet window**:
 The time the dashboard-feed makes no upstream calls: from the Kindle's sleep start until 10 minutes before its sleep end, both set in `config.yml`'s `schedule` block.
 _Avoid_: night mode, off hours

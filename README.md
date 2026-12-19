@@ -360,15 +360,17 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
 - `schedule`: times must be quoted, for example `"06:30"`.
-- `boards`: up to 4 rail stations in screen order, each with one or two directions and the destination CRS codes for
-  each.
-- `bus_stops`: up to 6 bus and tram stops as NaPTAN ids, in screen order.
+- `boards`: rail stations in screen order, each with one or two directions and the destination CRS codes for each.
+- `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.
 - `weather`: your home `postcode` and `days` (1 to 7) of forecast to show. The block is required. The postcode is
   stored upper case with one space, and is never logged. The feed looks it up on postcodes.io (no key) at its first
   weather refresh, retrying every 10 minutes until it succeeds, and sends Open-Meteo (no key) the location to 2
   decimal places only. The forecast is fetched at most every 10 minutes. A `weather` block that still gives
   `latitude` and `longitude` is refused: replace them with `postcode` **before** pulling a new image, or the
   container will keep restarting.
+
+The screen holds 8 cards and 5 bus stops. Each rail direction is one card and each tram stop is two. The feed refuses
+to start, and setup stops offering, anything past that.
 
 A bad field makes the container exit with a message that names it, and Docker keeps restarting it until the file is
 fixed (`docker compose logs dashboard-feed`). The file is read

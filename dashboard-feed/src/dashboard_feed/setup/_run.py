@@ -9,7 +9,14 @@ import httpx
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import ParseError
 
-from dashboard_feed.config import MAX_BOARDS, MAX_BUS_STOPS, normalise_postcode
+from dashboard_feed.config import (
+    MAX_BUS_STOPS,
+    MAX_CARDS,
+    TRAM_CARDS,
+    BusStop,
+    cards,
+    normalise_postcode,
+)
 from dashboard_feed.naptan import RailStation, rail_stations
 from dashboard_feed.postcode import (
     Coordinates,
@@ -108,6 +115,19 @@ def _say_failed(
     console.say(f"{service} request failed: {reason}; {outcome}")
 
 
+def _cards_of(boards: list[dict[str, Any]], stops: list[dict[str, str]]) -> int:
+    """The cards these boards and stops take on the screen."""
+    return cards(
+        sum(len(board["directions"]) for board in boards),
+        sum(_is_tram(stop["naptan_id"]) for stop in stops),
+    )
+
+
+def _is_tram(naptan_id: str) -> bool:
+    """Whether a NaPTAN id is a tram stop, by the feed's own rule."""
+    return BusStop(naptan_id=naptan_id).is_tram
+
+
 def _pick_boards(
     config: dict[str, Any],
     nearby: list[NearbyStation],
@@ -116,15 +136,16 @@ def _pick_boards(
     console: Console,
 ) -> list[dict[str, Any]] | None:
     """List the nearby stations and build a board for each the user picks, up to
-    MAX_BOARDS; None when a board cannot be read."""
+    MAX_CARDS; None when a board cannot be read."""
     if not nearby:
         console.say(f"No active rail station within {NEARBY_METRES / 1000:g} km.")
     boards: list[dict[str, Any]] = []
     remaining = list(nearby)
     with httpx.Client(transport=transport, timeout=BOARD_DEADLINE_SECONDS) as client:
         while remaining:
-            if len(boards) == MAX_BOARDS:
-                console.say(f"The screen fits no more than {MAX_BOARDS} stations.")
+            used = _cards_of(boards, [])
+            if used >= MAX_CARDS:
+                console.say(f"The screen fits no more than {MAX_CARDS} cards.")
                 break
             items = [
                 f"{station.name} ({station.crs}) {station.metres} m"
@@ -150,7 +171,12 @@ def _pick_boards(
                 {
                     "name": picked.name,
                     "crs": picked.crs,
-                    "directions": ask_directions(console, destinations, stations),
+                    "directions": ask_directions(
+                        console,
+                        destinations,
+                        stations,
+                        one_only=used == MAX_CARDS - 1,
+                    ),
                 }
             )
     return boards
@@ -161,9 +187,11 @@ def _pick_stops(
     home: Coordinates,
     transport: httpx.BaseTransport | None,
     console: Console,
+    cards_used: int,
 ) -> list[dict[str, str]]:
     """List the bus and tram stops near home and return those the user picks, up to
-    MAX_BUS_STOPS, in pick order."""
+    MAX_BUS_STOPS, in pick order; tram stops are left out once fewer than
+    TRAM_CARDS cards are free."""
     try:
         with httpx.Client(
             transport=transport, timeout=BOARD_DEADLINE_SECONDS
@@ -184,11 +212,22 @@ def _pick_stops(
             "bus and tram boards need TfL, which covers London only."
         )
     picked: list[dict[str, str]] = []
+    said_no_trams = said_no_buses = False
     while remaining:
-        if len(picked) == MAX_BUS_STOPS:
-            console.say(
-                f"The screen fits no more than {MAX_BUS_STOPS} bus or tram stops."
-            )
+        trams = sum(_is_tram(stop["naptan_id"]) for stop in picked)
+        if cards(cards_used, trams) > MAX_CARDS - TRAM_CARDS:
+            if not said_no_trams:
+                console.say(
+                    f"Tram stops are not offered: they need {TRAM_CARDS} free cards."
+                )
+                said_no_trams = True
+            remaining = [stop for stop in remaining if not _is_tram(stop.naptan_id)]
+        if len(picked) - trams >= MAX_BUS_STOPS:
+            if not said_no_buses:
+                console.say(f"The screen fits no more than {MAX_BUS_STOPS} bus stops.")
+                said_no_buses = True
+            remaining = [stop for stop in remaining if _is_tram(stop.naptan_id)]
+        if not remaining:
             break
         labels = [stop.label for stop in remaining]
         index = console.choose("Stop to add", [*labels, DONE])
@@ -235,7 +274,9 @@ def _setup(
     boards = _pick_boards(config, nearby, stations, transport, console)
     if boards is None:
         return 1
-    stops = _pick_stops(config, location.coordinates, transport, console)
+    stops = _pick_stops(
+        config, location.coordinates, transport, console, _cards_of(boards, [])
+    )
     backup = write_config(config_file, config, location.postcode, boards, stops)
     absent = [
         name

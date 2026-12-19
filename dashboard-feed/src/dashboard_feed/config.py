@@ -121,8 +121,14 @@ class Schedule(_Strict):
         return (minutes - start) % _DAY_MINUTES < length
 
 
-MAX_BOARDS = 4  # the screen fits no more
-MAX_BUS_STOPS = 6  # nor more than these
+MAX_BUS_STOPS = 5  # the buses card holds this many rows; tram stops are cards
+MAX_CARDS = 8  # the screen holds this many cards
+TRAM_CARDS = 2  # a tram stop always renders outbound and inbound
+
+
+def cards(directions: int, tram_stops: int) -> int:
+    """How many cards rail directions and tram stops take on the screen."""
+    return directions + TRAM_CARDS * tram_stops
 
 
 class Direction(_Strict):
@@ -209,12 +215,37 @@ class Settings(_Strict):
     tfl: Tfl
     rail: Rail
     schedule: Schedule
-    boards: list[Board] = Field(max_length=MAX_BOARDS)
-    bus_stops: list[BusStop] = Field(max_length=MAX_BUS_STOPS)
+    boards: list[Board]
+    bus_stops: list[BusStop]
     timezone: ZoneInfo = ZoneInfo("Europe/London")
     terminus: dict[str, object] | None = None
     weather: Weather
     calendar: dict[str, object] | None = None
+
+    @field_validator("bus_stops")
+    @classmethod
+    def _bus_stops_must_fit_the_screen(cls, stops: list[BusStop]) -> list[BusStop]:
+        buses = sum(not stop.is_tram for stop in stops)
+        if buses > MAX_BUS_STOPS:
+            raise ValueError(
+                f"{buses} bus stops is more than the screen's {MAX_BUS_STOPS}: "
+                "drop a bus stop"
+            )
+        return stops
+
+    @model_validator(mode="after")
+    def _cards_must_fit_the_screen(self) -> Self:
+        used = cards(
+            sum(len(board.directions) for board in self.boards),
+            sum(stop.is_tram for stop in self.bus_stops),
+        )
+        if used > MAX_CARDS:
+            raise ValueError(
+                f"{used} cards (rail directions plus {TRAM_CARDS} per tram stop) is "
+                f"more than the screen's {MAX_CARDS}: drop a direction, station or "
+                "tram stop"
+            )
+        return self
 
     @field_validator("timezone", mode="before")
     @classmethod
