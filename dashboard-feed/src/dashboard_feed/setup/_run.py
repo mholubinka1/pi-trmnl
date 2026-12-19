@@ -216,17 +216,19 @@ def _pick_stops(
     while remaining:
         trams = sum(_is_tram(stop["naptan_id"]) for stop in picked)
         if cards(cards_used, trams) > MAX_CARDS - TRAM_CARDS:
-            if not said_no_trams:
+            fitting = [stop for stop in remaining if not _is_tram(stop.naptan_id)]
+            if len(fitting) < len(remaining) and not said_no_trams:
                 console.say(
                     f"Tram stops are not offered: they need {TRAM_CARDS} free cards."
                 )
                 said_no_trams = True
-            remaining = [stop for stop in remaining if not _is_tram(stop.naptan_id)]
+            remaining = fitting
         if len(picked) - trams >= MAX_BUS_STOPS:
-            if not said_no_buses:
+            fitting = [stop for stop in remaining if _is_tram(stop.naptan_id)]
+            if len(fitting) < len(remaining) and not said_no_buses:
                 console.say(f"The screen fits no more than {MAX_BUS_STOPS} bus stops.")
                 said_no_buses = True
-            remaining = [stop for stop in remaining if _is_tram(stop.naptan_id)]
+            remaining = fitting
         if not remaining:
             break
         labels = [stop.label for stop in remaining]

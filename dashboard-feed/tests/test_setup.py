@@ -1555,6 +1555,25 @@ def test_setup_offers_no_tram_stop_when_fewer_than_two_cards_are_left(
     assert stop_lists(console) == [["Oak Bus Stop (A); routes 7; 120 m", "Done"]]
 
 
+def test_setup_does_not_mention_trams_when_none_are_nearby(
+    tmp_path: Path,
+) -> None:
+    # Given only a bus stop near home
+    config_file = keys_only_config(tmp_path)
+    upstream = oaks_and_stops(
+        tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A")
+    )
+
+    # When the user picks stations with 7 cards' worth of directions
+    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2, 1), "Done")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then setup does not mention tram stops, and offers the bus stop
+    assert exit_code == 0
+    assert not any("Tram stops" in line for line in console.lines)
+    assert stop_lists(console) == [["Oak Bus Stop (A); routes 7; 120 m", "Done"]]
+
+
 def test_setup_offers_no_more_bus_stops_once_five_are_picked(
     tmp_path: Path,
 ) -> None:

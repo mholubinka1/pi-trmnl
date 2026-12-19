@@ -211,7 +211,8 @@ def ask_directions(
     one_only, ask for direction A alone."""
     if not destinations:
         console.say(
-            "The board has no trains now: type station names for each direction."
+            "The board has no trains now: type station names for "
+            + ("direction A." if one_only else "each direction.")
         )
     if one_only:
         console.say("The screen has room for one more card: direction A only.")
