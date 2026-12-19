@@ -209,10 +209,11 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         lookups: Sequence[StopIdentity | None],
         stop_results: Sequence[list[Prediction] | None],
     ) -> None:
-        """A lookup names a stop first; its predictions, being fresher, win over it."""
+        """A lookup fills a stop's gaps first; its predictions, being fresher, win
+        over it."""
         for index, found in zip(unnamed, lookups):
             if found is not None:
-                self._identities[index] = found
+                self._identities[index] = self._identities[index].filled_from(found)
         for index, (stop, result) in enumerate(
             zip(self._settings.bus_stops, stop_results)
         ):

@@ -83,6 +83,14 @@ class StopIdentity:
     letter: str | None = None
     towards: Mapping[str, str] = dataclasses.field(default_factory=dict)
 
+    def filled_from(self, other: StopIdentity) -> Self:
+        """This identity with its gaps filled from other; a known value stays."""
+        return type(self)(
+            self.stop or other.stop,
+            self.letter or other.letter,
+            {**other.towards, **self.towards},
+        )
+
     def seen(self, stop: BusStop, predictions: list[Prediction]) -> Self:
         """This identity updated from a stop's predictions: values they give win,
         while an empty one, or a side with nothing due, keeps the old value."""
@@ -117,19 +125,19 @@ def render_stop(  # pylint: disable=too-many-arguments,too-many-positional-argum
         predictions = [p for p in predictions if now - p.expected <= STALE_AFTER]
     shared = {
         "naptan_id": stop.naptan_id,
-        "stop": predictions[0].stop if predictions else identity.stop,
+        "stop": (predictions[0].stop if predictions else None) or identity.stop,
         "status": status,
         "fetched_at": fetched_at.isoformat() if fetched_at else None,
     }
 
     def side(of: list[Prediction], key: str) -> dict[str, Any]:
         return {
-            "towards": of[0].towards if of else identity.towards.get(key),
+            "towards": (of[0].towards if of else None) or identity.towards.get(key),
             "arrivals": [p.arrival(now) for p in of],
         }
 
     if not stop.is_tram:
-        letter = predictions[0].letter if predictions else identity.letter
+        letter = (predictions[0].letter if predictions else None) or identity.letter
         return [{**shared, "letter": letter, **side(predictions, "")}]
     return [
         {

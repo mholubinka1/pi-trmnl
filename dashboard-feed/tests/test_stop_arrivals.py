@@ -626,12 +626,41 @@ def test_arrivals_with_an_empty_letter_do_not_blank_the_looked_up_one() -> None:
             raw["platformName"] = ""
         stops["490000000004D"] = answers(200, json.dumps(arrivals).encode())
         clock.advance(PAST_THE_CACHE)
-        get()
+        (while_due,) = get()["buses"]
         stops["490000000004D"] = answers(200, b"[]")
         clock.advance(PAST_THE_CACHE)
 
         # When the feed refreshes
         (stop,) = get()["buses"]
 
-    # Then the stop keeps its looked-up letter
+    # Then the stop keeps its looked-up letter, while due and after
+    assert identity(while_due) == ("Woodmere Green", "S", "Eastbury")
+    assert identity(stop) == ("Woodmere Green", "S", "Eastbury")
+
+
+def test_a_lookup_never_blanks_what_arrivals_taught() -> None:
+    # Given a stop whose arrivals gave a letter and towards but no name, and whose
+    # lookup failed
+    arrivals = json.loads((FIXTURES / "tfl/arrivals-490000000004D.json").read_text())
+    for raw in arrivals:
+        raw["stationName"] = ""
+    stops = {"490000000004D": answers(200, json.dumps(arrivals).encode())}
+    stoppoints = {"490000000004D": answers(503)}
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, stoppoints, clock) as get:
+        get()
+
+        # and whose next lookup names it but gives no letter, while its Arrivals
+        # call fails
+        tree = json.loads((FIXTURES / "tfl/stoppoint-490000000004D.json").read_text())
+        for node in tree["children"]:
+            node.pop("stopLetter")
+        stoppoints["490000000004D"] = answers(200, json.dumps(tree).encode())
+        stops["490000000004D"] = answers(503)
+        clock.advance(PAST_THE_CACHE)
+
+        # When the feed refreshes
+        (stop,) = get()["buses"]
+
+    # Then it has the looked-up name and keeps the letter its arrivals gave
     assert identity(stop) == ("Woodmere Green", "S", "Eastbury")
