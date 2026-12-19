@@ -1605,6 +1605,37 @@ def test_setup_offers_no_more_bus_stops_once_five_are_picked(
     ]
 
 
+def test_setup_offers_no_second_tram_stop_once_a_picked_one_fills_the_screen(
+    tmp_path: Path,
+) -> None:
+    # Given two tram stops and a bus stop near home
+    config_file = keys_only_config(tmp_path)
+    second_tram = tfl_stop(
+        "940GZZOAKTR2",
+        "Oak Second Tram Stop",
+        160,
+        ("Tram",),
+        stop_type="NaptanMetroStation",
+        modes=("tram",),
+    )
+    upstream = oaks_and_stops(
+        OAK_TRAM,
+        second_tram,
+        tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A"),
+    )
+
+    # When the user picks stations with 6 cards' worth of directions, then a tram
+    # stop, which takes the last 2 cards
+    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2), "Oak Tram Stop", "Done")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then the other tram stop leaves the list, saying why, and the bus stop stays
+    assert exit_code == 0
+    assert any("Tram stops are not offered" in line for line in console.lines)
+    assert stop_lists(console)[1] == ["Oak Bus Stop (A); routes 7; 120 m", "Done"]
+    assert written_stops(config_file) == ["940GZZOAKTRM"]
+
+
 def test_setup_writes_a_picked_tram_stop_as_its_one_940_id(tmp_path: Path) -> None:
     # Given TfL finds a tram stop near home, with no stop letter or towards
     config_file = keys_only_config(tmp_path)

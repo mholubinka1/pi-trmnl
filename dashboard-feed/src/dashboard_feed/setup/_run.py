@@ -115,12 +115,9 @@ def _say_failed(
     console.say(f"{service} request failed: {reason}; {outcome}")
 
 
-def _cards_of(boards: list[dict[str, Any]], stops: list[dict[str, str]]) -> int:
-    """The cards these boards and stops take on the screen."""
-    return cards(
-        sum(len(board["directions"]) for board in boards),
-        sum(_is_tram(stop["naptan_id"]) for stop in stops),
-    )
+def _directions_of(boards: list[dict[str, Any]]) -> int:
+    """How many rail directions these boards have."""
+    return sum(len(board["directions"]) for board in boards)
 
 
 def _is_tram(naptan_id: str) -> bool:
@@ -143,7 +140,7 @@ def _pick_boards(
     remaining = list(nearby)
     with httpx.Client(transport=transport, timeout=BOARD_DEADLINE_SECONDS) as client:
         while remaining:
-            used = _cards_of(boards, [])
+            used = cards(_directions_of(boards), 0)
             if used >= MAX_CARDS:
                 console.say(f"The screen fits no more than {MAX_CARDS} cards.")
                 break
@@ -187,11 +184,11 @@ def _pick_stops(
     home: Coordinates,
     transport: httpx.BaseTransport | None,
     console: Console,
-    cards_used: int,
+    rail_directions: int,
 ) -> list[dict[str, str]]:
-    """List the bus and tram stops near home and return those the user picks, up to
-    MAX_BUS_STOPS, in pick order; tram stops are left out once fewer than
-    TRAM_CARDS cards are free."""
+    """List the bus and tram stops near home and return those the user picks, in
+    pick order: up to MAX_BUS_STOPS bus stops, plus tram stops while TRAM_CARDS
+    cards are free."""
     try:
         with httpx.Client(
             transport=transport, timeout=BOARD_DEADLINE_SECONDS
@@ -215,7 +212,7 @@ def _pick_stops(
     said_no_trams = said_no_buses = False
     while remaining:
         trams = sum(_is_tram(stop["naptan_id"]) for stop in picked)
-        if cards(cards_used, trams) > MAX_CARDS - TRAM_CARDS:
+        if cards(rail_directions, trams) > MAX_CARDS - TRAM_CARDS:
             fitting = [stop for stop in remaining if not _is_tram(stop.naptan_id)]
             if len(fitting) < len(remaining) and not said_no_trams:
                 console.say(
@@ -277,7 +274,7 @@ def _setup(
     if boards is None:
         return 1
     stops = _pick_stops(
-        config, location.coordinates, transport, console, _cards_of(boards, [])
+        config, location.coordinates, transport, console, _directions_of(boards)
     )
     backup = write_config(config_file, config, location.postcode, boards, stops)
     absent = [
