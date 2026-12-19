@@ -569,11 +569,27 @@ def a_stoppoint_reply_without_the_stop() -> Reply:
     return answers(200, json.dumps(tree).encode())
 
 
+def a_stoppoint_reply_whose_stop_has(**fields: object) -> Reply:
+    """The recorded StopPoint lookup for 490000000004D, with fields of that stop
+    replaced."""
+    tree = json.loads((FIXTURES / "tfl/stoppoint-490000000004D.json").read_text())
+    for node in tree["children"]:
+        if node["naptanId"] == "490000000004D":
+            node.update(fields)
+    return answers(200, json.dumps(tree).encode())
+
+
 @pytest.mark.parametrize(
     "failure",
     [
         pytest.param(answers(503), id="5xx"),
         pytest.param(a_stoppoint_reply_without_the_stop(), id="stop not in its tree"),
+        pytest.param(
+            a_stoppoint_reply_whose_stop_has(commonName=42), id="numeric name"
+        ),
+        pytest.param(
+            a_stoppoint_reply_whose_stop_has(stopLetter=7), id="numeric letter"
+        ),
     ],
 )
 def test_a_failed_lookup_leaves_the_stop_unnamed_and_is_tried_again(

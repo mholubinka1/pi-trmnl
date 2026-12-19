@@ -205,10 +205,13 @@ async def fetch_identity(
         )
         if node is None:
             raise LookupError("stop is not in its StopPoint tree")
+        name, letter = node.get("commonName"), node.get("stopLetter")
+        if not all(isinstance(value, str | None) for value in (name, letter)):
+            raise TypeError("commonName or stopLetter is not a string")
         heading = None if stop.is_tram else stoppoints.towards(node) or None
         return StopIdentity(
-            node.get("commonName") or None,
-            node.get("stopLetter") or None,
+            name or None,
+            letter or None,
             {} if heading is None else {"": heading},
         )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
