@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/screen-capacity
 
 ## Refuse configs with more boards than the screen holds
