@@ -1,0 +1,60 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "490G00000004",
+  "modes": [
+    "bus"
+  ],
+  "stopType": "NaptanOnstreetBusCoachStopPair",
+  "id": "490G00000004",
+  "commonName": "Woodmere Green",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490000000004X",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanPublicBusCoachTram",
+      "id": "490000000004X",
+      "commonName": "Woodmere Green",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "Naptan",
+          "value": "Northgate"
+        }
+      ],
+      "children": [],
+      "stopLetter": "X",
+      "indicator": "Stop X"
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "490000000004D",
+      "modes": [
+        "bus"
+      ],
+      "stopType": "NaptanPublicBusCoachTram",
+      "id": "490000000004D",
+      "commonName": "Woodmere Green",
+      "placeType": "StopPoint",
+      "additionalProperties": [
+        {
+          "$type": "Tfl.Api.Presentation.Entities.AdditionalProperties, Tfl.Api.Presentation.Entities",
+          "category": "Direction",
+          "key": "Towards",
+          "sourceSystemKey": "Naptan",
+          "value": "Eastbury"
+        }
+      ],
+      "children": [],
+      "stopLetter": "S",
+      "indicator": "Stop S"
+    }
+  ]
+}

@@ -29,8 +29,12 @@ The time the dashboard-feed makes no upstream calls: from the Kindle's sleep sta
 _Avoid_: night mode, off hours
 
 **Refresh**:
-One round of upstream calls, one per rail station and one per bus or tram stop, made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. A board's `fetched_at` records its last successful refresh.
+One round of upstream calls, one per rail station and one per bus or tram stop (plus a StopPoint lookup for a stop with no Stop identity yet), made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. A board's `fetched_at` records its last successful refresh.
 _Avoid_: poll, sync, update
+
+**Stop identity**:
+A bus or tram stop's name, letter and towards (per direction for a tram): from its last arrivals that had any or, before those, from a one-off TfL StopPoint lookup. It stays shown while nothing is due or the stop's call fails.
+_Avoid_: stop info, stop metadata
 
 ### Configuration
 

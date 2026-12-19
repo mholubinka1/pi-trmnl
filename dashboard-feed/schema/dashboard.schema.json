@@ -155,7 +155,7 @@
       }
     },
     "bus_stop": {
-      "description": "One bus stop's next arrivals. Its name, letter and towards come from the arrivals, so they are null when it has none or its call failed.",
+      "description": "One bus stop's next arrivals. Its name, letter and towards come from the arrivals, else its last known values, else a StopPoint lookup; each is null only while none of those has given it.",
       "type": "object",
       "required": ["naptan_id", "stop", "letter", "towards", "status", "fetched_at", "arrivals"],
       "additionalProperties": false,

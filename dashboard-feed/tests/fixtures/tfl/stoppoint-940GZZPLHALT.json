@@ -1,0 +1,40 @@
+{
+  "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+  "naptanId": "940GZZPLHALT",
+  "modes": [
+    "tram"
+  ],
+  "stopType": "NaptanMetroStation",
+  "id": "940GZZPLHALT",
+  "commonName": "Placeholder Halt",
+  "placeType": "StopPoint",
+  "additionalProperties": [],
+  "children": [
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "9400ZZPLHALT1",
+      "modes": [
+        "tram"
+      ],
+      "stopType": "NaptanMetroPlatform",
+      "id": "9400ZZPLHALT1",
+      "commonName": "Placeholder Halt",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": []
+    },
+    {
+      "$type": "Tfl.Api.Presentation.Entities.StopPoint, Tfl.Api.Presentation.Entities",
+      "naptanId": "9400ZZPLHALT2",
+      "modes": [
+        "tram"
+      ],
+      "stopType": "NaptanMetroPlatform",
+      "id": "9400ZZPLHALT2",
+      "commonName": "Placeholder Halt",
+      "placeType": "StopPoint",
+      "additionalProperties": [],
+      "children": []
+    }
+  ]
+}
