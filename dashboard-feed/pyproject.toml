@@ -17,11 +17,14 @@ dashboard-feed = "dashboard_feed.__main__:main"
 [dependency-groups]
 dev = [
     "jsonschema>=4.25,<5.0",
+    "pillow>=13.0,<14.0",
+    "playwright>=1.66,<2.0",
     "pre-commit>=4.7,<5.0",
     "prompt-toolkit>=3.0,<4.0",
     "pylint>=4.2,<5.0",
     "pytest>=9.2,<10.0",
     "pytest-cov>=7.1,<8.0",
+    "python-liquid>=3.0,<4.0",
     "types-defusedxml>=0.7,<1.0",
     "types-jsonschema>=4.25,<5.0",
     "types-pyyaml>=6.0,<7.0",
@@ -34,6 +37,8 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 addopts = "--cov --cov-report=term-missing"
 testpaths = ["tests"]
+pythonpath = ["tools"]
+markers = ["browser: needs Chromium; CI's Render Template job, with DejaVu Sans installed, is the reference"]
 
 [tool.mypy]
 # Paths are relative to the repo root: mypy runs through pre-commit from there.

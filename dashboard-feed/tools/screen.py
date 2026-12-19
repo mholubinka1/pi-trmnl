@@ -1,0 +1,85 @@
+"""Dev-only: renders templates/dashboard.liquid from a dashboard document; never in the image."""
+
+import argparse
+import json
+import sys
+from io import BytesIO
+from pathlib import Path
+from typing import Any
+
+from liquid import Environment, StrictUndefined
+from liquid.exceptions import LiquidError
+from PIL import Image
+from playwright.sync_api import ViewportSize, sync_playwright
+
+TEMPLATE = Path(__file__).parent.parent / "templates" / "dashboard.liquid"
+
+_PAGE = (
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>dashboard</title>'
+    "<style>html,body{margin:0;background:#fff}</style></head><body>{fragment}</body></html>"
+)
+
+
+def render(document: dict[str, Any], template: Path = TEMPLATE) -> str:
+    """The full HTML page for a document; raises on Liquid errors and undefined variables."""
+    env = Environment(undefined=StrictUndefined)
+    fragment = env.parse(template.read_text(encoding="utf-8")).render(
+        {"source_1": document}
+    )
+    return _PAGE.replace("{fragment}", fragment)
+
+
+_SIZE = ViewportSize(width=1448, height=1072)
+_OVERFLOWING = """() => [...document.querySelectorAll('*')]
+  .filter(e => e.clientHeight > 0 && (e.scrollHeight > e.clientHeight
+    || (e.scrollWidth > e.clientWidth && !e.classList.contains('nw'))))
+  .map(e => (e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 40))"""
+
+
+def shoot(html: str, png: Path) -> list[str]:
+    """Photograph the page as a 16-grey PNG; return the elements whose content overflows."""
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page(viewport=_SIZE)
+            page.set_content(html)
+            overflowing: list[str] = page.evaluate(_OVERFLOWING)
+            shot = page.screenshot()
+        finally:
+            browser.close()
+    grey = Image.open(BytesIO(shot)).convert("L")
+    # 16 evenly spaced levels: 0, 17, ... 255
+    grey.point(lambda v: round(v / 17) * 17).save(png)
+    return overflowing
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Render each fixture to DIR/<stem>.png; 1 on any Liquid error or overflowing element."""
+    parser = argparse.ArgumentParser(
+        description="Render dashboard fixtures to 16-grey PNGs."
+    )
+    parser.add_argument("--template", type=Path, default=TEMPLATE)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("fixtures", type=Path, nargs="+")
+    args = parser.parse_args(argv)
+    failed = False
+    pages: dict[Path, str] = {}
+    # All are rendered before any is shot, so a template that fails to parse writes no picture.
+    for fixture in args.fixtures:
+        try:
+            pages[fixture] = render(
+                json.loads(fixture.read_text(encoding="utf-8")), args.template
+            )
+        except LiquidError as error:
+            print(f"{fixture.name}: {error}", file=sys.stderr)
+            failed = True
+    args.out.mkdir(parents=True, exist_ok=True)
+    for fixture, html in pages.items():
+        for element in shoot(html, args.out / f"{fixture.stem}.png"):
+            print(f"{fixture.name}: overflows: {element!r}", file=sys.stderr)
+            failed = True
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -58,8 +58,51 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install the locked dependencies
         run: uv sync --locked
-      - name: Run pytest
-        run: uv run pytest
+      # The browser tests run in Render Template, which has Chromium.
+      - name: Run pytest except the browser tests
+        run: uv run pytest -m "not browser"
+  render-template:
+    name: Render Template
+    needs: lint-scan-validate
+    runs-on: ubuntu-24.04-arm
+    defaults:
+      run:
+        working-directory: dashboard-feed
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No python-version here: the uv sync below runs in dashboard-feed and reads its .python-version.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install the locked dependencies
+        run: uv sync --locked
+      - name: Install Chromium
+        run: uv run playwright install --with-deps chromium
+      # After Chromium, whose --with-deps has updated the package index.
+      - name: Install the template's font
+        run: sudo apt-get install --yes --no-install-recommends fonts-dejavu-core
+      # No coverage gate: it measures the shipped code, which this subset barely touches.
+      - name: Run the browser tests
+        run: uv run pytest -m browser --no-cov
+      # The oversized fixture is left out: it must fail, and the browser tests check that it does. Runs after a
+      # failed browser test too, so the pictures are there when the layout needs looking at.
+      - name: Render the fixtures and fail on any overflow
+        if: ${{ !cancelled() }}
+        run: |
+          uv run python tools/screen.py --out "$RUNNER_TEMP/screens" \
+            tests/fixtures/dashboard/normal.json \
+            tests/fixtures/dashboard/all-failed.json \
+            tests/fixtures/dashboard/stale-weather.json \
+            tests/fixtures/dashboard/maximum.json
+      - name: Upload the screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dashboard-screens
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: ignore
   build-image:
     name: Build Image
     needs: lint-scan-validate
