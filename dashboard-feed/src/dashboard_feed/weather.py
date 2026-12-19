@@ -29,11 +29,49 @@ _ICONS = {
 }
 
 
+# The words each WMO weather code is shown as.
+_CONDITIONS = {
+    0: "Clear",
+    1: "Mostly clear",
+    2: "Partly cloudy",
+    3: "Cloudy",
+    45: "Fog",
+    48: "Freezing fog",
+    51: "Light drizzle",
+    53: "Drizzle",
+    55: "Heavy drizzle",
+    56: "Icy drizzle",
+    57: "Icy drizzle",
+    61: "Light rain",
+    63: "Rain",
+    65: "Heavy rain",
+    66: "Freezing rain",
+    67: "Freezing rain",
+    71: "Light snow",
+    73: "Snow",
+    75: "Heavy snow",
+    77: "Snow grains",
+    80: "Light showers",
+    81: "Showers",
+    82: "Heavy showers",
+    85: "Snow showers",
+    86: "Snow showers",
+    95: "Thunder",
+    96: "Thunder, hail",
+    99: "Thunder, hail",
+}
+
+
 def _icon(code: int, is_day: bool = True) -> str:
     """The icon for a WMO weather code; clear nights have their own. Raises
     KeyError on a code Open-Meteo does not document."""
     icon = _ICONS[code]
     return "clear_night" if icon == "clear" and not is_day else icon
+
+
+def _is_wet(icon: str) -> bool:
+    """Whether an icon is drizzle, rain or thunder; snow is not wet."""
+    return icon in ("drizzle", "rain", "thunder")
 
 
 def _rain_pct(rain: float | None) -> int | None:
@@ -46,7 +84,22 @@ def _rain_pct(rain: float | None) -> int | None:
     return round(rain)
 
 
-def _forecast(body: dict[str, Any]) -> dict[str, Any]:
+def _local_times(times: list[str], timezone: ZoneInfo) -> list[datetime.datetime]:
+    """Open-Meteo's hourly local times, which carry no offset, in the zone. The
+    autumn's repeated hour is listed twice: the second listing is its later pass."""
+    seen: set[str] = set()
+    zoned = []
+    for time in times:
+        zoned.append(
+            datetime.datetime.fromisoformat(time).replace(
+                tzinfo=timezone, fold=int(time in seen)
+            )
+        )
+        seen.add(time)
+    return zoned
+
+
+def _forecast(body: dict[str, Any], timezone: ZoneInfo) -> dict[str, Any]:
     """The reply in the schema's shape. Raises on anything unexpected, so the
     boundary marks the forecast unavailable."""
     current, daily = body["current"], body["daily"]
@@ -59,6 +112,7 @@ def _forecast(body: dict[str, Any]) -> dict[str, Any]:
             "low_c": round(low),
             "rain_pct": _rain_pct(rain),
             "icon": _icon(code),
+            "conditions": _CONDITIONS[code],
         }
         for date, high, low, rain, code in zip(
             daily["time"],
@@ -69,10 +123,29 @@ def _forecast(body: dict[str, Any]) -> dict[str, Any]:
             strict=True,
         )
     ]
+    hourly = body["hourly"]
+    hours = [
+        {
+            "time": time,
+            "temp_c": round(temp),
+            "rain_pct": _rain_pct(rain),
+            "conditions": _CONDITIONS[code],
+            "wet": _is_wet(_icon(code)),
+        }
+        for time, temp, rain, code in zip(
+            _local_times(hourly["time"], timezone),
+            hourly["temperature_2m"],
+            hourly["precipitation_probability"],
+            hourly["weather_code"],
+            strict=True,
+        )
+    ]
     return {
+        "hours": hours,
         "current": {
             "temp_c": round(current["temperature_2m"]),
             "icon": _icon(current["weather_code"], bool(current["is_day"])),
+            "conditions": _CONDITIONS[current["weather_code"]],
         },
         "days": days,
     }
@@ -93,8 +166,10 @@ async def fetch_forecast(
                     "latitude": round(coordinates.latitude, 2),
                     "longitude": round(coordinates.longitude, 2),
                     "timezone": timezone.key,
-                    "forecast_days": days,
+                    # Two days at least, so the next hours run on past midnight.
+                    "forecast_days": max(days, 2),
                     "current": "temperature_2m,weather_code,is_day",
+                    "hourly": "temperature_2m,precipitation_probability,weather_code",
                     "daily": (
                         "weather_code,temperature_2m_max,temperature_2m_min,"
                         "precipitation_probability_max"
@@ -102,7 +177,8 @@ async def fetch_forecast(
                 },
             )
             response.raise_for_status()
-            return _forecast(response.json())
+            forecast = _forecast(response.json(), timezone)
+            return {**forecast, "days": forecast["days"][:days]}
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a forecast failure must not 500 the whole document.
         reason = type(error).__name__
@@ -112,17 +188,53 @@ async def fetch_forecast(
         return None
 
 
+def _later(time: datetime.datetime, than: datetime.datetime) -> bool:
+    """Whether time is after than, as instants: same-zone comparison goes by the
+    wall clock and ignores fold, so it misorders the autumn's repeated hour."""
+    return time.astimezone(datetime.UTC) > than.astimezone(datetime.UTC)
+
+
 def render_weather(
     forecast: dict[str, Any] | None,
     fetched_at: datetime.datetime | None,
     stale: bool,
+    now: datetime.datetime,
 ) -> dict[str, Any]:
     """The weather in the schema's shape; None forecast renders it unavailable;
     stale marks a forecast the latest fetch failed to replace."""
+    upcoming = (
+        [hour for hour in forecast["hours"] if _later(hour["time"], now)]
+        if forecast
+        else []
+    )
+    # The rain stop belongs to the forecast: the first dry slot after its fetch, that day.
+    rain_stops = None
+    if forecast and fetched_at and _is_wet(forecast["current"]["icon"]):
+        rain_stops = next(
+            (
+                hour["time"]
+                for hour in forecast["hours"]
+                if _later(hour["time"], fetched_at)
+                and hour["time"].date() == fetched_at.date()
+                and not hour["wet"]
+            ),
+            None,
+        )
+    rain_stops_at = (
+        rain_stops.isoformat() if rain_stops and _later(rain_stops, now) else None
+    )
     return {
         "status": "available" if forecast is not None else "unavailable",
         "fetched_at": fetched_at.isoformat() if fetched_at else None,
         "stale": stale,
         "current": forecast["current"] if forecast else None,
         "days": forecast["days"] if forecast else [],
+        "hours": [
+            {
+                **{k: v for k, v in hour.items() if k != "wet"},
+                "time": hour["time"].isoformat(),
+            }
+            for hour in upcoming[:6]
+        ],
+        "rain_stops_at": rain_stops_at,
     }
