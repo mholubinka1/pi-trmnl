@@ -836,3 +836,23 @@ def test_a_forecast_without_hourly_data_is_unavailable() -> None:
         [],
         None,
     )
+
+
+def test_a_one_day_forecast_still_lists_six_hours_into_tomorrow() -> None:
+    # Given a weather block showing 1 day, and the feed rendering at 21:00
+    upstream = Upstream()
+    clock = SettableClock(datetime.datetime(2026, 12, 14, 21, 0, tzinfo=LONDON))
+    with running_feed(upstream, clock, settings(days=1)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then the hours run on past midnight, and the days are still just today
+    assert [hour["time"][:16] for hour in weather["hours"]] == [
+        "2026-12-14T22:00",
+        "2026-12-14T23:00",
+        "2026-12-15T00:00",
+        "2026-12-15T01:00",
+        "2026-12-15T02:00",
+        "2026-12-15T03:00",
+    ]
+    assert [day["date"] for day in weather["days"]] == ["2026-12-14"]

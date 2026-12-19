@@ -152,7 +152,8 @@ async def fetch_forecast(
                     "latitude": round(coordinates.latitude, 2),
                     "longitude": round(coordinates.longitude, 2),
                     "timezone": timezone.key,
-                    "forecast_days": days,
+                    # Two days at least, so the next hours run on past midnight.
+                    "forecast_days": max(days, 2),
                     "current": "temperature_2m,weather_code,is_day",
                     "hourly": "temperature_2m,precipitation_probability,weather_code",
                     "daily": (
@@ -162,7 +163,8 @@ async def fetch_forecast(
                 },
             )
             response.raise_for_status()
-            return _forecast(response.json(), timezone)
+            forecast = _forecast(response.json(), timezone)
+            return {**forecast, "days": forecast["days"][:days]}
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a forecast failure must not 500 the whole document.
         reason = type(error).__name__

@@ -33,7 +33,9 @@ condition finely, and adds "rain stops ~HH:MM" to the header.
 
 ## Implementation Decisions
 
-- **weather module.** The Open-Meteo request adds `hourly=temperature_2m,precipitation_probability,weather_code`.
+- **weather module.** The Open-Meteo request adds `hourly=temperature_2m,precipitation_probability,weather_code`,
+  and asks for at least 2 forecast days so the next 6 hours can run past midnight; the days are trimmed back to the
+  configured count.
   The parsed forecast keeps every hourly slot with its time made timezone-aware in the configured timezone (Open-Meteo
   returns local times without an offset when given `timezone`), its rounded temperature, its chance of rain (through
   the existing percentage check, null when absent) and its WMO code. A reply without `hourly`, or with mismatched
@@ -44,8 +46,10 @@ condition finely, and adds "rain stops ~HH:MM" to the header.
   but no words, or the reverse, is a defect a test catches.
 - **Rendering per document, not per fetch.** `render_weather` gains `now`. From the stored forecast it emits:
   - `hours`: the first 6 slots whose time is after `now`, so a stale forecast trims itself and may show fewer.
-  - `rain_stops_at`: when the current WMO code is wet (drizzle, rain or thunder; snow is not), the first slot after
-    `now` on the same local date whose code is not wet; otherwise, or when no such slot exists today, null.
+  - `rain_stops_at`: when the forecast's current WMO code is wet (drizzle, rain or thunder; snow is not), the first
+    slot after the forecast's fetch time, on the fetch's local date, whose code is not wet. It belongs to the
+    forecast, not the render: once it has passed, the rain is forecast to have stopped, so it is null rather than
+    moving on to a later dry hour. Null too when no such slot exists that day.
   The feed passes the clock's `now` it already uses for `generated_at`.
 - **Schema (additive).** `weather.hours[]`, each `time` (ISO 8601 local datetime with offset), `temp_c` (integer),
   `rain_pct` (integer 0–100 or null) and `conditions` (string); `weather.rain_stops_at` (ISO datetime or null);
