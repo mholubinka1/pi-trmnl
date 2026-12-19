@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/hourly-weather-rain-stops
 
 ## Hourly weather, a rain-stops hint and finer condition words on the screen
