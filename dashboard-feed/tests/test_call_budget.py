@@ -23,6 +23,8 @@ SCHEMA = json.loads(
 LONDON = ZoneInfo("Europe/London")
 EIGHT_AM = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=LONDON)
 STATIONS = ["PHJ", "QXA", "RVL", "WDM"]
+# Two two-way stations, two one-way and the tram stop: the screen's 8 cards.
+TWO_WAY = {"PHJ", "QXA"}
 STOPS = [
     "490000000001A",
     "490000000002B",
@@ -65,7 +67,7 @@ def settings(sleep_start: str = "00:30", sleep_end: str = "06:30") -> Settings:
                     "directions": [
                         {"label": "Northbound", "destinations": ["NTH"]},
                         {"label": "Southbound", "destinations": ["STH", "SBY"]},
-                    ],
+                    ][: 2 if crs in TWO_WAY else 1],
                 }
                 for crs in STATIONS
             ],

@@ -832,7 +832,7 @@ def naptan_of(*stations: tuple[str, str, float, float]) -> bytes:
     ).encode()
 
 
-def test_setup_stops_asking_for_stations_at_the_four_the_screen_fits(
+def test_setup_stops_listing_stations_once_their_directions_fill_the_screen(
     tmp_path: Path,
 ) -> None:
     # Given five active stations near the home postcode, all with empty boards
@@ -849,17 +849,17 @@ def test_setup_stops_asking_for_stations_at_the_four_the_screen_fits(
             return httpx.Response(200, content=naptan)
         return upstream_services(request)
 
-    # When the user picks four of them, typing a station for each direction
-    one_station = ["oak d", "", "oak e", "", "", ""]
+    # When the user picks four of them, each with two directions: 8 cards
+    two_directions = ["oak d", "", "oak e", "", "", ""]
     console = ScriptedConsole(
         "ZZ2 2ZZ",
-        *(answer for letter in "ABCD" for answer in (f"Oak {letter}", *one_station)),
+        *(answer for letter in "ABCD" for answer in (f"Oak {letter}", *two_directions)),
     )
     exit_code = run_setup(config_file, console, upstream)
 
     # Then setup says the screen fits no more, lists no fifth time, and writes four
     assert exit_code == 0
-    assert any("no more than 4" in line for line in console.lines)
+    assert "The screen fits no more than 8 cards." in console.lines
     assert len(station_lists(console)) == 4
     assert [board["crs"] for board in written_boards(config_file)] == [
         "ZOA",
@@ -867,6 +867,49 @@ def test_setup_stops_asking_for_stations_at_the_four_the_screen_fits(
         "ZOC",
         "ZOD",
     ]
+
+
+def test_setup_gives_a_station_direction_a_only_when_one_card_is_left(
+    tmp_path: Path,
+) -> None:
+    # Given six active stations near the home postcode, all with empty boards
+    config_file = keys_only_config(tmp_path)
+    naptan = naptan_of(
+        *(
+            (f"ZO{letter}", f"Oak {letter}", 53.0025 + n / 10_000, 2.002)
+            for n, letter in enumerate("ABCDEF", start=1)
+        )
+    )
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "naptan.api.dft.gov.uk":
+            return httpx.Response(200, content=naptan)
+        return upstream_services(request)
+
+    # When the user picks three stations with two directions and one with one
+    # (7 cards), then a fifth, typing a station for its direction A
+    two_directions = ["oak e", "", "oak f", "", "", ""]
+    one_direction = ["oak e", "", "", ""]
+    console = ScriptedConsole(
+        "ZZ2 2ZZ",
+        *(answer for letter in "ABC" for answer in (f"Oak {letter}", *two_directions)),
+        "Oak D",
+        *one_direction,
+        "Oak E",
+        "oak f",
+        "",
+        "",
+    )
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then setup says why the fifth gets direction A only, writes it with one
+    # direction, and lists stations no more
+    assert exit_code == 0
+    assert any("direction A only" in line for line in console.lines)
+    boards = written_boards(config_file)
+    assert [len(board["directions"]) for board in boards] == [2, 2, 2, 1, 1]
+    assert len(station_lists(console)) == 5
+    assert "The screen fits no more than 8 cards." in console.lines
 
 
 @pytest.mark.parametrize(
@@ -1451,27 +1494,146 @@ def test_setup_writes_the_picked_stops_in_pick_order(tmp_path: Path) -> None:
     assert written_stops(config_file) == ["490000000902M", "490000000901K"]
 
 
-def test_setup_stops_asking_for_stops_at_the_six_the_screen_fits(
+OAK_TRAM = tfl_stop(
+    "940GZZOAKTRM",
+    "Oak Tram Stop",
+    150,
+    ("Tram",),
+    stop_type="NaptanMetroStation",
+    modes=("tram",),
+)
+
+
+def oaks_and_stops(
+    *stops: dict[str, object]
+) -> Callable[[httpx.Request], httpx.Response]:
+    """Six active stations, Oak A to Oak F, with empty boards near home, and TfL
+    finding these stops."""
+    naptan = naptan_of(
+        *(
+            (f"ZO{letter}", f"Oak {letter}", 53.0025 + n / 10_000, 2.002)
+            for n, letter in enumerate("ABCDEF", start=1)
+        )
+    )
+    tfl = tfl_near_home(*stops)
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "naptan.api.dft.gov.uk":
+            return httpx.Response(200, content=naptan)
+        return tfl(request)
+
+    return upstream
+
+
+def oak_picks(*directions: int) -> list[str]:
+    """The answers that pick Oak A, Oak B and on, each with this many directions
+    typed as station names and default labels; then Done."""
+    answers: list[str] = []
+    for letter, count in zip("ABCDEF", directions):
+        typed_b = ["oak f", ""] if count == 2 else [""]
+        answers += [f"Oak {letter}", "oak e", "", *typed_b, *[""] * count]
+    return [*answers, "Done"]
+
+
+def test_setup_offers_no_tram_stop_when_fewer_than_two_cards_are_left(
     tmp_path: Path,
 ) -> None:
-    # Given TfL finds seven bus stops near home
+    # Given a tram stop and a bus stop near home
+    config_file = keys_only_config(tmp_path)
+    upstream = oaks_and_stops(
+        OAK_TRAM, tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A")
+    )
+
+    # When the user picks stations with 7 cards' worth of directions, then looks
+    # at the stops
+    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2, 1), "Done")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then setup says why no tram stop is offered, and offers the bus stop
+    assert exit_code == 0
+    assert any("tram" in line.lower() and "card" in line for line in console.lines)
+    assert stop_lists(console) == [["Oak Bus Stop (A); routes 7; 120 m", "Done"]]
+
+
+def test_setup_does_not_mention_trams_when_none_are_nearby(
+    tmp_path: Path,
+) -> None:
+    # Given only a bus stop near home
+    config_file = keys_only_config(tmp_path)
+    upstream = oaks_and_stops(
+        tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A")
+    )
+
+    # When the user picks stations with 7 cards' worth of directions
+    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2, 1), "Done")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then setup does not mention tram stops, and offers the bus stop
+    assert exit_code == 0
+    assert not any("Tram stops" in line for line in console.lines)
+    assert stop_lists(console) == [["Oak Bus Stop (A); routes 7; 120 m", "Done"]]
+
+
+def test_setup_offers_no_more_bus_stops_once_five_are_picked(
+    tmp_path: Path,
+) -> None:
+    # Given TfL finds seven bus stops and a tram stop near home
     config_file = keys_only_config(tmp_path)
     upstream = tfl_near_home(
         *(
             tfl_stop(f"49000000091{n}A", f"Stop {n}", 100 + n, ("1",), letter="A")
             for n in range(7)
-        )
+        ),
+        OAK_TRAM,
     )
 
-    # When the user picks six of them
-    console = ScriptedConsole("ZZ2 2ZZ", "Done", *(f"Stop {n}" for n in range(6)))
+    # When the user picks five of the bus stops, then the tram stop
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", "Done", *(f"Stop {n}" for n in range(5)), "Oak Tram Stop"
+    )
     exit_code = run_setup(config_file, console, upstream)
 
-    # Then setup says the screen fits no more and asks no further, and writes the six
+    # Then setup says why, offers the tram stop but no more bus stops, and stops
+    # listing once nothing more fits
     assert exit_code == 0
+    assert "The screen fits no more than 5 bus stops." in console.lines
+    assert stop_lists(console)[5] == ["Oak Tram Stop; routes Tram; 150 m", "Done"]
     assert len(stop_lists(console)) == 6
-    assert "The screen fits no more than 6 bus or tram stops." in console.lines
-    assert written_stops(config_file) == [f"49000000091{n}A" for n in range(6)]
+    assert written_stops(config_file) == [
+        *(f"49000000091{n}A" for n in range(5)),
+        "940GZZOAKTRM",
+    ]
+
+
+def test_setup_offers_no_second_tram_stop_once_a_picked_one_fills_the_screen(
+    tmp_path: Path,
+) -> None:
+    # Given two tram stops and a bus stop near home
+    config_file = keys_only_config(tmp_path)
+    second_tram = tfl_stop(
+        "940GZZOAKTR2",
+        "Oak Second Tram Stop",
+        160,
+        ("Tram",),
+        stop_type="NaptanMetroStation",
+        modes=("tram",),
+    )
+    upstream = oaks_and_stops(
+        OAK_TRAM,
+        second_tram,
+        tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A"),
+    )
+
+    # When the user picks stations with 6 cards' worth of directions, then a tram
+    # stop, which takes the last 2 cards
+    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2), "Oak Tram Stop", "Done")
+    exit_code = run_setup(config_file, console, upstream)
+
+    # Then the other tram stop leaves the list, saying why, and the bus stop stays
+    assert exit_code == 0
+    assert any("Tram stops are not offered" in line for line in console.lines)
+    assert stop_lists(console)[1] == ["Oak Bus Stop (A); routes 7; 120 m", "Done"]
+    assert written_stops(config_file) == ["940GZZOAKTRM"]
 
 
 def test_setup_writes_a_picked_tram_stop_as_its_one_940_id(tmp_path: Path) -> None:

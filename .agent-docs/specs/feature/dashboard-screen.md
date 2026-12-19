@@ -146,6 +146,6 @@ The mockup is not committed: it shows real stops and personal calendar entries.
 - **Capacity**: the screen holds at most 8 cards (rail directions plus tram directions) and 5 bus stops. The
   maximum-length fixture fills exactly that with the longest names and must not overflow. Station, stop and
   destination names too long for their place are ellipsised, as for rail destinations. A larger fixture must
-  fail the CI job. Config validation does not yet refuse configs beyond this (follow-up issue).
+  fail the CI job. Config validation and Setup refuse configs beyond this (feature/screen-capacity, #66).
 - **Not in this slice**: hourly weather and a "rain stops ~HH:MM" hint need data the feed does not have
   (follow-up issue).

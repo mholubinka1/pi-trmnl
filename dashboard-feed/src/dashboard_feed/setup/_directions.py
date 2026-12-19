@@ -201,18 +201,28 @@ def _ask_group(
 
 
 def ask_directions(
-    console: Console, destinations: list[Destination], stations: list[RailStation]
+    console: Console,
+    destinations: list[Destination],
+    stations: list[RailStation],
+    *,
+    one_only: bool = False,
 ) -> list[dict[str, Any]]:
-    """Ask which destinations go in each direction, and each one's label."""
+    """Ask which destinations go in each direction, and each one's label; with
+    one_only, ask for direction A alone."""
     if not destinations:
         console.say(
-            "The board has no trains now: type station names for each direction."
+            "The board has no trains now: type station names for "
+            + ("direction A." if one_only else "each direction.")
         )
+    if one_only:
+        console.say("The screen has room for one more card: direction A only.")
     # only direction B can be skipped, so A is never None
     first = cast(
         list[Destination], _ask_group(console, "A", destinations, [], stations)
     )
-    second = _ask_group(console, "B", destinations, first, stations)
+    second = (
+        None if one_only else _ask_group(console, "B", destinations, first, stations)
+    )
     directions = []
     groups = (first,) if second is None else (first, second)
     for side, group in zip("AB", groups):
