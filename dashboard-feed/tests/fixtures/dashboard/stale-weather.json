@@ -291,7 +291,8 @@
     "stale": true,
     "current": {
       "temp_c": 8,
-      "icon": "rain"
+      "icon": "rain",
+      "conditions": "Light rain"
     },
     "days": [
       {
@@ -299,30 +300,73 @@
         "high_c": 10,
         "low_c": 4,
         "rain_pct": 60,
-        "icon": "rain"
+        "icon": "rain",
+        "conditions": "Light rain"
       },
       {
         "date": "2026-12-12",
         "high_c": 9,
         "low_c": 3,
         "rain_pct": 50,
-        "icon": "clear"
+        "icon": "clear",
+        "conditions": "Clear"
       },
       {
         "date": "2026-12-13",
         "high_c": 8,
         "low_c": 2,
         "rain_pct": null,
-        "icon": "partly_cloudy"
+        "icon": "partly_cloudy",
+        "conditions": "Partly cloudy"
       },
       {
         "date": "2026-12-14",
         "high_c": 7,
         "low_c": 1,
         "rain_pct": 30,
-        "icon": "cloudy"
+        "icon": "cloudy",
+        "conditions": "Cloudy"
       }
-    ]
+    ],
+    "hours": [
+      {
+        "time": "2026-12-11T18:00:00+00:00",
+        "temp_c": 7,
+        "rain_pct": 60,
+        "conditions": "Light rain"
+      },
+      {
+        "time": "2026-12-11T19:00:00+00:00",
+        "temp_c": 7,
+        "rain_pct": 40,
+        "conditions": "Light rain"
+      },
+      {
+        "time": "2026-12-11T20:00:00+00:00",
+        "temp_c": 6,
+        "rain_pct": 10,
+        "conditions": "Cloudy"
+      },
+      {
+        "time": "2026-12-11T21:00:00+00:00",
+        "temp_c": 6,
+        "rain_pct": 5,
+        "conditions": "Cloudy"
+      },
+      {
+        "time": "2026-12-11T22:00:00+00:00",
+        "temp_c": 5,
+        "rain_pct": 5,
+        "conditions": "Partly cloudy"
+      },
+      {
+        "time": "2026-12-11T23:00:00+00:00",
+        "temp_c": 5,
+        "rain_pct": null,
+        "conditions": "Clear"
+      }
+    ],
+    "rain_stops_at": "2026-12-11T20:00:00+00:00"
   },
   "calendar": null
 }

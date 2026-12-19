@@ -46,6 +46,10 @@ _Avoid_: walking radius, 30-minute walk, catchment
 The UK postcode in `config.yml`'s `weather` block. The feed turns it into coordinates for the forecast, and Setup uses it to find nearby stations and stops.
 _Avoid_: location, address
 
+**Rain stops**:
+The time in the header when it is wet now (drizzle, rain or thunder) and a later hour today is forecast dry: the first such hour. Shown only when both hold.
+_Avoid_: rain ends, dry spell
+
 ### Deployment
 
 **Deploy files**:

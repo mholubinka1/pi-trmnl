@@ -34,6 +34,10 @@
   .dash .day { display: flex; align-items: center; gap: 10px; height: 80px; padding: 0 10px; border-bottom: 1px solid #888; }
   .dash .day .name { width: 70px; font-weight: 700; }
   .dash .day .hl { flex: 1; }
+  .dash .hour { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-bottom: 1px solid #888; font-size: 20px; }
+  .dash .hour .t { flex: none; width: 70px; }
+  .dash .hour .deg { flex: none; width: 50px; }
+  .dash .hour .pct { flex: none; width: 60px; }
   .dash .updated { position: absolute; left: 10px; bottom: 8px; font-size: 18px; color: #444; }
 </style>
 <div class="dash">
@@ -41,9 +45,10 @@
     <div class="nw"><span class="clock">{{ source_1.generated_at | slice: 11, 5 }}</span><span class="date">{{ source_1.generated_at | date: "%A %-d %B" }}</span></div>
     <div class="now">
       {% if source_1.weather.current %}<span class="temp">{{ source_1.weather.current.temp_c }}&deg;</span>
-      <span>{{ source_1.weather.current.icon | replace: "_", " " | capitalize }}</span>{% endif %}
+      <span>{{ source_1.weather.current.conditions }}</span>{% endif %}
       {% if source_1.weather.current and source_1.weather.days.size > 0 %}<span>&middot;</span>{% endif %}
       {% if source_1.weather.days.size > 0 %}<span>H {{ source_1.weather.days[0].high_c }}&deg; L {{ source_1.weather.days[0].low_c }}&deg;</span>{% endif %}
+      {% if source_1.weather.rain_stops_at %}<span>&middot; rain stops ~{{ source_1.weather.rain_stops_at | slice: 11, 5 }}</span>{% endif %}
     </div>
   </div>
   <div class="left">
@@ -80,9 +85,12 @@
     <div class="title"><span class="b">Weather</span></div>
     {% if source_1.weather.status == "unavailable" %}<div class="day"><span class="b">Weather unavailable</span></div>{% endif %}
     {% if source_1.weather.stale %}<div class="day"><span class="inv b">STALE &middot; {{ source_1.weather.fetched_at | slice: 11, 5 }}</span></div>{% endif %}
+    {% for hour in source_1.weather.hours %}
+    <div class="hour"><span class="b t">{{ hour.time | slice: 11, 5 }}</span><span class="deg">{{ hour.temp_c }}&deg;</span><span class="pct">{% if hour.rain_pct != nil %}{{ hour.rain_pct }}%{% endif %}</span><span class="nw">{{ hour.conditions }}</span></div>
+    {% endfor %}
     {% for day in source_1.weather.days %}
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
-      <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.icon | replace: "_", " " }}</span></div>
+      <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
     {% endfor %}
     <div class="updated">Updated {{ source_1.generated_at | slice: 11, 8 }}</div>
   </div>

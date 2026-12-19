@@ -122,6 +122,45 @@ def test_a_board_with_nothing_coming_says_so() -> None:
     assert text.count("No arrivals") == 2  # the tram direction and the bus stop E
 
 
+def test_the_header_says_when_the_rain_is_expected_to_stop() -> None:
+    # Given rain now that the forecast expects to stop at 20:00
+    document = fixture("normal")
+    document["weather"]["rain_stops_at"] = "2026-12-11T20:00:00+00:00"
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the header says when it is expected to stop
+    assert "rain stops ~20:00" in text
+
+
+def test_the_header_gives_no_rain_stops_time_when_there_is_none() -> None:
+    # Given a forecast with no time for the rain to stop
+    document = fixture("normal")
+    document["weather"]["rain_stops_at"] = None
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the header does not mention the rain stopping
+    assert "rain stops" not in text
+
+
+def test_the_next_hours_are_listed_above_the_days_in_finer_words() -> None:
+    # Given a forecast with hourly slots from 18:00
+    document = fixture("normal")
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the header words the conditions finely
+    assert "8° Light rain" in text
+    # And the hours come before the days, each with its conditions in words
+    first_hour = text.index("18:00 7° 60% Light rain")
+    assert "23:00 5° Clear" in text
+    assert first_hour < text.index("Fri 10° / 4° 60% Light rain")
+
+
 def test_stale_weather_is_marked_with_when_it_last_answered() -> None:
     # Given weather whose latest fetch failed, so the 16:41 forecast is served
     document = fixture("stale-weather")

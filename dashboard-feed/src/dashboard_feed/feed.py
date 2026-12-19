@@ -217,6 +217,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 self._forecast,
                 self._forecast_success,
                 self._forecast_stale,
+                now,
             ),
             "calendar": None,
         }
