@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/keep-stop-identity
 
 ## Keep a stop's identity when nothing is due
