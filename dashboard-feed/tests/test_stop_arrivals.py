@@ -1,8 +1,9 @@
 import asyncio
+import contextlib
 import datetime
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -44,6 +45,10 @@ class FixedClock:
     def now(self) -> datetime.datetime:
         return self.moment
 
+    def advance(self, seconds: float) -> None:
+        """Move the clock on, as between two refreshes."""
+        self.moment += datetime.timedelta(seconds=seconds)
+
 
 def settings_for(stops: list[str], stations: list[str]) -> Settings:
     return Settings.model_validate(
@@ -81,23 +86,31 @@ def recorded(path: str) -> Reply:
     return reply
 
 
-def transport(stops: dict[str, Reply], boards: dict[str, Reply]) -> httpx.MockTransport:
-    """Answer each stop's Arrivals call from stops, keyed by NaPTAN id, and each
-    station's board from boards, keyed by CRS. A call without its key in a header is
-    refused, and so is a TfL key in the URL, where the access log would record it."""
+def transport(
+    stops: dict[str, Reply],
+    boards: dict[str, Reply],
+    stoppoints: dict[str, Reply] | None = None,
+) -> httpx.MockTransport:
+    """Answer each stop's Arrivals call from stops and its StopPoint lookup from
+    stoppoints, both keyed by NaPTAN id, and each station's board from boards, keyed
+    by CRS. The dicts are read per call, so a test may change a reply between
+    refreshes. A call without its key in a header is refused, and so is a TfL key in
+    the URL, where the access log would record it."""
+    stoppoints = {} if stoppoints is None else stoppoints
 
     def handler(request: httpx.Request) -> httpx.Response:
         url = request.url
         if url.host == "api.tfl.gov.uk":
-            _, kind, stop, operation = url.path.split("/")
+            kind, stop, *operation = url.path.strip("/").split("/")
+            replies = stops if operation == ["Arrivals"] else stoppoints
             if (
                 kind == "StopPoint"
-                and operation == "Arrivals"
+                and operation in (["Arrivals"], [])
                 and request.headers.get("app_key") == TFL_KEY
                 and "app_key" not in url.params
-                and stop in stops
+                and stop in replies
             ):
-                return stops[stop](request)
+                return replies[stop](request)
         if url.host == "api1.raildata.org.uk":
             crs = url.path.rsplit("/", 1)[1]
             if request.headers.get("x-apikey") == RAIL_KEY and crs in boards:
@@ -391,6 +404,207 @@ def test_the_tfl_key_never_reaches_the_logs(caplog: pytest.LogCaptureFixture) ->
     # When Terminus GETs /dashboard.json
     dashboard(recorded_stops())
 
-    # Then every stop's call was logged, and none of them with the TfL key
-    assert caplog.text.count("api.tfl.gov.uk") == 6
+    # Then every stop's Arrivals call and StopPoint lookup was logged, and none of
+    # them with the TfL key
+    assert caplog.text.count("api.tfl.gov.uk") == 12
     assert TFL_KEY not in caplog.text
+
+
+PAST_THE_CACHE = 61  # seconds: the next GET starts a new refresh
+
+
+@contextlib.contextmanager
+def running_feed(
+    stops: dict[str, Reply],
+    stoppoints: dict[str, Reply] | None = None,
+    clock: FixedClock | None = None,
+) -> Iterator[Callable[[], dict[str, Any]]]:
+    """A running feed, and a function that GETs /dashboard.json from it. Replies
+    are read per call, so a test may change them between GETs."""
+    clock = clock or FixedClock(EIGHT_AM)
+    settings = settings_for(list(stops), [])
+    with Feed(settings, clock, transport(stops, {}, stoppoints)) as feed:
+
+        def get() -> dict[str, Any]:
+            response = feed.get("/dashboard.json")
+            assert response.status == 200
+            document: dict[str, Any] = json.loads(response.body)
+            jsonschema.validate(document, SCHEMA)
+            return document
+
+        yield get
+
+
+def identity(entry: dict[str, Any]) -> tuple[Any, ...]:
+    """A bus entry's stop, letter and towards."""
+    return (entry["stop"], entry["letter"], entry["towards"])
+
+
+def test_a_bus_stop_with_nothing_due_now_keeps_its_last_known_identity() -> None:
+    # Given a bus stop that had arrivals at the last refresh
+    stops = {"490000000001A": recorded("tfl/arrivals-490000000001A.json")}
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, clock=clock) as get:
+        get()
+
+        # and has none now
+        stops["490000000001A"] = answers(200, b"[]")
+        clock.advance(PAST_THE_CACHE)
+
+        # When the feed refreshes
+        (stop,) = get()["buses"]
+
+    # Then its stop, letter and towards keep their last known values
+    assert identity(stop) == ("Placeholder Road", "P", "Northgate")
+    assert (stop["status"], stop["arrivals"]) == ("available", [])
+
+
+def test_a_failing_bus_stop_keeps_its_last_known_identity() -> None:
+    # Given a bus stop that had arrivals
+    stops = {"490000000001A": recorded("tfl/arrivals-490000000001A.json")}
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, clock=clock) as get:
+        get()
+
+        # and whose Arrivals call now fails
+        stops["490000000001A"] = answers(503)
+        clock.advance(PAST_THE_CACHE)
+
+        # When the feed refreshes
+        (stop,) = get()["buses"]
+
+    # Then it is unavailable and keeps its stop, letter and towards
+    assert identity(stop) == ("Placeholder Road", "P", "Northgate")
+    assert (stop["status"], stop["arrivals"]) == ("unavailable", [])
+
+
+def test_a_bus_stop_with_nothing_due_since_start_up_is_named_by_its_lookup() -> None:
+    # Given a bus stop that has never had arrivals since start-up
+    stops = {"490000000004D": answers(200, b"[]")}
+    stoppoints = {"490000000004D": recorded("tfl/stoppoint-490000000004D.json")}
+
+    # When the feed refreshes
+    with running_feed(stops, stoppoints) as get:
+        (stop,) = get()["buses"]
+
+    # Then its stop, letter and towards come from its StopPoint lookup
+    assert identity(stop) == ("Woodmere Green", "S", "Eastbury")
+    assert (stop["status"], stop["arrivals"]) == ("available", [])
+
+
+def test_a_tram_stop_with_nothing_due_keeps_its_name_and_each_directions_towards() -> (
+    None
+):
+    # Given a tram stop that had arrivals both ways
+    stops = {TRAM_STOP: recorded(f"tfl/arrivals-{TRAM_STOP}.json")}
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, clock=clock) as get:
+        get()
+
+        # and now has none
+        stops[TRAM_STOP] = answers(200, b"[]")
+        clock.advance(PAST_THE_CACHE)
+
+        # When the feed refreshes
+        trams = get()["trams"]
+
+    # Then both directions keep the stop name and their own towards
+    assert [
+        (t["direction"], t["stop"], t["towards"], t["arrivals"]) for t in trams
+    ] == [
+        ("outbound", "Placeholder Halt", "Westerton", []),
+        ("inbound", "Placeholder Halt", "Eastbury", []),
+    ]
+
+
+def test_a_tram_stop_never_seen_with_arrivals_is_named_by_its_lookup() -> None:
+    # Given a tram stop that has never had arrivals
+    stops = {TRAM_STOP: answers(200, b"[]")}
+    stoppoints = {TRAM_STOP: recorded(f"tfl/stoppoint-{TRAM_STOP}.json")}
+
+    # When the feed refreshes
+    with running_feed(stops, stoppoints) as get:
+        trams = get()["trams"]
+
+    # Then both directions carry the looked-up stop name and no towards
+    assert [(t["direction"], t["stop"], t["towards"]) for t in trams] == [
+        ("outbound", "Placeholder Halt", None),
+        ("inbound", "Placeholder Halt", None),
+    ]
+
+
+def a_stoppoint_reply_naming_the_stop(name: str) -> Reply:
+    """The recorded StopPoint lookup for 490000000004D, with every node renamed."""
+    tree = json.loads((FIXTURES / "tfl/stoppoint-490000000004D.json").read_text())
+    for node in [tree, *tree["children"]]:
+        node["commonName"] = name
+    return answers(200, json.dumps(tree).encode())
+
+
+def test_arrivals_name_a_stop_over_its_lookup() -> None:
+    # Given a stop whose lookup gave one name
+    stops = {"490000000004D": answers(200, b"[]")}
+    stoppoints = {"490000000004D": a_stoppoint_reply_naming_the_stop("Old Name")}
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, stoppoints, clock) as get:
+        get()
+
+        # and whose arrivals now give another
+        stops["490000000004D"] = recorded("tfl/arrivals-490000000004D.json")
+        clock.advance(PAST_THE_CACHE)
+
+        # When the feed refreshes
+        (stop,) = get()["buses"]
+
+    # Then the arrivals' values are shown
+    assert identity(stop) == ("Woodmere Green", "S", "Eastbury")
+
+
+def test_a_failed_lookup_leaves_the_stop_unnamed_and_is_tried_again() -> None:
+    # Given a stop with nothing due whose StopPoint lookup fails
+    stops = {"490000000004D": answers(200, b"[]")}
+    stoppoints = {"490000000004D": answers(503)}
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, stoppoints, clock) as get:
+        # When the feed refreshes
+        (failed,) = get()["buses"]
+
+        # Then its arrivals and status are as today and its identity stays null
+        assert identity(failed) == (None, None, None)
+        assert (failed["status"], failed["arrivals"]) == ("available", [])
+
+        # and the next refresh tries the lookup again
+        stoppoints["490000000004D"] = recorded("tfl/stoppoint-490000000004D.json")
+        clock.advance(PAST_THE_CACHE)
+        (retried,) = get()["buses"]
+    assert identity(retried) == ("Woodmere Green", "S", "Eastbury")
+
+
+def counting(reply: Reply, calls: list[httpx.Request]) -> Reply:
+    """reply, recording each request it answers in calls."""
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return reply(request)
+
+    return answer
+
+
+def test_a_named_stop_is_not_looked_up_again() -> None:
+    # Given a stop that has an identity from its lookup
+    lookups: list[httpx.Request] = []
+    stops = {"490000000004D": answers(200, b"[]")}
+    stoppoints = {
+        "490000000004D": counting(recorded("tfl/stoppoint-490000000004D.json"), lookups)
+    }
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, stoppoints, clock) as get:
+        get()
+
+        # When later refreshes run
+        for _ in range(2):
+            clock.advance(PAST_THE_CACHE)
+            get()
+
+    # Then no further StopPoint lookup is made
+    assert len(lookups) == 1

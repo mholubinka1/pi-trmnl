@@ -5,7 +5,7 @@ import datetime
 import json
 import logging
 import threading
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Sequence
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import TracebackType
@@ -17,7 +17,13 @@ from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
 from dashboard_feed.postcode import Coordinates, PostcodeLookupError, lookup_postcode
 from dashboard_feed.rail import fetch_board, render_board
-from dashboard_feed.tfl import Prediction, fetch_stop, render_stop
+from dashboard_feed.tfl import (
+    Prediction,
+    StopIdentity,
+    fetch_identity,
+    fetch_stop,
+    render_stop,
+)
 from dashboard_feed.weather import fetch_forecast, render_weather
 
 logger = logging.getLogger(__name__)
@@ -80,6 +86,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._stop_success: list[datetime.datetime | None] = [None] * len(
             settings.bus_stops
         )
+        self._identities = [StopIdentity() for _ in settings.bus_stops]
         self._coordinates: Coordinates | None = None
         self._forecast: dict[str, Any] | None = None
         self._forecast_success: datetime.datetime | None = None
@@ -178,10 +185,15 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         rail_key = self._settings.rail.api_key.get_secret_value()
         tfl_key = self._settings.tfl.app_key.get_secret_value()
         boards, stops = self._settings.boards, self._settings.bus_stops
-        board_results, stop_results = await asyncio.gather(
+        unnamed = [i for i, known in enumerate(self._identities) if known.stop is None]
+        board_results, stop_results, lookups = await asyncio.gather(
             asyncio.gather(*(fetch_board(self._client, rail_key, b) for b in boards)),
             asyncio.gather(*(fetch_stop(self._client, tfl_key, s) for s in stops)),
+            asyncio.gather(
+                *(fetch_identity(self._client, tfl_key, stops[i]) for i in unnamed)
+            ),
         )
+        self._learn_identities(unnamed, lookups, stop_results)
         for successes, results in (
             (self._board_success, board_results),
             (self._stop_success, stop_results),
@@ -190,6 +202,22 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 if result is not None:
                     successes[index] = now
         return _Round(now, list(board_results), list(stop_results))
+
+    def _learn_identities(
+        self,
+        unnamed: list[int],
+        lookups: Sequence[StopIdentity | None],
+        stop_results: Sequence[list[Prediction] | None],
+    ) -> None:
+        """A lookup names a stop first; its predictions, being fresher, win over it."""
+        for index, found in zip(unnamed, lookups):
+            if found is not None:
+                self._identities[index] = found
+        for index, (stop, result) in enumerate(
+            zip(self._settings.bus_stops, stop_results)
+        ):
+            if result is not None:
+                self._identities[index] = self._identities[index].seen(stop, result)
 
     def _render(
         self, now: datetime.datetime, latest: _Round, asleep: bool
@@ -202,10 +230,13 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         ]
         buses: list[dict[str, Any]] = []
         trams: list[dict[str, Any]] = []
-        for stop, data, fetched_at in zip(
-            self._settings.bus_stops, latest.stops, self._stop_success
+        for stop, data, fetched_at, identity in zip(
+            self._settings.bus_stops,
+            latest.stops,
+            self._stop_success,
+            self._identities,
         ):
-            entries = render_stop(stop, data, fetched_at, now, asleep)
+            entries = render_stop(stop, data, identity, fetched_at, now, asleep)
             (trams if stop.is_tram else buses).extend(entries)
         return {
             "generated_at": now.isoformat(),
