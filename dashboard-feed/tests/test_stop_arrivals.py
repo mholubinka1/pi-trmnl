@@ -560,10 +560,28 @@ def test_arrivals_name_a_stop_over_its_lookup() -> None:
     assert identity(stop) == ("Woodmere Green", "S", "Eastbury")
 
 
-def test_a_failed_lookup_leaves_the_stop_unnamed_and_is_tried_again() -> None:
+def a_stoppoint_reply_without_the_stop() -> Reply:
+    """The recorded StopPoint lookup for 490000000004D, with that stop taken out."""
+    tree = json.loads((FIXTURES / "tfl/stoppoint-490000000004D.json").read_text())
+    tree["children"] = [
+        node for node in tree["children"] if node["naptanId"] != "490000000004D"
+    ]
+    return answers(200, json.dumps(tree).encode())
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        pytest.param(answers(503), id="5xx"),
+        pytest.param(a_stoppoint_reply_without_the_stop(), id="stop not in its tree"),
+    ],
+)
+def test_a_failed_lookup_leaves_the_stop_unnamed_and_is_tried_again(
+    failure: Reply,
+) -> None:
     # Given a stop with nothing due whose StopPoint lookup fails
     stops = {"490000000004D": answers(200, b"[]")}
-    stoppoints = {"490000000004D": answers(503)}
+    stoppoints = {"490000000004D": failure}
     clock = FixedClock(EIGHT_AM)
     with running_feed(stops, stoppoints, clock) as get:
         # When the feed refreshes

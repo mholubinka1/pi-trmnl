@@ -49,11 +49,14 @@ still carry its identity, so the screen names it as usual.
 - **feed module.** The Feed keeps one identity per configured stop, in config order, for its lifetime (memory
   only). During a Refresh, the stops with no identity name yet get `fetch_identity` concurrently with every
   Arrivals and board call, so a Refresh takes no longer than it does today. After the Refresh, a stop's identity is
-  updated from the lookup (if any succeeded) and then from its predictions, if it has any. Predictions overwrite
-  per field and per side, keeping a side's towards when that side has nothing due. A Refresh never runs in the
-  Quiet window, so neither does a lookup.
-- **Schema and template.** No change: `stop`, `letter` and `towards` stay nullable, and the template already prints
-  them when present and falls back to "Bus stop" or "Tram stop" and "to Outbound" or "to Inbound" otherwise.
+  filled from the lookup (if any succeeded) and then updated from its predictions, if it has any. A lookup only
+  fills gaps, so it never blanks a value the arrivals gave. Predictions overwrite per field and per side, keeping a
+  side's towards when that side has nothing due, and a known value over an empty one. `render_stop` likewise falls
+  back to the identity for an empty prediction value. A Refresh never runs in the Quiet window, so neither does a
+  lookup.
+- **Schema and template.** No shape change: `stop`, `letter` and `towards` stay nullable, and the bus stop's
+  description now says where they come from. The template already prints them when present and falls back to
+  "Bus stop" or "Tram stop" and "to Outbound" or "to Inbound" otherwise.
 - **Glossary.** "Stop identity" is new in `.agent-docs/context.md`, and "Refresh" now mentions the lookup.
 
 ## Testing Decisions
