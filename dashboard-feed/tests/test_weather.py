@@ -856,3 +856,58 @@ def test_a_one_day_forecast_still_lists_six_hours_into_tomorrow() -> None:
         "2026-12-15T03:00",
     ]
     assert [day["date"] for day in weather["days"]] == ["2026-12-14"]
+
+
+def october_clock_change(codes: list[int]) -> Reply:
+    """Open-Meteo's hours for 25 October 2026, listing 01:00 twice, once in BST
+    and once in GMT, with each slot's weather code from codes, then dry."""
+    local_times = ["2026-10-25T00:00", "2026-10-25T01:00", "2026-10-25T01:00"]
+    local_times += [f"2026-10-25T{hour:02d}:00" for hour in range(2, 24)]
+    local_times += [f"2026-10-26T{hour:02d}:00" for hour in range(24)]
+    local_times += ["2026-10-27T00:00"] * (168 - len(local_times))
+    return forecast(
+        current={"weather_code": codes[0]},
+        hourly={
+            "time": local_times,
+            "temperature_2m": [5.0] * 168,
+            "precipitation_probability": [10] * 168,
+            "weather_code": codes + [3] * (168 - len(codes)),
+        },
+    )
+
+
+@contextmanager
+def awake_through_the_repeated_hour(upstream: Upstream) -> Iterator[Get]:
+    """A feed awake through the repeated 01:00-02:00 hour, at 01:30 BST."""
+    clock = SettableClock(datetime.datetime(2026, 10, 25, 0, 30, tzinfo=datetime.UTC))
+    with running_feed(
+        upstream, clock, settings(sleep_start="02:30", sleep_end="07:00")
+    ) as get:
+        yield get
+
+
+def test_the_repeated_october_hour_is_still_listed_on_its_second_pass() -> None:
+    # Given Open-Meteo listing 01:00 twice on 25 October, once in BST and once in GMT
+    upstream = Upstream()
+    upstream.weather = october_clock_change([3])
+    with awake_through_the_repeated_hour(upstream) as get:
+        # When Terminus GETs /dashboard.json at 01:30 BST, the first pass
+        weather = get()["weather"]
+
+    # Then the next hour is 01:00 GMT, the second pass, not 02:00
+    assert [hour["time"] for hour in weather["hours"][:2]] == [
+        "2026-10-25T01:00:00+00:00",
+        "2026-10-25T02:00:00+00:00",
+    ]
+
+
+def test_rain_stopping_in_the_repeated_october_hour_says_so() -> None:
+    # Given rain at 00:00 and 01:00 BST, dry from 01:00 GMT, the repeated hour
+    upstream = Upstream()
+    upstream.weather = october_clock_change([61, 61, 3])
+    with awake_through_the_repeated_hour(upstream) as get:
+        # When Terminus GETs /dashboard.json at 01:30 BST, the first pass
+        weather = get()["weather"]
+
+    # Then the rain is expected to stop at 01:00 GMT, not 02:00
+    assert weather["rain_stops_at"] == "2026-10-25T01:00:00+00:00"

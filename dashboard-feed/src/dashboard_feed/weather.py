@@ -84,6 +84,21 @@ def _rain_pct(rain: float | None) -> int | None:
     return round(rain)
 
 
+def _local_times(times: list[str], timezone: ZoneInfo) -> list[datetime.datetime]:
+    """Open-Meteo's hourly local times, which carry no offset, in the zone. The
+    autumn's repeated hour is listed twice: the second listing is its later pass."""
+    seen: set[str] = set()
+    zoned = []
+    for time in times:
+        zoned.append(
+            datetime.datetime.fromisoformat(time).replace(
+                tzinfo=timezone, fold=int(time in seen)
+            )
+        )
+        seen.add(time)
+    return zoned
+
+
 def _forecast(body: dict[str, Any], timezone: ZoneInfo) -> dict[str, Any]:
     """The reply in the schema's shape. Raises on anything unexpected, so the
     boundary marks the forecast unavailable."""
@@ -111,15 +126,14 @@ def _forecast(body: dict[str, Any], timezone: ZoneInfo) -> dict[str, Any]:
     hourly = body["hourly"]
     hours = [
         {
-            # Open-Meteo gives local times without an offset.
-            "time": datetime.datetime.fromisoformat(time).replace(tzinfo=timezone),
+            "time": time,
             "temp_c": round(temp),
             "rain_pct": _rain_pct(rain),
             "conditions": _CONDITIONS[code],
             "wet": _is_wet(_icon(code)),
         }
         for time, temp, rain, code in zip(
-            hourly["time"],
+            _local_times(hourly["time"], timezone),
             hourly["temperature_2m"],
             hourly["precipitation_probability"],
             hourly["weather_code"],
@@ -174,6 +188,12 @@ async def fetch_forecast(
         return None
 
 
+def _later(time: datetime.datetime, than: datetime.datetime) -> bool:
+    """Whether time is after than, as instants: same-zone comparison goes by the
+    wall clock and ignores fold, so it misorders the autumn's repeated hour."""
+    return time.astimezone(datetime.UTC) > than.astimezone(datetime.UTC)
+
+
 def render_weather(
     forecast: dict[str, Any] | None,
     fetched_at: datetime.datetime | None,
@@ -183,7 +203,9 @@ def render_weather(
     """The weather in the schema's shape; None forecast renders it unavailable;
     stale marks a forecast the latest fetch failed to replace."""
     upcoming = (
-        [hour for hour in forecast["hours"] if hour["time"] > now] if forecast else []
+        [hour for hour in forecast["hours"] if _later(hour["time"], now)]
+        if forecast
+        else []
     )
     # The rain stop belongs to the forecast: the first dry slot after its fetch, that day.
     rain_stops = None
@@ -192,13 +214,15 @@ def render_weather(
             (
                 hour["time"]
                 for hour in forecast["hours"]
-                if hour["time"] > fetched_at
+                if _later(hour["time"], fetched_at)
                 and hour["time"].date() == fetched_at.date()
                 and not hour["wet"]
             ),
             None,
         )
-    rain_stops_at = rain_stops.isoformat() if rain_stops and rain_stops > now else None
+    rain_stops_at = (
+        rain_stops.isoformat() if rain_stops and _later(rain_stops, now) else None
+    )
     return {
         "status": "available" if forecast is not None else "unavailable",
         "fetched_at": fetched_at.isoformat() if fetched_at else None,
