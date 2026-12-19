@@ -608,3 +608,30 @@ def test_a_named_stop_is_not_looked_up_again() -> None:
 
     # Then no further StopPoint lookup is made
     assert len(lookups) == 1
+
+
+def test_arrivals_with_an_empty_letter_do_not_blank_the_looked_up_one() -> None:
+    # Given a stop named by its lookup
+    stops = {"490000000004D": answers(200, b"[]")}
+    stoppoints = {"490000000004D": recorded("tfl/stoppoint-490000000004D.json")}
+    clock = FixedClock(EIGHT_AM)
+    with running_feed(stops, stoppoints, clock) as get:
+        get()
+
+        # whose arrivals then come with an empty letter, and then stop
+        arrivals = json.loads(
+            (FIXTURES / "tfl/arrivals-490000000004D.json").read_text()
+        )
+        for raw in arrivals:
+            raw["platformName"] = ""
+        stops["490000000004D"] = answers(200, json.dumps(arrivals).encode())
+        clock.advance(PAST_THE_CACHE)
+        get()
+        stops["490000000004D"] = answers(200, b"[]")
+        clock.advance(PAST_THE_CACHE)
+
+        # When the feed refreshes
+        (stop,) = get()["buses"]
+
+    # Then the stop keeps its looked-up letter
+    assert identity(stop) == ("Woodmere Green", "S", "Eastbury")

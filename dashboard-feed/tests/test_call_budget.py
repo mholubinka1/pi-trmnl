@@ -106,7 +106,8 @@ class Upstream:
             key = request.url.path.split("/")[2]
         elif request.url.host == "api.tfl.gov.uk":
             # A StopPoint lookup: unrecorded, since every recorded stop is named by
-            # its arrivals in the same refresh.
+            # its arrivals in the same refresh. A tally of 6 across refreshes shows a
+            # named stop is never looked up again.
             self.calls["stoppoint"] += 1
             return httpx.Response(404)
         else:

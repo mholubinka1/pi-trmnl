@@ -15,7 +15,7 @@ from dashboard_feed.config import BusStop
 
 logger = logging.getLogger(__name__)
 
-ARRIVALS_URL = "https://api.tfl.gov.uk/StopPoint/{naptan_id}/Arrivals"
+ARRIVALS_URL = stoppoints.TFL_API + "/StopPoint/{naptan_id}/Arrivals"
 STOPPOINT_URL = stoppoints.TFL_API + "/StopPoint/{naptan_id}"
 STOP_DEADLINE_SECONDS = 15
 STRING_FIELDS = (
@@ -85,14 +85,19 @@ class StopIdentity:
 
     def seen(self, stop: BusStop, predictions: list[Prediction]) -> Self:
         """This identity updated from a stop's predictions: values they give win,
-        and a side with nothing due keeps its old towards."""
+        while an empty one, or a side with nothing due, keeps the old value."""
         earliest = sorted(predictions, key=lambda p: p.expected)
         if not earliest:
             return self
         towards = dict(self.towards)
         for prediction in reversed(earliest):
-            towards[prediction.direction if stop.is_tram else ""] = prediction.towards
-        return type(self)(earliest[0].stop, earliest[0].letter, towards)
+            if prediction.towards:
+                towards[prediction.direction if stop.is_tram else ""] = (
+                    prediction.towards
+                )
+        return type(self)(
+            earliest[0].stop or self.stop, earliest[0].letter or self.letter, towards
+        )
 
 
 def render_stop(  # pylint: disable=too-many-arguments,too-many-positional-arguments
@@ -183,10 +188,15 @@ async def fetch_identity(
             client, STOPPOINT_URL.format(naptan_id=stop.naptan_id), app_key
         )
         node = next(
-            n
-            for n in stoppoints.bus_and_tram_stops(tree)
-            if n["naptanId"] == stop.naptan_id
+            (
+                n
+                for n in stoppoints.bus_and_tram_stops(tree)
+                if n["naptanId"] == stop.naptan_id
+            ),
+            None,
         )
+        if node is None:
+            raise LookupError("stop is not in its StopPoint tree")
         heading = None if stop.is_tram else stoppoints.towards(node) or None
         return StopIdentity(
             node.get("commonName") or None,
