@@ -101,9 +101,15 @@ class Upstream:
         elif request.url.host == "api.open-meteo.com":
             self.calls["weather"] += 1
             key = "weather"
-        elif request.url.host == "api.tfl.gov.uk":
+        elif request.url.path.endswith("/Arrivals"):
             self.calls["tfl"] += 1
             key = request.url.path.split("/")[2]
+        elif request.url.host == "api.tfl.gov.uk":
+            # A StopPoint lookup: unrecorded, since every recorded stop is named by
+            # its arrivals in the same refresh. A tally of 6 across refreshes shows a
+            # named stop is never looked up again.
+            self.calls["stoppoint"] += 1
+            return httpx.Response(404)
         else:
             self.calls["rail"] += 1
             key = request.url.path.rsplit("/", 1)[1]
@@ -144,7 +150,13 @@ def test_two_requests_within_a_minute_share_one_round_of_upstream_calls() -> Non
         get()
 
     # Then only one call per station and per stop was made
-    assert upstream.calls == {"rail": 4, "tfl": 6, "weather": 1, "postcode": 1}
+    assert upstream.calls == {
+        "rail": 4,
+        "tfl": 6,
+        "stoppoint": 6,
+        "weather": 1,
+        "postcode": 1,
+    }
 
 
 def test_concurrent_requests_wait_for_the_same_refresh() -> None:
@@ -164,7 +176,13 @@ def test_concurrent_requests_wait_for_the_same_refresh() -> None:
 
     # Then both are answered from one round of upstream calls
     assert len(documents) == 2
-    assert upstream.calls == {"rail": 4, "tfl": 6, "weather": 1, "postcode": 1}
+    assert upstream.calls == {
+        "rail": 4,
+        "tfl": 6,
+        "stoppoint": 6,
+        "weather": 1,
+        "postcode": 1,
+    }
 
 
 def fails(_: httpx.Request) -> httpx.Response:
@@ -227,7 +245,13 @@ def test_arrivals_count_down_between_refreshes() -> None:
         document = get()
 
     # Then the minutes are counted from now, not from the refresh
-    assert upstream.calls == {"rail": 4, "tfl": 6, "weather": 1, "postcode": 1}
+    assert upstream.calls == {
+        "rail": 4,
+        "tfl": 6,
+        "stoppoint": 6,
+        "weather": 1,
+        "postcode": 1,
+    }
     assert minutes(document["buses"][0]) == [("902", 1), ("901", 6)]
     assert [minutes(tram) for tram in document["trams"]] == [
         [("Tram", 2), ("Tram", 14)],
@@ -252,7 +276,13 @@ def test_the_feed_makes_no_calls_in_the_quiet_window() -> None:
         document = get()
 
     # Then no upstream call is made, and the last result is served asleep
-    assert upstream.calls == {"rail": 4, "tfl": 6, "weather": 1, "postcode": 1}
+    assert upstream.calls == {
+        "rail": 4,
+        "tfl": 6,
+        "stoppoint": 6,
+        "weather": 1,
+        "postcode": 1,
+    }
     assert document["asleep"] is True
     assert {board["status"] for board in document["rail"]} == {"available"}
     assert {board["fetched_at"] for board in document["rail"]} == {
@@ -321,7 +351,13 @@ def test_the_feed_wakes_ten_minutes_before_the_screen() -> None:
     # Then 06:19 is still quiet, and 06:20 makes fresh calls
     assert still_asleep["asleep"] is True
     assert awake["asleep"] is False
-    assert upstream.calls == {"rail": 8, "tfl": 12, "weather": 2, "postcode": 1}
+    assert upstream.calls == {
+        "rail": 8,
+        "tfl": 12,
+        "stoppoint": 6,
+        "weather": 2,
+        "postcode": 1,
+    }
 
 
 UTC = datetime.UTC
@@ -367,7 +403,13 @@ def test_a_clock_set_back_does_not_freeze_the_cache() -> None:
         get()
 
     # Then the feed refreshes instead of serving 08:00's result for an hour
-    assert upstream.calls == {"rail": 8, "tfl": 12, "weather": 2, "postcode": 1}
+    assert upstream.calls == {
+        "rail": 8,
+        "tfl": 12,
+        "stoppoint": 6,
+        "weather": 2,
+        "postcode": 1,
+    }
 
 
 def test_the_repeated_hour_in_october_does_not_pass_for_the_same_minute() -> None:
@@ -383,7 +425,13 @@ def test_the_repeated_hour_in_october_does_not_pass_for_the_same_minute() -> Non
         get()
 
     # Then the feed refreshes rather than serving an hour-old result
-    assert upstream.calls == {"rail": 8, "tfl": 12, "weather": 2, "postcode": 1}
+    assert upstream.calls == {
+        "rail": 8,
+        "tfl": 12,
+        "stoppoint": 6,
+        "weather": 2,
+        "postcode": 1,
+    }
 
 
 def test_a_slow_refresh_is_shown_as_of_when_it_finishes() -> None:
@@ -406,7 +454,7 @@ def test_a_slow_refresh_is_shown_as_of_when_it_finishes() -> None:
     assert [a["time"] for a in document["buses"][0]["arrivals"]] == ["Due"]
 
 
-def test_a_stop_whose_arrivals_have_all_gone_by_overnight_has_no_labels() -> None:
+def test_a_stop_whose_arrivals_have_all_gone_by_overnight_keeps_its_identity() -> None:
     # Given a refresh at 00:29 whose buses and trams are all due before 02:50
     upstream = Upstream()
     upstream.replies["490000000001A"] = arrivals_expected_at("01:00:00", "02:50:00")
@@ -423,15 +471,16 @@ def test_a_stop_whose_arrivals_have_all_gone_by_overnight_has_no_labels() -> Non
         clock.moment = at(3, 0)
         document = get()
 
-    # Then the emptied stop and tram direction show no stop, letter or towards
+    # Then the emptied stop and tram direction keep their stop, letter and towards,
+    # and a tram direction never seen with arrivals has no towards
     bus = document["buses"][0]
     assert (bus["stop"], bus["letter"], bus["towards"], bus["arrivals"]) == (
-        None,
-        None,
-        None,
+        "Placeholder Road",
+        "P",
+        "Northgate",
         [],
     )
     assert [(t["stop"], t["towards"], t["arrivals"]) for t in document["trams"]] == [
-        (None, None, []),
-        (None, None, []),
+        ("Placeholder Halt", "Westerton", []),
+        ("Placeholder Halt", None, []),
     ]

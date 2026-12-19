@@ -86,6 +86,8 @@ and publishes it to Docker Hub from main.
   outbound then inbound: naptan_id, stop, direction, towards, status, fetched_at, arrivals[]), plus `weather`
   and `calendar`, reserved as nullable. Each arrival has route, destination, minutes and time ("Due" under a
   minute). A stop's stop, letter and towards come from its arrivals, so they are null when it has none (#11).
+  Superseded by #67: the Stop identity is kept from the last arrivals, else looked up once from StopPoint (see
+  `keep-stop-identity.md`).
   A board's or stop's `fetched_at` is its last successful fetch, or null if it has never had one (#12).
   The TfL key travels in an `app_key` header, never the URL, so the access log can't record it.
 - **CLI**: the `dashboard-feed` entry point has the subcommands `serve` (default), `find-stop` and
