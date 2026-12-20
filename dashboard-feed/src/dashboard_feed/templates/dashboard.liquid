@@ -1,7 +1,15 @@
 <style>
+  @font-face { font-family: "Rail Alphabet"; font-weight: 400; font-display: swap;
+    src: url("http://dashboard-feed:8080/fonts/britrln_.ttf"); }
+  @font-face { font-family: "Rail Alphabet"; font-weight: 700; font-display: swap;
+    src: url("http://dashboard-feed:8080/fonts/britrdn_.ttf"); }
+  @font-face { font-family: "Railway"; font-weight: 400; font-display: swap;
+    src: url("http://dashboard-feed:8080/fonts/Railway.otf"); }
   .dash, .dash * { box-sizing: border-box; margin: 0; padding: 0; }
   .dash { width: 1448px; height: 1072px; overflow: hidden; position: relative; background: #fff; color: #000;
     font-family: "DejaVu Sans", sans-serif; font-size: 22px; }
+  .dash .rail { font-family: "Rail Alphabet", "DejaVu Sans", sans-serif; }
+  .dash .tfl { font-family: "Railway", "DejaVu Sans", sans-serif; }
   .dash .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .dash .b { font-weight: 700; }
   .dash .inv { background: #000; color: #fff; padding: 0 6px; }
@@ -54,7 +62,7 @@
   <div class="left">
     <div class="grid">
       {% for board in source_1.rail %}{% for direction in board.directions %}
-      <div class="card">
+      <div class="card rail">
         <div class="title"><span class="b nw">{{ board.station | escape }}</span><span class="to nw">to {{ direction.label | escape }}</span></div>
         {% if board.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if board.fetched_at %}<span class="dest nw">last updated {{ board.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for d in direction.departures limit: 3 %}
@@ -64,7 +72,7 @@
       </div>
       {% endfor %}{% endfor %}
       {% for tram in source_1.trams %}
-      <div class="card">
+      <div class="card tfl">
         <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span><span class="to nw">to {% if tram.towards %}{{ tram.towards | escape }}{% else %}{{ tram.direction | capitalize }}{% endif %}</span></div>
         {% if tram.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if tram.fetched_at %}<span class="dest nw">last updated {{ tram.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for a in tram.arrivals limit: 3 %}
@@ -73,7 +81,7 @@
       </div>
       {% endfor %}
     </div>
-    <div class="card buses">
+    <div class="card buses tfl">
       <div class="title"><span class="b">Buses</span><span class="to">next arrivals, minutes</span></div>
       {% for stop in source_1.buses %}
       <div class="bus"><span class="who nw">{% if stop.letter %}<span class="b">{{ stop.letter | escape }}</span> {% endif %}{% if stop.stop %}{{ stop.stop | escape }}{% else %}Bus stop{% endif %}{% if stop.towards %} <span class="toward">&rarr; {{ stop.towards | escape }}</span>{% endif %}</span>

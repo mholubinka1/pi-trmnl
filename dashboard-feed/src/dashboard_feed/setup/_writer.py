@@ -51,6 +51,8 @@ def write_config(
         "weather": {"postcode": postcode, "days": 5},
         "timezone": "Europe/London",
     }
+    if "terminus" in keys:  # kept as found, for provision
+        settings["terminus"] = keys["terminus"]
     Settings.model_validate(settings)
     # A symlinked config.yml keeps its link: write the file it points at.
     config_file = config_file.resolve()

@@ -40,6 +40,8 @@ Until the calendar lands, the calendar strip shows weather only.
    run it.
 9. As the operator, I want a post-deploy smoke check that `/health` answers and the Terminus screen was
    updated in the last 2 minutes, so that I know the deploy worked.
+10. As a household member, I want rail cards set in a Rail Alphabet look-alike and the tram and bus panels in a
+    Johnston look-alike (Railway), so that each board reads like the operator's own signs.
 
 ## Implementation Decisions
 
@@ -57,6 +59,16 @@ Until the calendar lands, the calendar strip shows weather only.
   The screen is the one the extension renders into, `extension-<name>`, never one of its own. It first appears
   when the extension's first scheduled run finishes, so on a fresh Terminus provision polls for it (up to about
   2 minutes) before building the playlist. Login details come from the `terminus` block in `config.yml`.
+- **Fonts** (ADR 0003): rail cards use British Rail Light (normal) and Dark (bold), from Strathpeffer Junction
+  under CC BY-NC-ND 4.0. Tram cards and the bus panel use Railway (OFL 1.1), and Chromium fakes its bold. The
+  header and weather keep DejaVu Sans. The files are committed unchanged, with no conversion, subsetting or
+  renaming, in `src/dashboard_feed/fonts/` with the OFL text and a `NOTICE.md`, so `uv_build` packages them into
+  the image. The feed answers `/fonts/<name>` for a fixed list only, with the font content type and
+  `Access-Control-Allow-Origin: *`, and 404 for anything else. The template's `@font-face` rules load them from
+  `http://dashboard-feed:8080/fonts/` with `font-display: swap`, and each stack ends in DejaVu Sans, which is
+  about 15% wider. A late or missing font therefore falls back silently, never to blank text, and never
+  overflows more than CI allows. None of the fonts has a straight apostrophe (U+0027), so that one character
+  comes from DejaVu Sans.
 - **Smoke check**: `scripts/smoke-check.sh`, run on the Pi. It runs `curl` against `/health` through
   `docker compose exec`, and checks the screen's updated time through the Terminus API.
 
@@ -68,6 +80,10 @@ Until the calendar lands, the calendar strip shows weather only.
 - The provision seam: the `provision` command against a MockTransport that fakes the confirmed Terminus API.
   Tests cover first run (creates everything), re-run (updates only), a changed sleep window, Terminus
   unreachable, and bad credentials.
+- The font seam: a feed test for the `/fonts/` route (listed names, headers, unknown names, traversal), and a test
+  that every `@font-face` URL in the template names a file the feed serves. In the browser tests and
+  `tools/screen.py`, Playwright routes `http://dashboard-feed:8080/fonts/*` to the committed files, waits for
+  `document.fonts.ready`, and fails when either family did not load.
 - The smoke check is manual and run on the Pi after deploy, and recorded in the PR.
 
 ## Out of Scope

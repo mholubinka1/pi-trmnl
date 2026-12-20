@@ -3,9 +3,11 @@
 from pathlib import Path
 
 import pytest
+import screen
 from conftest import DASHBOARD_FIXTURES as FIXTURES
 from conftest import fixture
 from PIL import Image
+from playwright.sync_api import Page
 from screen import main, render, shoot
 
 pytestmark = pytest.mark.browser
@@ -79,3 +81,46 @@ def test_the_template_job_fails_when_any_fixture_overflows(tmp_path: Path) -> No
     # Then it fails, and still leaves a picture of each for review
     assert code == 1
     assert sorted(p.name for p in tmp_path.iterdir()) == ["normal.png", "oversized.png"]
+
+
+def fonts_drawn(page: Page, selector: str) -> set[str]:
+    """The fonts Chromium drew the first element matching selector's own text in."""
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("DOM.enable")
+    cdp.send("CSS.enable")
+    root = cdp.send("DOM.getDocument")["root"]["nodeId"]
+    node = cdp.send("DOM.querySelector", {"nodeId": root, "selector": selector})
+    fonts = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": node["nodeId"]})
+    return {font["familyName"] for font in fonts["fonts"]}
+
+
+def test_each_board_is_set_in_its_operators_font() -> None:
+    # Given the normal fixture, with rail, tram and bus boards
+    html = render(fixture("normal"))
+
+    # When the screen is drawn
+    with screen.open_screen(html) as page:
+        rail_names = fonts_drawn(page, ".rail .title .b")
+        rail_destinations = fonts_drawn(page, ".rail .row .dest")
+        tram_destinations = fonts_drawn(page, ".tfl .row .dest")
+        bus_stops = fonts_drawn(page, ".tfl .bus .who")
+        clock = fonts_drawn(page, ".header .clock")
+
+    # Then rail is in the Rail Alphabet look-alike, Dark for bold and Light otherwise,
+    # TfL boards are in Railway, and the header keeps its own font
+    assert rail_names == {"BritishRailDarkNormal"}
+    assert rail_destinations == {"BritishRailLightNormal"}
+    assert tram_destinations == {"Railway"}
+    assert "Railway" in bus_stops
+    assert not clock & {"BritishRailDarkNormal", "BritishRailLightNormal", "Railway"}
+
+
+def test_a_screen_font_that_fails_to_load_is_reported(tmp_path: Path) -> None:
+    # Given a screen whose Railway font cannot be fetched
+    html = render(fixture("normal")).replace("/fonts/Railway.otf", "/fonts/gone.otf")
+
+    # When the screen is photographed
+    problems = shoot(html, tmp_path / "normal.png")
+
+    # Then the missing font is reported, so the template job fails
+    assert any("Railway" in problem for problem in problems)

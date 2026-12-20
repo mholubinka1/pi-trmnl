@@ -6,8 +6,9 @@ import json
 import logging
 import threading
 from collections.abc import Coroutine, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
@@ -39,6 +40,16 @@ class Response:
     status: int
     body: bytes
     content_type: str
+    headers: dict[str, str] = field(default_factory=dict)
+
+
+FONTS = Path(__file__).parent / "fonts"
+# The only files served under /fonts/, which also rules out path traversal.
+FONT_TYPES = {
+    "britrln_.ttf": "font/ttf",
+    "britrdn_.ttf": "font/ttf",
+    "Railway.otf": "font/otf",
+}
 
 
 def _within(
@@ -119,6 +130,14 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         """Answer a GET for path."""
         if path == "/health":
             return Response(200, b"OK", "text/plain")
+        name = path.removeprefix("/fonts/")
+        if name != path and name in FONT_TYPES:
+            return Response(
+                200,
+                (FONTS / name).read_bytes(),
+                FONT_TYPES[name],
+                {"Access-Control-Allow-Origin": "*"},
+            )
         if path != "/dashboard.json":
             return Response(404, b"not found", "text/plain")
         body = json.dumps(self._run(self._dashboard())).encode()
@@ -267,6 +286,8 @@ def make_server(feed: Feed, host: str, port: int) -> ThreadingHTTPServer:
             self.send_response(response.status)
             self.send_header("Content-Type", response.content_type)
             self.send_header("Content-Length", str(len(response.body)))
+            for name, value in response.headers.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(response.body)
 

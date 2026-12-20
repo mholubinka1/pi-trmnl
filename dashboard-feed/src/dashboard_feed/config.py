@@ -179,6 +179,22 @@ def normalise_postcode(text: str) -> str | None:
     return postcode if _POSTCODE.fullmatch(postcode) else None
 
 
+class Terminus(_Strict):
+    """The Terminus login `provision` uses, and the Kindle's label there."""
+
+    url: str = "http://web:2300"
+    email: str
+    password: SecretStr
+    device: str
+
+    @field_validator("url")
+    @classmethod
+    def _http_url(cls, value: str) -> str:
+        if not value.startswith(("http://", "https://")):
+            raise ValueError("must be an http:// or https:// URL")
+        return value
+
+
 class Weather(_Strict):
     """The home postcode the forecast is for, and how many days it shows."""
 
@@ -218,7 +234,7 @@ class Settings(_Strict):
     boards: list[Board]
     bus_stops: list[BusStop]
     timezone: ZoneInfo = ZoneInfo("Europe/London")
-    terminus: dict[str, object] | None = None
+    terminus: Terminus | None = None
     weather: Weather
     calendar: dict[str, object] | None = None
 
@@ -293,14 +309,22 @@ def load_config_yaml(config_file_path: str | Path) -> object:
     return raw
 
 
+def problems(error: ValidationError, prefix: str = "") -> list[str]:
+    """One "field: reason" line per problem, never showing the input."""
+    lines = []
+    for problem in error.errors(include_input=False, include_url=False):
+        # An empty or non-mapping file fails at the top, with no field to name.
+        location = ".".join([*([prefix] if prefix else []), *map(str, problem["loc"])])
+        lines.append(f"{location or 'config'}: {problem['msg']}")
+    return lines
+
+
 def get_settings(config_file_path: str | Path) -> Settings:
     """Load and validate config.yml."""
     raw = load_config_yaml(config_file_path)
     try:
         return Settings.model_validate(raw)
     except ValidationError as error:
-        for problem in error.errors(include_input=False, include_url=False):
-            # An empty or non-mapping file fails at the top, with no field to name.
-            location = ".".join(str(part) for part in problem["loc"]) or "config"
-            logger.critical("%s: %s", location, problem["msg"])
+        for message in problems(error):
+            logger.critical("%s", message)
         sys.exit(1)
