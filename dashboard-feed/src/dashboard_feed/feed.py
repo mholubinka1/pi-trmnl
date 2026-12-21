@@ -5,6 +5,7 @@ import datetime
 import json
 import logging
 import threading
+import time
 from collections.abc import Coroutine, Sequence
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 CACHE_TTL = datetime.timedelta(seconds=60)
 WEATHER_TTL = datetime.timedelta(minutes=10)
+SETTLE_SECONDS = 5  # how long /fonts/settle holds a request; see Feed.get
 
 
 @dataclass(frozen=True)
@@ -131,6 +133,17 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         """Answer a GET for path."""
         if path == "/health":
             return Response(200, b"OK", "text/plain")
+        if path == "/fonts/settle":
+            # The screen keeps this request open until its fonts are drawn, so
+            # Terminus, which photographs once the network is quiet, waits for them.
+            # Only this request's thread sleeps: no lock is held.
+            time.sleep(SETTLE_SECONDS)
+            return Response(
+                204,
+                b"",
+                "text/plain",
+                {"Cache-Control": "no-store", "Access-Control-Allow-Origin": "*"},
+            )
         name = path.removeprefix("/fonts/")
         if name != path and name in FONT_TYPES:
             return Response(
@@ -284,13 +297,16 @@ def make_server(feed: Feed, host: str, port: int) -> ThreadingHTTPServer:
         def do_GET(self) -> None:  # pylint: disable=invalid-name
             """Answer a GET from the feed."""
             response = feed.get(self.path)
-            self.send_response(response.status)
-            self.send_header("Content-Type", response.content_type)
-            self.send_header("Content-Length", str(len(response.body)))
-            for name, value in response.headers.items():
-                self.send_header(name, value)
-            self.end_headers()
-            self.wfile.write(response.body)
+            try:
+                self.send_response(response.status)
+                self.send_header("Content-Type", response.content_type)
+                self.send_header("Content-Length", str(len(response.body)))
+                for name, value in response.headers.items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(response.body)
+            except BrokenPipeError, ConnectionResetError:
+                logger.debug("Client left before the answer to %s", self.path)
 
         def log_message(
             self, format: str, *args: Any

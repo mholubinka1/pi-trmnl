@@ -1,7 +1,9 @@
 """The screen's fonts, served by the feed for Terminus's renderer to load."""
 
 import re
+import socket
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from importlib.resources import files
@@ -12,6 +14,7 @@ import pytest
 import yaml
 from conftest import VALID_CONFIG
 
+from dashboard_feed import feed as feed_module
 from dashboard_feed.clock import SystemClock
 from dashboard_feed.config import Settings
 from dashboard_feed.feed import Feed, make_server
@@ -137,3 +140,41 @@ def test_the_templates_inline_css_survives_terminuss_sanitizer() -> None:
     # Then every property is one the sanitizer keeps, so Terminus renders what CI does
     assert properties
     assert properties - keeps == set()
+
+
+def test_the_feed_holds_a_screens_settle_request_then_answers_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given the feed is running, holding settle requests for a moment
+    monkeypatch.setattr(feed_module, "SETTLE_SECONDS", 0.3)
+    with feed_over_http() as client:
+        # When the screen asks it to hold a request while its fonts are drawn
+        started = time.monotonic()
+        response = client.get("/fonts/settle")
+        held = time.monotonic() - started
+
+    # Then the feed answers with nothing, uncached, once the moment has passed, so a
+    # screen whose fonts never arrive is still photographed
+    assert response.status_code == 204
+    assert held >= 0.3
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Access-Control-Allow-Origin"] == "*"
+
+
+def test_a_settle_request_the_screen_cancels_leaves_no_error(
+    monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    # Given the feed is running, holding settle requests for a moment
+    monkeypatch.setattr(feed_module, "SETTLE_SECONDS", 0.3)
+    with feed_over_http() as client:
+        host, port = client.base_url.host, client.base_url.port
+        assert port is not None
+
+        # When the screen cancels its settle request once its fonts are drawn
+        with socket.create_connection((host, port)) as connection:
+            connection.sendall(b"GET /fonts/settle HTTP/1.1\r\nHost: feed\r\n\r\n")
+        time.sleep(0.6)
+
+        # Then the feed carries on answering, and reports no error
+        assert client.get("/health").status_code == 200
+    assert "Traceback" not in capfd.readouterr().err

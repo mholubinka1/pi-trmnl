@@ -8,7 +8,7 @@ import screen
 from conftest import DASHBOARD_FIXTURES as FIXTURES
 from conftest import fixture
 from PIL import Image
-from playwright.sync_api import Page
+from playwright.sync_api import Page, Route, sync_playwright
 from screen import main, render, shoot
 
 from dashboard_feed.feed import FONTS
@@ -184,3 +184,34 @@ def test_terminuss_page_framework_does_not_change_the_screen() -> None:
 
     # Then they look the same
     assert inside_the_framework == plain
+
+
+def test_the_screen_holds_a_request_open_until_its_fonts_are_drawn() -> None:
+    # Given the normal screen, and a feed that never answers a settle request:
+    # Terminus photographs as soon as no request is left open
+    html = render(fixture("normal"))
+    settle = "http://dashboard-feed:8080/fonts/settle"
+    held: list[Route] = []
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch()
+        try:
+            page = browser.new_page(viewport={"width": 1448, "height": 1072})
+            page.route(settle, held.append)
+            page.route("http://dashboard-feed:8080/fonts/*.*", screen._serve_font)
+
+            # When the screen is drawn
+            with page.expect_event(
+                "requestfailed", lambda request: request.url == settle, timeout=5000
+            ):
+                page.set_content(html)
+            loaded = page.evaluate(
+                "() => [...document.fonts].filter(f => f.status === 'loaded').length"
+            )
+        finally:
+            browser.close()
+
+    # Then it asked the feed to hold a request, and cancelled it itself only once
+    # every screen font had loaded
+    assert len(held) == 1
+    assert loaded == 3

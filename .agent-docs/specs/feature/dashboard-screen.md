@@ -91,8 +91,9 @@ Until the calendar lands, the calendar strip shows weather only.
   (`plugins.css` and `plugins.js` from trmnl.com), and photographs it once the network goes quiet. The framework's
   `.title` rule set every card title in its own font, so the screen's root has the id `dash`. Every rule is scoped
   under it, and `#dash *` reverts all other styles. A test draws the screen under a hostile copy of such rules and
-  expects the same picture. Chromium asks for a font only when text first needs it, sometimes after the photograph,
-  so a one-line script starts loading every screen font as soon as the stylesheet arrives.
+  expects the same picture. A font can be loaded but not yet drawn when the network goes quiet, so a short script
+  keeps a request to the feed's `/fonts/settle` open until every screen font is drawn, and the feed answers it
+  after 5 seconds anyway.
 - **Trams**: the feed emits one `tram_stop` per stop (`naptan_id`, `stop`, `status`, `fetched_at`, `arrivals`), both
   directions' arrivals merged and sorted soonest first, each with its destination. A tram stop is one card
   (`TRAM_CARDS = 1`), so config validation, Setup and the README count it once. Stop identity keeps only a tram

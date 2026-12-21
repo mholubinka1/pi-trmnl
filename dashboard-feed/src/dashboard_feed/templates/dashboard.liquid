@@ -1,6 +1,9 @@
 <link rel="stylesheet" href="http://dashboard-feed:8080/fonts/screen.css">
-<script>/* Fetch every screen font now: Terminus photographs once the network is quiet, before a font first needed at paint arrives. */
-  ['400 1em "Rail Alphabet"', '700 1em "Rail Alphabet"', '400 1em Railway'].forEach(function (font) { document.fonts.load(font); });</script>
+<script>/* Terminus photographs once the network is quiet, so an open request holds the photograph until the fonts are drawn. */
+  var settle = new AbortController();
+  fetch('http://dashboard-feed:8080/fonts/settle', { signal: settle.signal, cache: 'no-store' }).catch(function () {});
+  function drawn() { requestAnimationFrame(function () { requestAnimationFrame(function () { settle.abort(); }); }); }
+  Promise.all(['400 1em "Rail Alphabet"', '700 1em "Rail Alphabet"', '400 1em Railway'].map(function (font) { return document.fonts.load(font); })).then(drawn, drawn);</script>
 <style>
   /* Terminus wraps the screen in the TRMNL framework, whose class rules (such as .title) would restyle it: the
      id-scoped reset puts every element back to the browser's defaults, and only the rules below apply. */
