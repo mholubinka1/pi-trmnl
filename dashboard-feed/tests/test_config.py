@@ -376,9 +376,8 @@ def config_with(boards: str, bus_stops: str) -> str:
 def test_feed_refuses_more_cards_than_the_screen_holds(
     start_feed: StartFeed, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Given three two-direction stations, a one-direction station and a tram
-    # stop: 9 cards
-    config = config_with(stations(2, 2, 2, 1), stops(buses=1, trams=1))
+    # Given four two-direction stations and a tram stop: 9 cards
+    config = config_with(stations(2, 2, 2, 2), stops(buses=1, trams=1))
 
     # When the feed starts
     exit_code = start_feed(config)
@@ -413,9 +412,9 @@ def test_feed_refuses_more_bus_stops_than_the_screen_holds(
 def test_feed_starts_on_a_config_that_fills_the_screen_exactly(
     start_feed: StartFeed, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Given four one-direction stations, a two-direction station and a tram stop
-    # (8 cards), and five bus stops
-    config = config_with(stations(1, 1, 1, 1, 2), stops(buses=5, trams=1))
+    # Given three one-direction stations, two two-direction stations and a tram
+    # stop (8 cards), and five bus stops
+    config = config_with(stations(1, 1, 1, 2, 2), stops(buses=5, trams=1))
 
     # When the feed starts
     with caplog.at_level(logging.INFO):

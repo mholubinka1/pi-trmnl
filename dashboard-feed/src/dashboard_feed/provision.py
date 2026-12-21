@@ -13,6 +13,17 @@ logger = logging.getLogger(__name__)
 
 MODEL = "amazon_kindle_paperwhite_7th_gen"
 FEED_URL = "http://dashboard-feed:8080/dashboard.json"
+LANDSCAPE_MODEL = "pi_trmnl_kindle_landscape"
+# Copied from the stock model, so the panel, colours and css stay the Kindle's own.
+COPIED_FROM_STOCK = (
+    "mime_type",
+    "bit_depth",
+    "colors",
+    "offset_x",
+    "offset_y",
+    "css",
+    "default_palette_id",
+)
 SCREEN = "extension-dashboard"
 SCREEN_POLL_SECONDS = 10
 SCREEN_POLLS = 12  # about two minutes for the extension's first run
@@ -61,15 +72,31 @@ def _upsert(
     return terminus.update(kind, found["id"], body)
 
 
+def _landscape_model(terminus: _Terminus, stock: dict[str, Any]) -> dict[str, Any]:
+    """The Kindle's landscape model: the stock one turned sideways. Terminus swaps
+    width and height for a rotation of 90, so the page is laid out 1448x1072 and
+    turned onto the Kindle's portrait panel."""
+    model = {key: stock[key] for key in COPIED_FROM_STOCK if key in stock}
+    model.update(
+        name=LANDSCAPE_MODEL,
+        label="Kindle PW 7th Gen, landscape (pi-trmnl)",
+        width=1072,
+        height=1448,
+        rotation=90,
+        scale_factor=1.0,
+    )
+    return _upsert(terminus, "models", LANDSCAPE_MODEL, {"model": model})
+
+
 def _screen(
-    terminus: _Terminus, sleep: Callable[[float], None]
+    terminus: _Terminus, model_id: int, sleep: Callable[[float], None]
 ) -> dict[str, Any] | None:
-    """The extension's screen, once its first run has made it."""
+    """The extension's screen in the model, once its first run has made it."""
     for attempt in range(SCREEN_POLLS):
         if attempt:
             sleep(SCREEN_POLL_SECONDS)
         for screen in terminus.list("screens"):
-            if screen["name"] == SCREEN:
+            if screen["name"] == SCREEN and screen["model_id"] == model_id:
                 return screen
     return None
 
@@ -84,16 +111,17 @@ def _provision(
     """Bring Terminus up to date to show the dashboard on the Kindle, creating what
     is missing; return the exit code."""
     terminus = _Terminus(client, login.email, login.password.get_secret_value())
-    model = next((m for m in terminus.list("models") if m["name"] == MODEL), None)
+    stock = next((m for m in terminus.list("models") if m["name"] == MODEL), None)
     device = next(
         (d for d in terminus.list("devices") if d["label"] == login.device), None
     )
-    if model is None or device is None:
+    if stock is None or device is None:
         missing = (
-            f"model {MODEL}" if model is None else f"device labelled {login.device!r}"
+            f"model {MODEL}" if stock is None else f"device labelled {login.device!r}"
         )
         logger.critical("Terminus has no %s", missing)
         return 1
+    model = _landscape_model(terminus, stock)
     extension = _upsert(
         terminus,
         "extensions",
@@ -115,7 +143,7 @@ def _provision(
     exchanges = f"extensions/{extension['id']}/exchanges"
     if not any(x["template"] == FEED_URL for x in terminus.list(exchanges)):
         terminus.create(exchanges, {"exchange": {"template": FEED_URL}})
-    screen = _screen(terminus, sleep)
+    screen = _screen(terminus, model["id"], sleep)
     if screen is None:
         logger.critical("Terminus has not rendered the %s screen yet", SCREEN)
         return 1
@@ -136,6 +164,7 @@ def _provision(
         device["id"],
         {
             "device": {
+                "model_id": model["id"],
                 "playlist_id": home["id"],
                 "refresh_rate": schedule.refresh_seconds,
                 "sleep_start_at": _clock(schedule.sleep_start),

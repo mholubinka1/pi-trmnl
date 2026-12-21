@@ -1,10 +1,5 @@
+<link rel="stylesheet" href="http://dashboard-feed:8080/fonts/screen.css">
 <style>
-  @font-face { font-family: "Rail Alphabet"; font-weight: 400; font-display: swap;
-    src: url("http://dashboard-feed:8080/fonts/britrln_.ttf"); }
-  @font-face { font-family: "Rail Alphabet"; font-weight: 700; font-display: swap;
-    src: url("http://dashboard-feed:8080/fonts/britrdn_.ttf"); }
-  @font-face { font-family: "Railway"; font-weight: 400; font-display: swap;
-    src: url("http://dashboard-feed:8080/fonts/Railway.otf"); }
   .dash, .dash * { box-sizing: border-box; margin: 0; padding: 0; }
   .dash { width: 1448px; height: 1072px; overflow: hidden; position: relative; background: #fff; color: #000;
     font-family: "DejaVu Sans", sans-serif; font-size: 22px; }
@@ -63,7 +58,7 @@
     <div class="grid">
       {% for board in source_1.rail %}{% for direction in board.directions %}
       <div class="card rail">
-        <div class="title"><span class="b nw">{{ board.station | escape }}</span><span class="to nw">to {{ direction.label | escape }}</span></div>
+        <div class="title"><span class="b nw">{{ board.station | escape }}</span><span class="to nw">{{ direction.label | escape }}</span></div>
         {% if board.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if board.fetched_at %}<span class="dest nw">last updated {{ board.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for d in direction.departures limit: 3 %}
         <div class="row"><span class="b">{{ d.scheduled }}</span><span class="dest nw">{{ d.destinations | join: " & " | escape }}</span>
@@ -73,7 +68,7 @@
       {% endfor %}{% endfor %}
       {% for tram in source_1.trams %}
       <div class="card tfl">
-        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span><span class="to nw">to {% if tram.towards %}{{ tram.towards | escape }}{% else %}{{ tram.direction | capitalize }}{% endif %}</span></div>
+        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span></div>
         {% if tram.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if tram.fetched_at %}<span class="dest nw">last updated {{ tram.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for a in tram.arrivals limit: 3 %}
         <div class="row"><span class="b">{{ a.time }}</span><span class="dest nw">{{ a.destination | escape }}</span></div>
@@ -90,13 +85,14 @@
     </div>
   </div>
   <div class="right">
-    <div class="title"><span class="b">Weather</span></div>
+    <div class="title"><span class="b">Today</span>{% if source_1.weather.days.size > 0 %}{% assign today = source_1.weather.days[0] %}<span class="to nw">{{ today.high_c }}&deg; / {{ today.low_c }}&deg;{% if today.rain_pct != nil %} &middot; {{ today.rain_pct }}%{% endif %}</span>{% endif %}</div>
     {% if source_1.weather.status == "unavailable" %}<div class="day"><span class="b">Weather unavailable</span></div>{% endif %}
     {% if source_1.weather.stale %}<div class="day"><span class="inv b">STALE &middot; {{ source_1.weather.fetched_at | slice: 11, 5 }}</span></div>{% endif %}
     {% for hour in source_1.weather.hours %}
     <div class="hour"><span class="b t">{{ hour.time | slice: 11, 5 }}</span><span class="deg">{{ hour.temp_c }}&deg;</span><span class="pct">{% if hour.rain_pct != nil %}{{ hour.rain_pct }}%{% endif %}</span><span class="nw">{{ hour.conditions }}</span></div>
     {% endfor %}
-    {% for day in source_1.weather.days %}
+    <div class="title"><span class="b">Upcoming</span></div>
+    {% for day in source_1.weather.days offset: 1 %}
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
       <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
     {% endfor %}

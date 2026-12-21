@@ -23,7 +23,7 @@ SCHEMA = json.loads(
 LONDON = ZoneInfo("Europe/London")
 EIGHT_AM = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=LONDON)
 STATIONS = ["PHJ", "QXA", "RVL", "WDM"]
-# Two two-way stations, two one-way and the tram stop: the screen's 8 cards.
+# Two two-way stations, two one-way and the tram stop: 7 of the screen's 8 cards.
 TWO_WAY = {"PHJ", "QXA"}
 STOPS = [
     "490000000001A",
@@ -209,10 +209,10 @@ def test_a_board_that_stops_answering_shows_when_it_last_succeeded() -> None:
     (rail,) = [board for board in document["rail"] if board["crs"] == "QXA"]
     (bus,) = [s for s in document["buses"] if s["naptan_id"] == "490000000002B"]
     unavailable = [rail, bus, *document["trams"]]
-    assert [entry["status"] for entry in unavailable] == ["unavailable"] * 4
-    assert [entry["fetched_at"] for entry in unavailable] == [eight_am] * 4
+    assert [entry["status"] for entry in unavailable] == ["unavailable"] * 3
+    assert [entry["fetched_at"] for entry in unavailable] == [eight_am] * 3
     assert [d["departures"] for d in rail["directions"]] == [[], []]
-    assert [entry["arrivals"] for entry in unavailable[1:]] == [[]] * 3
+    assert [entry["arrivals"] for entry in unavailable[1:]] == [[]] * 2
     # And the sources that answered show this refresh
     others = [board for board in document["rail"] if board["crs"] != "QXA"]
     assert {board["fetched_at"] for board in others} == {"2026-12-14T08:01:00+00:00"}
@@ -256,8 +256,7 @@ def test_arrivals_count_down_between_refreshes() -> None:
     }
     assert minutes(document["buses"][0]) == [("902", 1), ("901", 6)]
     assert [minutes(tram) for tram in document["trams"]] == [
-        [("Tram", 2), ("Tram", 14)],
-        [("Tram", 5)],
+        [("Tram", 2), ("Tram", 5), ("Tram", 14)],
     ]
     assert document["generated_at"] == "2026-12-14T08:00:40+00:00"
 
@@ -303,7 +302,7 @@ def test_a_feed_started_in_the_quiet_window_waits_for_morning_to_call() -> None:
     assert upstream.calls == {}
     assert document["asleep"] is True
     entries = [*document["rail"], *document["buses"], *document["trams"]]
-    assert len(entries) == 4 + 5 + 2
+    assert len(entries) == 4 + 5 + 1
     assert {(e["status"], e["fetched_at"]) for e in entries} == {("unavailable", None)}
 
 
@@ -473,8 +472,8 @@ def test_a_stop_whose_arrivals_have_all_gone_by_overnight_keeps_its_identity() -
         clock.moment = at(3, 0)
         document = get()
 
-    # Then the emptied stop and tram direction keep their stop, letter and towards,
-    # and a tram direction never seen with arrivals has no towards
+    # Then the emptied bus stop keeps its stop, letter and towards, and the emptied
+    # tram stop its name
     bus = document["buses"][0]
     assert (bus["stop"], bus["letter"], bus["towards"], bus["arrivals"]) == (
         "Placeholder Road",
@@ -482,7 +481,6 @@ def test_a_stop_whose_arrivals_have_all_gone_by_overnight_keeps_its_identity() -
         "Northgate",
         [],
     )
-    assert [(t["stop"], t["towards"], t["arrivals"]) for t in document["trams"]] == [
-        ("Placeholder Halt", "Westerton", []),
-        ("Placeholder Halt", None, []),
+    assert [(t["stop"], t["arrivals"]) for t in document["trams"]] == [
+        ("Placeholder Halt", []),
     ]

@@ -16,12 +16,14 @@ if ! docker compose exec -T web curl -fsS --max-time 10 http://dashboard-feed:80
 fi
 echo "ok: the feed's /health answers"
 
-# Seconds since the screen was last rendered, then the second of the minute that render finished at.
-query="select extract(epoch from now() - updated_at)::int, extract(second from updated_at)::int
-  from screen where name = 'extension-dashboard'"
+# Seconds since the screen was last rendered, then the second of the minute that render finished at. Terminus keeps
+# one screen per model: the Kindle's is the one for the landscape model provision makes.
+query="select extract(epoch from now() - s.updated_at)::int, extract(second from s.updated_at)::int
+  from screen s join model m on m.id = s.model_id
+  where s.name = 'extension-dashboard' and m.name = 'pi_trmnl_kindle_landscape'"
 row=$(docker compose exec -T database psql -U "$DATABASE_USER" -d "$DATABASE_NAME" -At -F ' ' -c "$query")
 if [ -z "$row" ]; then
-  echo "FAIL: Terminus has no extension-dashboard screen: run provision first" >&2
+  echo "FAIL: Terminus has no extension-dashboard screen for the landscape model: run provision first" >&2
   exit 1
 fi
 read -r age second <<< "$row"

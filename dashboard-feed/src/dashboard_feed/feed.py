@@ -49,6 +49,7 @@ FONT_TYPES = {
     "britrln_.ttf": "font/ttf",
     "britrdn_.ttf": "font/ttf",
     "Railway.otf": "font/otf",
+    "screen.css": "text/css; charset=utf-8",
 }
 
 
@@ -256,8 +257,8 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             self._stop_success,
             self._identities,
         ):
-            entries = render_stop(stop, data, identity, fetched_at, now, asleep)
-            (trams if stop.is_tram else buses).extend(entries)
+            entry = render_stop(stop, data, identity, fetched_at, now, asleep)
+            (trams if stop.is_tram else buses).append(entry)
         return {
             "generated_at": now.isoformat(),
             "asleep": asleep,

@@ -42,6 +42,12 @@ Until the calendar lands, the calendar strip shows weather only.
    updated in the last 2 minutes, so that I know the deploy worked.
 10. As a household member, I want rail cards set in a Rail Alphabet look-alike and the tram and bus panels in a
     Johnston look-alike (Railway), so that each board reads like the operator's own signs.
+11. As a household member, I want each tram stop as one card listing its next trams with their destinations, so
+    that I see where each tram goes instead of "Outbound" and "Inbound".
+12. As a household member, I want the weather split into Today (today's high, low, rain chance and the coming
+    hours) and Upcoming (the following days), so that today's weather is not repeated as a day row.
+13. As a household member, I want the screen landscape and complete on the Kindle held sideways, so that nothing
+    is cropped or squashed.
 
 ## Implementation Decisions
 
@@ -64,11 +70,30 @@ Until the calendar lands, the calendar strip shows weather only.
   header and weather keep DejaVu Sans. The files are committed unchanged, with no conversion, subsetting or
   renaming, in `src/dashboard_feed/fonts/` with the OFL text and a `NOTICE.md`, so `uv_build` packages them into
   the image. The feed answers `/fonts/<name>` for a fixed list only, with the font content type and
-  `Access-Control-Allow-Origin: *`, and 404 for anything else. The template's `@font-face` rules load them from
+  `Access-Control-Allow-Origin: *`, and 404 for anything else. The `@font-face` rules, in the feed's `/fonts/screen.css` that the template links (see Sanitizer), load them from
   `http://dashboard-feed:8080/fonts/` with `font-display: swap`, and each stack ends in DejaVu Sans, which is
   about 15% wider. A late or missing font therefore falls back silently, never to blank text, and never
   overflows more than CI allows. None of the fonts has a straight apostrophe (U+0027), so that one character
   comes from DejaVu Sans.
+- **Kindle model** (found on the Pi, #17): Terminus lays out a model whose rotation is 90 in a viewport with width
+  and height swapped, then rotates the screenshot, and the KOReader plugin stretches whatever image it gets to the
+  Kindle's portrait panel. The stock `amazon_kindle_paperwhite_7th_gen` model (1448x1072, rotation 90) therefore
+  crops the landscape layout. `provision` creates or updates its own model, `pi_trmnl_kindle_landscape`: the stock
+  model's fields with width 1072, height 1448, rotation 90 and scale factor 1.0, so Terminus lays the page out at
+  1448x1072 (as CI renders it) and sends a 1072x1448 image the Kindle shows upright when held with its top edge to
+  the left. It assigns that model to the device and the extension. Terminus keeps one `extension-<name>` screen per
+  model, so the screen is found by name and model. Terminus's daily model sync leaves a model of its own alone.
+- **Sanitizer** (found on the Pi, #17): Terminus passes the rendered template through the `sanitize` gem (RELAXED
+  plus its `config/sanitize.yml`), which keeps `<link>` and `@font-face` but strips any CSS property not on its list,
+  including `src`, `font-display` and `zoom`. So the `@font-face` rules live in `/fonts/screen.css`, served by the feed
+  and linked from the template, and a test checks the template's inline CSS against a committed copy of the list.
+- **Trams**: the feed emits one `tram_stop` per stop (`naptan_id`, `stop`, `status`, `fetched_at`, `arrivals`), both
+  directions' arrivals merged and sorted soonest first, each with its destination. A tram stop is one card
+  (`TRAM_CARDS = 1`), so config validation, Setup and the README count it once. Stop identity keeps only a tram
+  stop's name. The card shows the 3 soonest arrivals.
+- **Rail label**: the title shows the direction's label exactly as configured, with no "to" added.
+- **Weather**: the sidebar has a "Today" heading carrying `days[0]`'s high, low and rain chance, then the hourly
+  rows, and an "Upcoming" heading with `days[1:]`.
 - **Smoke check**: `scripts/smoke-check.sh`, run on the Pi. It runs `curl` against `/health` through
   `docker compose exec`, and checks the screen's updated time through the Terminus API.
 

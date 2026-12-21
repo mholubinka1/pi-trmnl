@@ -10,6 +10,8 @@ from PIL import Image
 from playwright.sync_api import Page
 from screen import main, render, shoot
 
+from dashboard_feed.feed import FONTS
+
 pytestmark = pytest.mark.browser
 
 KINDLE_SIZE = (1448, 1072)
@@ -117,7 +119,11 @@ def test_each_board_is_set_in_its_operators_font() -> None:
 
 def test_a_screen_font_that_fails_to_load_is_reported(tmp_path: Path) -> None:
     # Given a screen whose Railway font cannot be fetched
-    html = render(fixture("normal")).replace("/fonts/Railway.otf", "/fonts/gone.otf")
+    css = (FONTS / "screen.css").read_text(encoding="utf-8")
+    html = render(fixture("normal")).replace(
+        '<link rel="stylesheet" href="http://dashboard-feed:8080/fonts/screen.css">',
+        "<style>" + css.replace("/fonts/Railway.otf", "/fonts/gone.otf") + "</style>",
+    )
 
     # When the screen is photographed
     problems = shoot(html, tmp_path / "normal.png")

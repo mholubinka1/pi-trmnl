@@ -1535,7 +1535,7 @@ def oak_picks(*directions: int) -> list[str]:
     return [*answers, "Done"]
 
 
-def test_setup_offers_no_tram_stop_when_fewer_than_two_cards_are_left(
+def test_setup_offers_no_tram_stop_when_no_card_is_left(
     tmp_path: Path,
 ) -> None:
     # Given a tram stop and a bus stop near home
@@ -1544,9 +1544,8 @@ def test_setup_offers_no_tram_stop_when_fewer_than_two_cards_are_left(
         OAK_TRAM, tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A")
     )
 
-    # When the user picks stations with 7 cards' worth of directions, then looks
-    # at the stops
-    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2, 1), "Done")
+    # When the user picks stations filling all 8 cards, then looks at the stops
+    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2, 2))
     exit_code = run_setup(config_file, console, upstream)
 
     # Then setup says why no tram stop is offered, and offers the bus stop
@@ -1624,9 +1623,11 @@ def test_setup_offers_no_second_tram_stop_once_a_picked_one_fills_the_screen(
         tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A"),
     )
 
-    # When the user picks stations with 6 cards' worth of directions, then a tram
-    # stop, which takes the last 2 cards
-    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2), "Oak Tram Stop", "Done")
+    # When the user picks stations with 7 cards' worth of directions, then a tram
+    # stop, which takes the last card
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", *oak_picks(2, 2, 2, 1), "Oak Tram Stop", "Done"
+    )
     exit_code = run_setup(config_file, console, upstream)
 
     # Then the other tram stop leaves the list, saying why, and the bus stop stays

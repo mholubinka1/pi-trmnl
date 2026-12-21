@@ -64,15 +64,14 @@ def test_every_board_appears_in_the_configured_order() -> None:
     # When the screen is rendered
     text = screen_text(render(document))
 
-    # Then each rail direction, then each tram direction, then each bus stop appears,
+    # Then each rail direction, then each tram stop, then each bus stop appears,
     # in the order the feed gives them, each with its first departure or arrival
     expected = [
-        "Alder Park to Northbound", "17:08", "Northgate",
-        "Alder Park to Southbound", "17:15", "Southmere",
-        "Cedar Vale to Northbound", "17:12", "Northgate Low Level",
-        "Elm Road to Westbound", "17:19", "Westwood",
-        "Placeholder Halt to Westwood", "9 min", "Westwood",
-        "Placeholder Halt to Eastfield", "Due", "Eastfield",
+        "Alder Park Northbound", "17:08", "Northgate",
+        "Alder Park Southbound", "17:15", "Southmere",
+        "Cedar Vale Northbound", "17:12", "Northgate Low Level",
+        "Elm Road Westbound", "17:19", "Westwood",
+        "Placeholder Halt", "Due", "Eastfield",
         "AA Alder Park Station", "Southmere", "901 2",
         "BB Birch Lane", "Southmere",
         "K Hazel Road", "Northgate",
@@ -86,7 +85,7 @@ def test_every_board_appears_in_the_configured_order() -> None:
 
 
 def test_every_board_says_unavailable_when_every_source_failed() -> None:
-    # Given a fixture where every rail board, tram direction, bus stop and the
+    # Given a fixture where every rail board, tram stop, bus stop and the
     # weather failed, some of them before ever answering
     document = fixture("all-failed")
     boards = (
@@ -108,18 +107,18 @@ def test_every_board_says_unavailable_when_every_source_failed() -> None:
 
 
 def test_a_board_with_nothing_coming_says_so() -> None:
-    # Given a rail direction, a tram direction and a bus stop that answered with
+    # Given a rail direction, a tram stop and a bus stop that answered with
     # nothing on its way
     document = fixture("normal")
     document["rail"][2]["directions"][0]["departures"] = []
-    document["trams"][1]["arrivals"] = []
+    document["trams"][0]["arrivals"] = []
 
     # When the screen is rendered
     text = screen_text(render(document))
 
     # Then each says so rather than showing an empty board
     assert text.count("No departures") == 1
-    assert text.count("No arrivals") == 2  # the tram direction and the bus stop E
+    assert text.count("No arrivals") == 2  # the tram stop and the bus stop E
 
 
 def test_the_header_says_when_the_rain_is_expected_to_stop() -> None:
@@ -155,10 +154,10 @@ def test_the_next_hours_are_listed_above_the_days_in_finer_words() -> None:
 
     # Then the header words the conditions finely
     assert "8° Light rain" in text
-    # And the hours come before the days, each with its conditions in words
+    # And the hours come before the following days, each with its conditions in words
     first_hour = text.index("18:00 7° 60% Light rain")
     assert "23:00 5° Clear" in text
-    assert first_hour < text.index("Fri 10° / 4° 60% Light rain")
+    assert first_hour < text.index("Sat 9° / 3° 50% Clear")
 
 
 def test_stale_weather_is_marked_with_when_it_last_answered() -> None:
@@ -217,16 +216,53 @@ def test_a_train_delayed_with_no_expected_time_says_delayed() -> None:
     assert "17:12 Northgate Low Level Delayed" in text
 
 
-def test_a_tram_direction_with_nothing_due_is_still_told_apart_by_its_direction() -> (
-    None
-):
-    # Given a tram stop whose inbound direction has nothing due, so the feed knows
-    # neither its stop name nor where it is heading
+def test_a_tram_stop_shows_its_three_soonest_trams_whichever_way_they_go() -> None:
+    # Given a tram stop with trams due both ways
     document = fixture("normal")
-    document["trams"][1].update(stop=None, towards=None, arrivals=[])
 
     # When the screen is rendered
     text = screen_text(render(document))
 
-    # Then that card is named by its direction
-    assert "Tram stop to Inbound" in text
+    # Then one card, titled with the stop alone, shows the three soonest trams with
+    # where each is heading, and no later ones
+    card = text[text.index("Placeholder Halt") : text.index("AA Alder Park Station")]
+    assert "Inbound" not in card and "Outbound" not in card
+    position = 0
+    for item in ["Due", "Eastfield", "9 min", "Westwood", "11 min", "Eastfield"]:
+        found = card.find(item, position)
+        assert found >= 0, f"{item!r} missing after {card[position:position + 80]!r}"
+        position = found + len(item)
+    assert "19 min" not in card
+
+
+def test_a_rail_directions_label_is_shown_as_written() -> None:
+    # Given a direction whose label already says where it goes
+    document = fixture("normal")
+    document["rail"][0]["directions"][0]["label"] = "to Northgate"
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the card's title says it once, as written
+    assert "to Northgate" in text
+    assert "to to" not in text
+
+
+def test_the_weather_is_split_into_today_and_upcoming() -> None:
+    # Given a forecast for today (Friday) and the following days
+    document = fixture("normal")
+    today, tomorrow = document["weather"]["days"][:2]
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then Today carries today's high, low and rain chance, then the coming hours,
+    # and Upcoming lists the following days without today
+    today_section = text[text.index("Today") : text.index("Upcoming")]
+    upcoming = text[text.index("Upcoming") :]
+    assert f"{today['high_c']}° / {today['low_c']}°" in today_section
+    assert f"{today['rain_pct']}%" in today_section
+    assert today_section.index("°") < today_section.index("18:00")
+    assert "Sat" in upcoming
+    assert f"{tomorrow['high_c']}° / {tomorrow['low_c']}°" in upcoming
+    assert "Fri " not in upcoming

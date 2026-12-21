@@ -282,7 +282,8 @@ plugin's own README for that).
 
 1. Connect the Kindle to Terminus with the [TRMNL KOReader plugin](https://github.com/usetrmnl/trmnl-koreader):
    - In Terminus, add the Kindle under **Devices** with its MAC address (KOReader shows it under **Menu → Network →
-     Info**), as model `amazon_kindle_paperwhite_7th_gen`, and give it a label. Copy its API key.
+     Info**), as model `amazon_kindle_paperwhite_7th_gen`, and give it a label. Copy its API key. Provision later
+     moves it to a landscape model of its own.
    - Put the key in the plugin's `trmnl.koplugin/apikey.txt`, copy the `trmnl.koplugin` folder to
      `/koreader/plugins/` on the Kindle over USB, and restart KOReader.
    - In **Tools → TRMNL Display → Configure TRMNL**, set **Base URL** to your `API_URI`, for example
@@ -297,8 +298,10 @@ plugin's own README for that).
    docker compose run --rm dashboard-feed provision
    ```
 
-   It creates the "dashboard" extension, which fetches the feed every minute and renders the screen, then waits up to
-   2 minutes for its first render. Then it puts that screen in a "Home" playlist, assigns Home to the Kindle, and sets
+   It creates a `pi_trmnl_kindle_landscape` model, a copy of the Kindle's that lays the page out sideways, and moves
+   the Kindle to it. Hold the Kindle in landscape to read the screen. Then it creates the "dashboard" extension, which
+   fetches the feed every minute and renders the screen for that model, and waits up to 2 minutes for its first
+   render. Then it puts that screen in a "Home" playlist, assigns Home to the Kindle, and sets
    the Kindle's sleep window and refresh rate from `schedule`. It is safe to run again: it updates what is there and
    creates nothing twice. Run it again after changing `schedule` or updating the feed image, which carries the
    screen's template. It stops with one line naming the problem if Terminus can't be reached, refuses the login, or
@@ -313,7 +316,7 @@ plugin's own README for that).
    minute the render finished. Within a minute or two the Kindle shows the dashboard.
 
 The screen's fonts, British Rail Light and Dark (Rail Alphabet look-alikes) and Railway (a Johnston look-alike), are
-served to Terminus by the feed at `/fonts/`. Their sources and licences are in
+served to Terminus by the feed at `/fonts/`, through the stylesheet `/fonts/screen.css`. Their sources and licences are in
 `dashboard-feed/src/dashboard_feed/fonts/NOTICE.md`, and ADR 0003 explains the choice.
 
 ## Update
@@ -416,7 +419,7 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
   stack), the `email` and `password` you log in to Terminus with, and `device`, the Kindle's label in Terminus. Setup
   keeps the block as it finds it, and refuses to run if a field is wrong.
 
-The screen holds 8 cards and 5 bus stops. Each rail direction is one card and each tram stop is two. The feed refuses
+The screen holds 8 cards and 5 bus stops. Each rail direction is one card and each tram stop is one. The feed refuses
 to start, and setup stops offering, anything past that.
 
 A bad field makes the container exit with a message that names it, and Docker keeps restarting it until the file is

@@ -36,11 +36,29 @@ class FakeTerminus:
 
     def __init__(self, password: str = "test-terminus-password") -> None:
         self.password = password
-        self.models = [{"id": 5, "name": "amazon_kindle_paperwhite_7th_gen"}]
+        self.models: list[dict[str, Any]] = [
+            {
+                "id": 5,
+                "name": "amazon_kindle_paperwhite_7th_gen",
+                "label": "Amazon Kindle Paperwhite (7th Gen)",
+                "mime_type": "image/png",
+                "bit_depth": 4,
+                "colors": 16,
+                "offset_x": 0,
+                "offset_y": 0,
+                "css": {"classes": {"device": "screen--kindle"}},
+                "default_palette_id": 3,
+                "width": 1072,
+                "height": 1448,
+                "rotation": 0,
+                "scale_factor": 1.5,
+            }
+        ]
         self.devices: list[dict[str, Any]] = [
             {
                 "id": 1,
                 "label": "Test Kindle",
+                "model_id": 5,
                 "playlist_id": None,
                 "refresh_rate": 900,
                 "sleep_start_at": None,
@@ -49,6 +67,7 @@ class FakeTerminus:
             {
                 "id": 2,
                 "label": "Other Device",
+                "model_id": 5,
                 "playlist_id": None,
                 "refresh_rate": 900,
                 "sleep_start_at": None,
@@ -110,7 +129,11 @@ class FakeTerminus:
             exchanges.append(exchange)
             self.created += 1
             return httpx.Response(201, json={"data": exchange})
-        if method == "POST" and len(parts) == 1 and kind in ("extensions", "playlists"):
+        if (
+            method == "POST"
+            and len(parts) == 1
+            and kind in ("extensions", "playlists", "models")
+        ):
             record = {"id": next(self._ids), **body[kind[:-1]]}
             if kind == "extensions":
                 record["model_ids"] = body.get("model_ids", [])
@@ -140,18 +163,25 @@ class FakeTerminus:
         return httpx.Response(404)
 
     def _maybe_render(self) -> None:
-        """The extension's first scheduled run finishes after a little while."""
+        """The extension's first scheduled run finishes after a little while, making
+        one screen for each of its models."""
         if not self.extensions or not self.renders:
             return
         self._listings_since_extension += 1
+        if self._listings_since_extension < 2:
+            return
         for extension in self.extensions:
             name = f"extension-{extension['name']}"
-            if self._listings_since_extension >= 2 and all(
-                s["name"] != name for s in self.screens
-            ):
-                self.screens.append(
-                    {"id": next(self._ids), "name": name, "model_id": 5}
-                )
+            for model_id in extension["model_ids"]:
+                if all(
+                    (s["name"], s["model_id"]) != (name, model_id) for s in self.screens
+                ):
+                    self.screens.append(
+                        {"id": next(self._ids), "name": name, "model_id": model_id}
+                    )
+
+    def model(self, name: str = "pi_trmnl_kindle_landscape") -> dict[str, Any]:
+        return next(m for m in self.models if m["name"] == name)
 
     def device(self, label: str = "Test Kindle") -> dict[str, Any]:
         return next(d for d in self.devices if d["label"] == label)
@@ -258,14 +288,15 @@ def test_provision_sets_up_an_empty_terminus_to_show_the_dashboard_on_the_kindle
     exit_code = run_provision(VALID_CONFIG + TERMINUS_BLOCK, terminus)
 
     # Then an every-minute extension renders the packaged template for the Kindle
-    # alone, fetching the feed
+    # alone, in its landscape model, fetching the feed
     assert exit_code == 0
+    landscape = terminus.model()
     [extension] = terminus.extensions
     assert extension["name"] == "dashboard"
     assert extension["kind"] == "poll"
     assert (extension["unit"], extension["interval"]) == ("minute", 1)
     assert extension["template"] == TEMPLATE.read_text(encoding="utf-8")
-    assert extension["model_ids"] == [5]
+    assert extension["model_ids"] == [landscape["id"]]
     assert extension["device_ids"] == [terminus.device()["id"]]
     assert [x["template"] for x in terminus.exchanges[extension["id"]]] == [FEED_URL]
     # and the Home playlist holds the screen it renders into
@@ -274,13 +305,16 @@ def test_provision_sets_up_an_empty_terminus_to_show_the_dashboard_on_the_kindle
     [home] = terminus.playlists
     assert home["name"] == "Home"
     assert home["items"] == [{"screen_id": screen["id"]}]
-    # and the Kindle shows Home, sleeping and refreshing as config.yml says
+    # and the Kindle shows Home in the landscape model, sleeping and refreshing as
+    # config.yml says
     kindle = terminus.device()
     assert kindle["playlist_id"] == home["id"]
+    assert kindle["model_id"] == landscape["id"]
     assert (kindle["sleep_start_at"], kindle["sleep_stop_at"]) == ("00:30", "06:30")
     assert kindle["refresh_rate"] == 60
     # and no other device was touched
     assert terminus.device("Other Device")["playlist_id"] is None
+    assert terminus.device("Other Device")["model_id"] == 5
 
 
 def test_provision_run_again_brings_everything_up_to_date_and_creates_nothing(
@@ -304,13 +338,83 @@ def test_provision_run_again_brings_everything_up_to_date_and_creates_nothing(
     assert terminus.created == created_before
     assert terminus.extensions == [extension]
     assert extension["template"] == TEMPLATE.read_text(encoding="utf-8")
-    assert extension["model_ids"] == [5]
+    assert extension["model_ids"] == [terminus.model()["id"]]
     assert extension["device_ids"] == [terminus.device()["id"]]
     assert len(terminus.exchanges[extension["id"]]) == 1
     [screen] = terminus.screens
     assert terminus.playlists == [home]
     assert home["items"] == [{"screen_id": screen["id"]}]
     assert terminus.device()["playlist_id"] == home["id"]
+
+
+LANDSCAPE = {
+    "name": "pi_trmnl_kindle_landscape",
+    "width": 1072,
+    "height": 1448,
+    "rotation": 90,
+    "scale_factor": 1.0,
+}
+
+
+def test_provision_gives_the_kindle_a_landscape_model_copied_from_its_own(
+    run_provision: RunProvision,
+) -> None:
+    # Given a Terminus whose only Kindle model is the stock portrait one
+    terminus = FakeTerminus()
+    stock = copy.deepcopy(terminus.model("amazon_kindle_paperwhite_7th_gen"))
+
+    # When provision runs
+    exit_code = run_provision(VALID_CONFIG + TERMINUS_BLOCK, terminus)
+
+    # Then a landscape model is made with the stock model's panel, colours and css,
+    # sized and turned so the page is laid out sideways on the Kindle's panel
+    assert exit_code == 0
+    landscape = terminus.model()
+    assert {key: landscape[key] for key in LANDSCAPE} == LANDSCAPE
+    for key in ("mime_type", "bit_depth", "colors", "offset_x", "offset_y", "css"):
+        assert landscape[key] == stock[key], key
+    assert landscape["default_palette_id"] == stock["default_palette_id"]
+    # and the stock model is left as it was
+    assert terminus.model("amazon_kindle_paperwhite_7th_gen") == stock
+
+
+def test_provision_puts_a_landscape_model_changed_by_hand_back(
+    run_provision: RunProvision,
+) -> None:
+    # Given a provisioned Terminus whose landscape model was since turned upright
+    terminus = FakeTerminus()
+    assert run_provision(VALID_CONFIG + TERMINUS_BLOCK, terminus) == 0
+    terminus.model().update(rotation=0, width=1448, height=1072)
+    models_before = len(terminus.models)
+
+    # When provision runs again
+    exit_code = run_provision(VALID_CONFIG + TERMINUS_BLOCK, terminus)
+
+    # Then the same model is put back, and no second one made
+    assert exit_code == 0
+    assert len(terminus.models) == models_before
+    landscape = terminus.model()
+    assert {key: landscape[key] for key in LANDSCAPE} == LANDSCAPE
+
+
+def test_home_shows_the_landscape_screen_not_an_older_portrait_one(
+    run_provision: RunProvision,
+) -> None:
+    # Given a Terminus still holding the dashboard screen rendered for the stock
+    # portrait model
+    terminus = FakeTerminus()
+    portrait = {"id": 7, "name": "extension-dashboard", "model_id": 5}
+    terminus.screens.append(portrait)
+
+    # When provision runs
+    exit_code = run_provision(VALID_CONFIG + TERMINUS_BLOCK, terminus)
+
+    # Then Home holds the screen rendered for the landscape model
+    assert exit_code == 0
+    [screen] = [s for s in terminus.screens if s is not portrait]
+    assert screen["model_id"] == terminus.model()["id"]
+    [home] = terminus.playlists
+    assert home["items"] == [{"screen_id": screen["id"]}]
 
 
 def test_a_changed_sleep_window_changes_only_the_kindles_sleep_settings(

@@ -81,23 +81,59 @@ def test_nothing_but_the_screen_fonts_is_served_from_the_fonts_folder(
     assert response.status_code == 404
 
 
+FEED = "http://dashboard-feed:8080"
+STYLESHEET = re.compile(
+    r'<link rel="stylesheet" href="http://dashboard-feed:8080(/fonts/[^"]+)">'
+)
 FONT_URL = re.compile(r'url\("http://dashboard-feed:8080(/fonts/[^"]+)"\)')
+TEMPLATE = files("dashboard_feed") / "templates" / "dashboard.liquid"
+SANITIZER_KEEPS = (
+    Path(__file__).parent / "fixtures" / "terminus" / "sanitize-css-properties.txt"
+)
 
 
 def test_every_font_the_template_loads_is_one_the_feed_serves() -> None:
     # Given the screen template as it ships in the image
-    template = (files("dashboard_feed") / "templates" / "dashboard.liquid").read_text(
-        encoding="utf-8"
-    )
+    template = TEMPLATE.read_text(encoding="utf-8")
 
-    # When its @font-face rules are read
-    paths = set(FONT_URL.findall(template))
-
-    # Then they load the rail font's two weights and Railway, each from the feed
-    assert {path.rsplit("/", 1)[1] for path in paths} == {
-        "britrln_.ttf",
-        "britrdn_.ttf",
-        "Railway.otf",
-    }
+    # When the stylesheet it links is fetched from the feed, and its @font-face rules read
+    [stylesheet] = STYLESHEET.findall(template)
     with feed_over_http() as client:
+        css = client.get(stylesheet)
+        paths = set(FONT_URL.findall(css.text))
+
+        # Then the stylesheet is CSS any page may load, and its fonts are the rail
+        # font's two weights and Railway, each served by the feed
+        assert css.status_code == 200
+        assert css.headers["Content-Type"].startswith("text/css")
+        assert css.headers["Access-Control-Allow-Origin"] == "*"
+        assert {path.rsplit("/", 1)[1] for path in paths} == {
+            "britrln_.ttf",
+            "britrdn_.ttf",
+            "Railway.otf",
+        }
         assert all(client.get(path).status_code == 200 for path in paths)
+
+
+def test_the_templates_inline_css_survives_terminuss_sanitizer() -> None:
+    # Given the CSS properties Terminus's HTML sanitizer keeps
+    keeps = {
+        line.strip()
+        for line in SANITIZER_KEEPS.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.startswith("#")
+    }
+
+    # When the template's inline <style> declarations are read
+    template = TEMPLATE.read_text(encoding="utf-8")
+    [style] = re.findall(r"<style>(.*?)</style>", template, flags=re.DOTALL)
+    declarations = re.findall(r"\{([^{}]*)\}", style)
+    properties = {
+        part.split(":", 1)[0].strip()
+        for block in declarations
+        for part in block.split(";")
+        if ":" in part
+    }
+
+    # Then every property is one the sanitizer keeps, so Terminus renders what CI does
+    assert properties
+    assert properties - keeps == set()

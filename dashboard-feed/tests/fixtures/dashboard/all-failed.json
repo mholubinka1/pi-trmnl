@@ -85,17 +85,6 @@
     {
       "naptan_id": "940GZZPLACEH",
       "stop": null,
-      "direction": "outbound",
-      "towards": null,
-      "status": "unavailable",
-      "fetched_at": "2026-12-11T17:05:02+00:00",
-      "arrivals": []
-    },
-    {
-      "naptan_id": "940GZZPLACEH",
-      "stop": null,
-      "direction": "inbound",
-      "towards": null,
       "status": "unavailable",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "arrivals": []

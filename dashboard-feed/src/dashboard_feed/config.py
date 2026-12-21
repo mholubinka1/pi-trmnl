@@ -123,7 +123,7 @@ class Schedule(_Strict):
 
 MAX_BUS_STOPS = 5  # the buses card holds this many rows; tram stops are cards
 MAX_CARDS = 8  # the screen holds this many cards
-TRAM_CARDS = 2  # a tram stop always renders outbound and inbound
+TRAM_CARDS = 1  # a tram stop is one card, both directions merged
 
 
 def cards(directions: int, tram_stops: int) -> int:
