@@ -258,20 +258,33 @@ def test_provision_never_logs_the_terminus_password(
     assert "test-terminus-password" not in caplog.text
 
 
-def test_provision_refuses_a_terminus_url_without_a_scheme(
-    run_provision: RunProvision, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param("terminus.test:2300", id="no scheme"),
+        pytest.param("http://", id="no host"),
+        pytest.param("http://terminus.test:not-a-port", id="bad port"),
+        pytest.param("ftp://terminus.test:2300", id="not http"),
+        pytest.param("http://[::1", id="broken IPv6 host"),
+        pytest.param("http://me:secret@terminus.test:2300", id="credentials"),
+    ],
+)
+def test_provision_refuses_a_malformed_terminus_url(
+    run_provision: RunProvision, caplog: pytest.LogCaptureFixture, url: str
 ) -> None:
-    # Given a terminus url written as a bare host and port
-    config = VALID_CONFIG + TERMINUS_BLOCK.replace(
-        "http://terminus.test:2300", "terminus.test:2300"
-    )
+    # Given a terminus url that is not a complete http(s) address
+    config = VALID_CONFIG + TERMINUS_BLOCK.replace("http://terminus.test:2300", url)
 
     # When provision runs
     exit_code = run_provision(config)
 
-    # Then it exits non-zero naming the field
+    # Then it exits non-zero naming the field, in its own words, never echoing the
+    # url's password
     assert exit_code == 1
-    assert "terminus.url" in caplog.text
+    assert (
+        "terminus.url: Value error, must be an http:// or https:// URL" in caplog.text
+    )
+    assert "secret" not in caplog.text
 
 
 TEMPLATE = files("dashboard_feed") / "templates" / "dashboard.liquid"

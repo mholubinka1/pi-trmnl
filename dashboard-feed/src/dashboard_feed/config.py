@@ -7,6 +7,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Annotated, Self
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
@@ -190,8 +191,21 @@ class Terminus(_Strict):
     @field_validator("url")
     @classmethod
     def _http_url(cls, value: str) -> str:
-        if not value.startswith(("http://", "https://")):
-            raise ValueError("must be an http:// or https:// URL")
+        problem = ValueError(
+            "must be an http:// or https:// URL with a host and no user or password"
+        )
+        try:
+            parts = urlsplit(value)
+            _ = parts.port  # a port that is not a number raises
+        except ValueError:
+            raise problem from None
+        if (
+            parts.scheme not in ("http", "https")
+            or not parts.hostname
+            or parts.username is not None
+            or parts.password is not None
+        ):
+            raise problem
         return value
 
 

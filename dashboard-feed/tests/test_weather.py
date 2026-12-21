@@ -322,6 +322,25 @@ def test_a_stale_forecast_leaves_out_the_hours_and_the_rain_stop_already_past() 
     assert weather["rain_stops_at"] is None
 
 
+def test_a_forecast_kept_past_midnight_starts_its_days_with_today() -> None:
+    # Given a forecast fetched on the 14th at 08:00, and Open-Meteo failing every
+    # fetch after it
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        fetched_days = [day["date"] for day in get()["weather"]["days"]]
+        upstream.weather = fails
+
+        # When Terminus GETs /dashboard.json just after midnight
+        clock.moment = datetime.datetime(2026, 12, 15, 0, 5, tzinfo=LONDON)
+        weather = get()["weather"]
+
+    # Then the 14th is left out, so the first day is today and the screen's Today
+    # and Upcoming hold no day that has passed
+    assert fetched_days[0] == "2026-12-14"
+    assert [day["date"] for day in weather["days"]] == fetched_days[1:]
+
+
 def test_open_meteo_is_told_the_home_location_to_two_decimals_only() -> None:
     # Given postcodes.io placing the postcode at 52.345678, -1.234567
     upstream = Upstream()

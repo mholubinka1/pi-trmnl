@@ -202,6 +202,7 @@ def render_weather(
 ) -> dict[str, Any]:
     """The weather in the schema's shape; None forecast renders it unavailable;
     stale marks a forecast the latest fetch failed to replace."""
+    today = now.date().isoformat()
     upcoming = (
         [hour for hour in forecast["hours"] if _later(hour["time"], now)]
         if forecast
@@ -228,7 +229,12 @@ def render_weather(
         "fetched_at": fetched_at.isoformat() if fetched_at else None,
         "stale": stale,
         "current": forecast["current"] if forecast else None,
-        "days": forecast["days"] if forecast else [],
+        # A forecast kept past midnight, or kept stale, still lists days now past.
+        "days": (
+            [day for day in forecast["days"] if day["date"] >= today]
+            if forecast
+            else []
+        ),
         "hours": [
             {
                 **{k: v for k, v in hour.items() if k != "wet"},

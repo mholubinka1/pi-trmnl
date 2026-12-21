@@ -67,7 +67,7 @@
           "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
         },
         "days": {
-          "description": "One per configured day, starting with the day of the fetch: today unless stale. Temperatures are whole degrees Celsius.",
+          "description": "One per configured day, starting with today: days already past are left out, so a forecast kept past midnight or kept stale has fewer. Temperatures are whole degrees Celsius.",
           "type": "array",
           "items": {
             "type": "object",
