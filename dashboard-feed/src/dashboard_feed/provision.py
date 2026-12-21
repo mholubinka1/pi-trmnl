@@ -3,7 +3,7 @@
 import datetime
 import logging
 from collections.abc import Callable
-from typing import Any, cast
+from typing import Any, Self, cast
 
 import httpx
 
@@ -49,11 +49,16 @@ def _field(response: httpx.Response, name: str) -> Any:
 class _Terminus:
     """The few Terminus API calls provision makes, logged in."""
 
-    def __init__(self, client: httpx.Client, email: str, password: str) -> None:
-        login = client.post("/login", json={"login": email, "password": password})
-        login.raise_for_status()
+    def __init__(self, client: httpx.Client, token: str) -> None:
         self._client = client
-        self._auth = {"Authorization": _field(login, "access_token")}
+        self._auth = {"Authorization": token}
+
+    @classmethod
+    def login(cls, client: httpx.Client, email: str, password: str) -> Self:
+        """Log in to Terminus; return the API, carrying the access token."""
+        answer = client.post("/login", json={"login": email, "password": password})
+        answer.raise_for_status()
+        return cls(client, _field(answer, "access_token"))
 
     def _call(self, method: str, path: str, body: Any = None) -> Any:
         response = self._client.request(
@@ -127,7 +132,7 @@ def _provision(
 ) -> int:
     """Bring Terminus up to date to show the dashboard on the Kindle, creating what
     is missing; return the exit code."""
-    terminus = _Terminus(client, login.email, login.password.get_secret_value())
+    terminus = _Terminus.login(client, login.email, login.password.get_secret_value())
     stock = next((m for m in terminus.list("models") if m["name"] == MODEL), None)
     device = next(
         (d for d in terminus.list("devices") if d["label"] == login.device), None

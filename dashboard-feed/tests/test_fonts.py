@@ -2,6 +2,7 @@
 
 import re
 import socket
+import struct
 import threading
 import time
 from collections.abc import Iterator
@@ -173,6 +174,10 @@ def test_a_settle_request_the_screen_cancels_leaves_no_error(
         # When the screen cancels its settle request once its fonts are drawn
         with socket.create_connection((host, port)) as connection:
             connection.sendall(b"GET /fonts/settle HTTP/1.1\r\nHost: feed\r\n\r\n")
+            # Closing with linger 0 resets the connection, as a cancelled fetch does
+            connection.setsockopt(
+                socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+            )
         time.sleep(0.6)
 
         # Then the feed carries on answering, and reports no error
