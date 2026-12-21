@@ -98,11 +98,11 @@
     {% for hour in source_1.weather.hours %}
     <div class="hour"><span class="b t">{{ hour.time | slice: 11, 5 }}</span><span class="deg">{{ hour.temp_c }}&deg;</span><span class="pct">{% if hour.rain_pct != nil %}{{ hour.rain_pct }}%{% endif %}</span><span class="nw">{{ hour.conditions }}</span></div>
     {% endfor %}
-    <div class="title"><span class="b">Upcoming</span></div>
+    {% if source_1.weather.days.size > 1 %}<div class="title"><span class="b">Upcoming</span></div>
     {% for day in source_1.weather.days offset: 1 %}
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
       <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
-    {% endfor %}
+    {% endfor %}{% endif %}
     <div class="updated">Updated {{ source_1.generated_at | slice: 11, 8 }}</div>
   </div>
 </div>

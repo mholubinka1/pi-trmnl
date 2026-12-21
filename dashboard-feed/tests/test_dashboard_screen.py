@@ -235,6 +235,22 @@ def test_a_tram_stop_shows_its_three_soonest_trams_whichever_way_they_go() -> No
     assert "19 min" not in card
 
 
+@pytest.mark.parametrize(
+    "days",
+    [pytest.param(1, id="today only"), pytest.param(0, id="no forecast")],
+)
+def test_upcoming_is_left_out_when_there_are_no_later_days(days: int) -> None:
+    # Given a forecast with no days after today
+    document = fixture("normal")
+    document["weather"]["days"] = document["weather"]["days"][:days]
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then there is no empty Upcoming heading
+    assert "Upcoming" not in text
+
+
 def test_a_rail_directions_label_is_shown_as_written() -> None:
     # Given a direction whose label already says where it goes
     document = fixture("normal")

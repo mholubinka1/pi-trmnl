@@ -112,6 +112,6 @@ From the #15 spike (see the spec's Spike findings for the full call list):
 - [x] Given a direction labelled "to London Victoria", when the screen renders, then its title reads "to London Victoria" once.
 - [x] Given a forecast, when the screen renders, then a Today section shows today's high, low and rain chance above the hourly rows, and an Upcoming section shows the following days without today.
 - [x] Given the deployed Terminus, when it renders the template from the live feed, then there is no Liquid error and the screen matches CI's render of the same JSON, fonts included, with nothing overflowing.
-- [ ] Given a deploy on the Pi, when I run provision and then smoke-check.sh, then /health answers, the screen updated within 2 minutes, and the Kindle shows the live screen.
+- [x] Given a deploy on the Pi, when I run provision and then smoke-check.sh, then /health answers, the screen updated within 2 minutes, and the Kindle shows the live screen.
 
 ---
