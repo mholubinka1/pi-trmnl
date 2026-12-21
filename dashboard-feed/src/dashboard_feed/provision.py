@@ -29,6 +29,23 @@ SCREEN_POLL_SECONDS = 10
 SCREEN_POLLS = 12  # about two minutes for the extension's first run
 
 
+class _UnexpectedAnswer(Exception):
+    """Terminus, or something in front of it, answered a call with a body that is
+    not the JSON Terminus gives."""
+
+    def __init__(self, response: httpx.Response) -> None:
+        super().__init__(response.request.method, response.request.url.path)
+        self.request = response.request
+
+
+def _field(response: httpx.Response, name: str) -> Any:
+    """A field of a JSON answer; _UnexpectedAnswer when the body has none."""
+    try:
+        return response.json()[name]
+    except (ValueError, KeyError, TypeError) as error:
+        raise _UnexpectedAnswer(response) from error
+
+
 class _Terminus:
     """The few Terminus API calls provision makes, logged in."""
 
@@ -36,14 +53,14 @@ class _Terminus:
         login = client.post("/login", json={"login": email, "password": password})
         login.raise_for_status()
         self._client = client
-        self._auth = {"Authorization": login.json()["access_token"]}
+        self._auth = {"Authorization": _field(login, "access_token")}
 
     def _call(self, method: str, path: str, body: Any = None) -> Any:
         response = self._client.request(
             method, f"/api/{path}", json=body, headers=self._auth
         )
         response.raise_for_status()
-        return response.json()["data"]
+        return _field(response, "data")
 
     def list(self, kind: str) -> list[dict[str, Any]]:
         """Every record of a kind."""
@@ -203,4 +220,11 @@ def provision(
                 request.url.path,
                 status,
             )
+    except _UnexpectedAnswer as error:
+        logger.critical(
+            "Terminus answered %s %s with something unexpected: is it Terminus at %s?",
+            error.request.method,
+            error.request.url.path,
+            login.url,
+        )
     return 1

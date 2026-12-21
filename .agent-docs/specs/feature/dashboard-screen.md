@@ -102,7 +102,9 @@ Until the calendar lands, the calendar strip shows weather only.
 - **Weather**: the sidebar has a "Today" heading carrying `days[0]`'s high, low and rain chance, then the hourly
   rows, and an "Upcoming" heading with `days[1:]`.
 - **Smoke check**: `scripts/smoke-check.sh`, run on the Pi. It runs `curl` against `/health` through
-  `docker compose exec`, and checks the screen's updated time through the Terminus API.
+  `docker compose exec`. It reads the updated time of the landscape model's screen straight from Terminus's database
+  with `psql`, so it needs no Terminus login. If a Terminus upgrade renames the `screen` or `model` table, it fails
+  with a psql error.
 
 ## Testing Decisions
 

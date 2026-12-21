@@ -530,3 +530,32 @@ def test_provision_says_which_call_terminus_failed(
     assert exit_code == 1
     assert "GET /api/models with 500" in caplog.text
     assert "internal detail" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("<html>proxy login</html>", id="not JSON"),
+        pytest.param('{"items": []}', id="no data"),
+    ],
+)
+def test_provision_says_when_terminus_answers_something_unexpected(
+    run_provision: RunProvision, caplog: pytest.LogCaptureFixture, body: str
+) -> None:
+    # Given something in front of Terminus that answers the device models call with
+    # a page that is not Terminus's
+    terminus = FakeTerminus()
+
+    def odd_models(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/models":
+            return httpx.Response(200, text=body)
+        return terminus(request)
+
+    # When provision runs
+    exit_code = run_provision(VALID_CONFIG + TERMINUS_BLOCK, odd_models)
+
+    # Then it exits non-zero in one line naming the call, not with a traceback
+    assert exit_code == 1
+    assert "GET /api/models" in caplog.text
+    assert "unexpected" in caplog.text
+    assert "proxy login" not in caplog.text
