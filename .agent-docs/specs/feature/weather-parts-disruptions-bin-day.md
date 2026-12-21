@@ -215,6 +215,9 @@ Delivered as five slices, one PR each, cheapest first.
 - TfL's line status for National Rail covers only whole train companies, and it showed "Good Service" across
   Christmas closures. That is why slice 4 exists.
 - The Knowledgebase Incidents response format (XML) and its fields were not confirmed against a live answer. Slice 4
-  starts by fetching one with the owner's new key and trimming it into a fixture.
+  starts by fetching one with the owner's new key and trimming it into a fixture. The endpoint and header come from
+  the subscription's API specification on Rail Data Marketplace. #76 records the research from 2026-12-21.
+- Today's image refuses an unknown `rail.kb_api_key`, and today's Setup drops it. Slice 4 makes the config accept the
+  key and Setup keep it. The owner adds the key on the Pi only after slice 4 is deployed.
 - The Today heading still shows `days[0]`. Between 00:00 and 06:00 that is the new calendar day, while the Overnight
   row belongs to the previous one. This is accepted.

@@ -112,8 +112,30 @@ next 14 days. It learns each station's TfL stop and lines once.
 - **Before building:** the owner subscribes on Rail Data Marketplace. The first step fetches one live answer to
   trim, anonymised, into a fixture.
 
+### Research (2026-12-21)
+
+- **The product.** Rail Data Marketplace lists it as "Knowledgebase Incidents data feed", by Rail Delivery Group, an
+  open API. The real-time STOMP incidents feed is not on Rail Data Marketplace, and is out of scope anyway. The feed
+  is specified in RSPS5050, the National Rail Enquiries Knowledgebase Data Feeds Specification, on ASSIST. National
+  Rail suggests polling every 5 minutes. The 15 minutes chosen here is within that.
+- **Endpoint and header.** Neither is documented publicly. Take both from the subscription's API specification on
+  Rail Data Marketplace. The header is expected to be `x-apikey`, as for the Live Departure Board.
+- **The fixture.** The owner fetches one live answer with the key read by `read -s`, so the key never passes through
+  the agent, and saves it to the scratchpad. The agent confirms the format (XML expected), then trims it and replaces
+  the names.
+- **The running image refuses the key.** `Rail` in `config.py` forbids unknown fields, so a `rail.kb_api_key` added
+  to the Pi's config before this slice ships stops the feed from starting. Setup copies only `tfl.app_key` and
+  `rail.api_key` (`setup/_keys.py`), so a rewrite would drop it. Rollout order: merge, deploy the image, then add the
+  key on the Pi.
+- **An alternative to check.** Rail Data Marketplace also offers a National Rail Disruptions API, which appears to be
+  organised by station. If its product page confirms that, raise it before building: it could replace matching
+  station names in free text, and ADR 0004 would need revisiting.
+
 ### Acceptance criteria
 
+- [ ] Given a `config.yml` with `rail.kb_api_key`, when the feed starts, then the config loads.
+- [ ] Given a `config.yml` with `rail.kb_api_key`, when Setup rewrites it, then the key is kept.
+- [ ] Given the README and `config.yml.template`, when the owner reads them, then `rail.kb_api_key` is documented as optional.
 - [ ] Given no `rail.kb_api_key`, when the dashboard is requested, then no Knowledgebase call is made and National Rail cards show no status.
 - [ ] Given an unplanned incident valid now that names Fernhill, when the dashboard is requested, then Fernhill's title shows "Disruption".
 - [ ] Given a planned incident valid now that names Fernhill, when the dashboard is requested, then Fernhill's title shows "Engineering works".
