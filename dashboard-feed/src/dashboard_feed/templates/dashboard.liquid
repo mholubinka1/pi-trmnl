@@ -39,15 +39,16 @@
   #dash .bus .arr { flex: 1; display: flex; align-items: center; gap: 8px; }
   #dash .bus .arr .gap { margin-right: 10px; }
   #dash .badge { border: 2px solid #000; padding: 0 6px; font-weight: 700; font-size: 18px; }
+  #dash .right .title ~ .title { border-top: 2px solid #000; }
   #dash .right { position: absolute; left: 976px; top: 108px; width: 456px; height: 948px; border: 2px solid #000;
     overflow: hidden; }
-  #dash .day { display: flex; align-items: center; gap: 10px; height: 80px; padding: 0 10px; border-bottom: 1px solid #888; }
+  #dash .day { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-bottom: 1px solid #888; }
   #dash .day .name { width: 70px; font-weight: 700; }
   #dash .day .hl { flex: 1; }
-  #dash .hour { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-bottom: 1px solid #888; font-size: 20px; }
-  #dash .hour .t { flex: none; width: 70px; }
-  #dash .hour .deg { flex: none; width: 50px; }
-  #dash .hour .pct { flex: none; width: 60px; }
+  #dash .part { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-bottom: 1px solid #888; font-size: 20px; }
+  #dash .part .t { flex: none; width: 110px; }
+  #dash .part .deg { flex: none; width: 50px; }
+  #dash .part .pct { flex: none; width: 60px; }
   #dash .updated { position: absolute; left: 10px; bottom: 8px; font-size: 18px; color: #444; }
 </style>
 <div id="dash" class="dash">
@@ -95,8 +96,8 @@
     <div class="title"><span class="b">Today</span>{% if source_1.weather.days.size > 0 %}{% assign today = source_1.weather.days[0] %}<span class="to nw">{{ today.high_c }}&deg; / {{ today.low_c }}&deg;{% if today.rain_pct != nil %} &middot; {{ today.rain_pct }}%{% endif %}</span>{% endif %}</div>
     {% if source_1.weather.status == "unavailable" %}<div class="day"><span class="b">Weather unavailable</span></div>{% endif %}
     {% if source_1.weather.stale %}<div class="day"><span class="inv b">STALE &middot; {{ source_1.weather.fetched_at | slice: 11, 5 }}</span></div>{% endif %}
-    {% for hour in source_1.weather.hours %}
-    <div class="hour"><span class="b t">{{ hour.time | slice: 11, 5 }}</span><span class="deg">{{ hour.temp_c }}&deg;</span><span class="pct">{% if hour.rain_pct != nil %}{{ hour.rain_pct }}%{% endif %}</span><span class="nw">{{ hour.conditions }}</span></div>
+    {% for part in source_1.weather.parts %}
+    <div class="part"><span class="b t">{{ part.name }}</span><span class="deg">{{ part.high_c }}&deg;</span><span class="pct">{% if part.rain_pct != nil %}{{ part.rain_pct }}%{% endif %}</span><span class="nw">{{ part.conditions }}</span></div>
     {% endfor %}
     {% if source_1.weather.days.size > 1 %}<div class="title"><span class="b">Upcoming</span></div>
     {% for day in source_1.weather.days offset: 1 %}

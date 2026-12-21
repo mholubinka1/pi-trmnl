@@ -9,7 +9,7 @@ from conftest import DASHBOARD_FIXTURES as FIXTURES
 from conftest import fixture
 from PIL import Image
 from playwright.sync_api import Page, Route, sync_playwright
-from screen import main, render, shoot
+from screen import main, open_screen, render, shoot
 
 from dashboard_feed.feed import FONTS
 
@@ -46,6 +46,31 @@ def test_the_fullest_screen_the_config_allows_does_not_overflow(
 
     # Then every board fits its place; long names are ellipsised, as the layout allows
     assert overflowing == []
+
+
+# The innermost element holding exactly the text, so not a box that holds only it.
+_HEADING_RULE = """heading => {
+  const box = [...document.querySelectorAll('#dash *')]
+    .filter(e => e.textContent.trim() === heading).pop().parentElement;
+  const style = getComputedStyle(box);
+  return style.borderTopWidth + ' ' + style.borderTopStyle + ' ' + style.borderTopColor;
+}"""
+
+_ROW_TOP = """name => [...document.querySelectorAll('#dash *')]
+  .filter(e => e.textContent.trim() === name).pop().getBoundingClientRect().top"""
+
+
+def test_upcoming_has_a_rule_above_it_and_shorter_rows() -> None:
+    # Given a forecast for today and the following days
+    with open_screen(render(fixture("normal"))) as page:
+        # When the screen is rendered in the browser
+        rule = page.evaluate(_HEADING_RULE, "Upcoming")
+        pitch = page.evaluate(_ROW_TOP, "Sun") - page.evaluate(_ROW_TOP, "Sat")
+
+    # Then the Upcoming heading has a black 2px rule above it, like the column's
+    # edge above Today, and each following day takes half the height it did
+    assert rule == "2px solid rgb(0, 0, 0)"
+    assert pitch <= 41
 
 
 def test_a_screen_with_more_boards_than_fit_is_reported_as_overflowing(

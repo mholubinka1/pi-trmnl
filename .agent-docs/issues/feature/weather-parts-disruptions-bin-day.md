@@ -17,17 +17,17 @@ heading gets the same rule as Today's, and the Upcoming rows are shorter. The da
 
 ### Acceptance criteria
 
-- [ ] Given the forecast at 08:00, when the dashboard is requested, then `weather.parts` lists Morning, Afternoon and Evening.
-- [ ] Given the forecast at 13:00, when the dashboard is requested, then `weather.parts` lists Afternoon, Evening and Overnight.
-- [ ] Given the forecast at 19:00, when the dashboard is requested, then `weather.parts` lists Evening and Overnight.
-- [ ] Given the forecast at 02:00, when the dashboard is requested, then `weather.parts` lists only Overnight.
-- [ ] Given a part whose hours forecast 12°, 15° and 14°, rain chances of 10%, 60% and 40%, and cloudy then showers, when the dashboard is requested, then that part shows a high of 15°, 60% and Showers.
-- [ ] Given a part already under way, when the dashboard is requested, then its figures cover only the hours from now on.
-- [ ] Given 23:30 in summer time, when the dashboard is requested, then Overnight runs to 06:00 on the next local date.
-- [ ] Given a stale forecast with no hours left in a part, when the dashboard is requested, then that part is left out.
-- [ ] Given a dashboard document with parts and days, when the screen is rendered, then Today shows one row per part with its name, high, rain chance and conditions, and its heading keeps today's high, low and rain chance.
-- [ ] Given a dashboard document with upcoming days, when the screen is rendered, then the Upcoming heading has the same rule above it as Today's and its rows are shorter than before.
-- [ ] Given the fullest weather column, when the screen is rendered in the browser, then nothing overflows.
+- [x] Given the forecast at 08:00, when the dashboard is requested, then `weather.parts` lists Morning, Afternoon and Evening.
+- [x] Given the forecast at 13:00, when the dashboard is requested, then `weather.parts` lists Afternoon, Evening and Overnight.
+- [x] Given the forecast at 19:00, when the dashboard is requested, then `weather.parts` lists Evening and Overnight.
+- [x] Given the forecast at 02:00, when the dashboard is requested, then `weather.parts` lists only Overnight.
+- [x] Given a part whose hours forecast 12°, 15° and 14°, rain chances of 10%, 60% and 40%, and cloudy then showers, when the dashboard is requested, then that part shows a high of 15°, 60% and Showers.
+- [x] Given a part already under way, when the dashboard is requested, then its figures cover only the hours from now on.
+- [x] Given 23:30 in summer time, when the dashboard is requested, then Overnight runs to 06:00 on the next local date.
+- [x] Given a stale forecast with no hours left in a part, when the dashboard is requested, then that part is left out.
+- [x] Given a dashboard document with parts and days, when the screen is rendered, then Today shows one row per part with its name, high, rain chance and conditions, and its heading keeps today's high, low and rain chance.
+- [x] Given a dashboard document with upcoming days, when the screen is rendered, then the Upcoming heading has the same rule above it as Today's and its rows are shorter than before.
+- [x] Given the fullest weather column, when the screen is rendered in the browser, then nothing overflows.
 
 ---
 

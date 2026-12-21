@@ -96,7 +96,7 @@
     "stale": false,
     "current": null,
     "days": [],
-    "hours": [],
+    "parts": [],
     "rain_stops_at": null
   },
   "calendar": null

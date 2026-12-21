@@ -129,6 +129,7 @@ def _forecast(body: dict[str, Any], timezone: ZoneInfo) -> dict[str, Any]:
             "time": time,
             "temp_c": round(temp),
             "rain_pct": _rain_pct(rain),
+            "code": code,
             "conditions": _CONDITIONS[code],
             "wet": _is_wet(_icon(code)),
         }
@@ -166,7 +167,7 @@ async def fetch_forecast(
                     "latitude": round(coordinates.latitude, 2),
                     "longitude": round(coordinates.longitude, 2),
                     "timezone": timezone.key,
-                    # Two days at least, so the next hours run on past midnight.
+                    # Two days at least, so the Overnight after this evening has its hours.
                     "forecast_days": max(days, 2),
                     "current": "temperature_2m,weather_code,is_day",
                     "hourly": "temperature_2m,precipitation_probability,weather_code",
@@ -194,6 +195,57 @@ def _later(time: datetime.datetime, than: datetime.datetime) -> bool:
     return time.astimezone(datetime.UTC) > than.astimezone(datetime.UTC)
 
 
+# The parts of the day, by the local hour each starts at six hours apart.
+_PART_NAMES = ("Overnight", "Morning", "Afternoon", "Evening")
+_PART_HOURS = 6
+
+
+def _part(
+    name: str, start: datetime.datetime, covered: list[dict[str, Any]]
+) -> dict[str, Any]:
+    """A part of the day starting at start, over the hourly slots it still covers."""
+    top = max(covered, key=lambda hour: hour["code"])["code"]
+    rains = [hour["rain_pct"] for hour in covered if hour["rain_pct"] is not None]
+    # Wall-clock arithmetic: aware datetimes in one zone add by the clock, so a part
+    # across a clock change still ends on its boundary.
+    end = start + datetime.timedelta(hours=_PART_HOURS)
+    return {
+        "name": name,
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "high_c": max(hour["temp_c"] for hour in covered),
+        "rain_pct": max(rains, default=None),
+        "icon": _icon(top),
+        "conditions": _CONDITIONS[top],
+    }
+
+
+def _parts(hours: list[dict[str, Any]], now: datetime.datetime) -> list[dict[str, Any]]:
+    """Today's parts of the day: the one now and up to the next two, ending at the
+    Overnight that follows the Evening. Each covers only its hourly slots not yet
+    over, and a part with none is left out."""
+    now_utc = now.astimezone(datetime.UTC)
+    slots: dict[tuple[datetime.date, int], list[dict[str, Any]]] = {}
+    for hour in hours:
+        time = hour["time"]
+        if time.astimezone(datetime.UTC) + datetime.timedelta(hours=1) > now_utc:
+            slots.setdefault((time.date(), time.hour // _PART_HOURS), []).append(hour)
+    parts = []
+    day, index = now.date(), now.hour // _PART_HOURS
+    for _ in range(3):
+        if covered := slots.get((day, index)):
+            start = datetime.datetime.combine(
+                day, datetime.time(index * _PART_HOURS), tzinfo=now.tzinfo
+            )
+            parts.append(_part(_PART_NAMES[index], start, covered))
+        if index == 0:  # the Overnight ends today
+            break
+        index = (index + 1) % len(_PART_NAMES)
+        if index == 0:
+            day += datetime.timedelta(days=1)
+    return parts
+
+
 def render_weather(
     forecast: dict[str, Any] | None,
     fetched_at: datetime.datetime | None,
@@ -203,11 +255,6 @@ def render_weather(
     """The weather in the schema's shape; None forecast renders it unavailable;
     stale marks a forecast the latest fetch failed to replace."""
     today = now.date().isoformat()
-    upcoming = (
-        [hour for hour in forecast["hours"] if _later(hour["time"], now)]
-        if forecast
-        else []
-    )
     # The rain stop belongs to the forecast: the first dry slot after its fetch, that day.
     rain_stops = None
     if forecast and fetched_at and _is_wet(forecast["current"]["icon"]):
@@ -235,12 +282,6 @@ def render_weather(
             if forecast
             else []
         ),
-        "hours": [
-            {
-                **{k: v for k, v in hour.items() if k != "wet"},
-                "time": hour["time"].isoformat(),
-            }
-            for hour in upcoming[:6]
-        ],
+        "parts": _parts(forecast["hours"], now) if forecast else [],
         "rain_stops_at": rain_stops_at,
     }

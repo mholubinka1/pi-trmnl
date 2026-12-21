@@ -738,41 +738,32 @@
         "conditions": "Thunder, hail"
       }
     ],
-    "hours": [
+    "parts": [
       {
-        "time": "2026-12-11T18:00:00+00:00",
-        "temp_c": -10,
+        "name": "Afternoon",
+        "start": "2026-12-11T12:00:00+00:00",
+        "end": "2026-12-11T18:00:00+00:00",
+        "high_c": -10,
         "rain_pct": 100,
+        "icon": "thunder",
         "conditions": "Thunder, hail"
       },
       {
-        "time": "2026-12-11T19:00:00+00:00",
-        "temp_c": -10,
+        "name": "Evening",
+        "start": "2026-12-11T18:00:00+00:00",
+        "end": "2026-12-12T00:00:00+00:00",
+        "high_c": -10,
         "rain_pct": 100,
+        "icon": "thunder",
         "conditions": "Thunder, hail"
       },
       {
-        "time": "2026-12-11T20:00:00+00:00",
-        "temp_c": -10,
+        "name": "Overnight",
+        "start": "2026-12-12T00:00:00+00:00",
+        "end": "2026-12-12T06:00:00+00:00",
+        "high_c": -10,
         "rain_pct": 100,
-        "conditions": "Thunder, hail"
-      },
-      {
-        "time": "2026-12-11T21:00:00+00:00",
-        "temp_c": -10,
-        "rain_pct": 100,
-        "conditions": "Thunder, hail"
-      },
-      {
-        "time": "2026-12-11T22:00:00+00:00",
-        "temp_c": -10,
-        "rain_pct": 100,
-        "conditions": "Thunder, hail"
-      },
-      {
-        "time": "2026-12-11T23:00:00+00:00",
-        "temp_c": -10,
-        "rain_pct": 100,
+        "icon": "thunder",
         "conditions": "Thunder, hail"
       }
     ],
