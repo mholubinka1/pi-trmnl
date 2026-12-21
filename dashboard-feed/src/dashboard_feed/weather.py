@@ -195,7 +195,7 @@ def _later(time: datetime.datetime, than: datetime.datetime) -> bool:
     return time.astimezone(datetime.UTC) > than.astimezone(datetime.UTC)
 
 
-# The parts of the day, by the local hour each starts at six hours apart.
+# The parts of the day in order, each starting on a multiple of six local hours.
 _PART_NAMES = ("Overnight", "Morning", "Afternoon", "Evening")
 _PART_HOURS = 6
 

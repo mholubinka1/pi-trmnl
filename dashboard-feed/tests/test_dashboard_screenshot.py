@@ -70,7 +70,7 @@ def test_upcoming_has_a_rule_above_it_and_shorter_rows() -> None:
     # Then the Upcoming heading has a black 2px rule above it, like the column's
     # edge above Today, and each following day takes half the height it did
     assert rule == "2px solid rgb(0, 0, 0)"
-    assert pitch <= 41
+    assert 39 <= pitch <= 41
 
 
 def test_a_screen_with_more_boards_than_fit_is_reported_as_overflowing(
