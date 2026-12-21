@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/dashboard-screen
 
 ## Spike: confirm Terminus extension behaviour and measure render time
