@@ -1,5 +1,6 @@
 """The dashboard screen as the Kindle sees it: rendered in Chromium at its size."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -130,3 +131,56 @@ def test_a_screen_font_that_fails_to_load_is_reported(tmp_path: Path) -> None:
 
     # Then the missing font is reported, so the template job fails
     assert any("Railway" in problem for problem in problems)
+
+
+def test_every_screen_font_is_fetched_even_before_any_board_needs_it() -> None:
+    # Given a screen with no rail, tram or bus boards, so no text yet needs a screen
+    # font: Terminus photographs once the network goes quiet, and a font first
+    # asked for when the page is painted would be fetched too late
+    document = fixture("normal")
+    document.update(rail=[], trams=[], buses=[])
+    html = render(document)
+
+    # When the screen is drawn
+    with screen.open_screen(html) as page:
+        loaded = page.evaluate(
+            """() => [...document.fonts].filter(f => f.status === 'loaded')
+              .map(f => f.family.replaceAll('"', '') + ' ' + f.weight)"""
+        )
+
+    # Then every screen font was fetched anyway, as soon as the stylesheet arrived
+    assert sorted(loaded) == ["Rail Alphabet 400", "Rail Alphabet 700", "Railway 400"]
+
+
+def a_framework_styling(class_names: set[str]) -> str:
+    """A stylesheet like the TRMNL framework Terminus wraps every screen in: its own
+    rules for class names the template also uses, more specific than the template's."""
+    rules = "".join(
+        f":root body .{name} {{ font-family: serif; font-size: 40px; font-weight: 100;"
+        " line-height: 3; letter-spacing: 4px; text-transform: uppercase; color: #888;"
+        " border: 5px dotted #000; margin: 9px; padding: 9px; }"
+        for name in sorted(class_names)
+    )
+    return f"<style>{rules}</style>"
+
+
+def test_terminuss_page_framework_does_not_change_the_screen() -> None:
+    # Given the normal screen, and the same screen inside a page whose framework
+    # styles every class name the template uses
+    html = render(fixture("normal"))
+    template = screen.TEMPLATE.read_text(encoding="utf-8")
+    class_names = {
+        name
+        for attribute in re.findall(r'class="([^"]*)"', template)
+        for name in re.sub(r"{%.*?%}|{{.*?}}", " ", attribute).split()
+    }
+    framed = html.replace("<body>", "<body>" + a_framework_styling(class_names), 1)
+
+    # When both are drawn
+    with screen.open_screen(html) as page:
+        plain = page.screenshot()
+    with screen.open_screen(framed) as page:
+        inside_the_framework = page.screenshot()
+
+    # Then they look the same
+    assert inside_the_framework == plain

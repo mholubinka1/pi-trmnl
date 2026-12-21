@@ -37,5 +37,8 @@ the Pi by hand.
   text shows in DejaVu Sans, which is wider, never blank.
 - The CI render fails if either font fails to load. On the Pi, #17's check that Terminus renders like CI confirms
   that its Chromium waits for the fonts.
+- Terminus takes its screenshot as soon as the network is quiet, but Chromium asks for a font only when text first
+  needs it. Fonts requested that late sometimes missed the screenshot. A one-line script after the stylesheet link
+  starts loading every screen font at once, and a test checks that each font is fetched even when no board uses it.
 - The template must keep to CSS that the sanitizer allows. When Terminus is upgraded, refresh
   `tests/fixtures/terminus/sanitize-css-properties.txt` from its `sanitize` gem.
