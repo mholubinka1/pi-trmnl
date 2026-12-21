@@ -237,16 +237,26 @@
     {
       "naptan_id": "940GZZPLACEH",
       "stop": "Placeholder Halt",
-      "direction": "outbound",
-      "towards": "Westwood",
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "arrivals": [
         {
           "route": "Tram",
+          "destination": "Eastfield",
+          "minutes": 0,
+          "time": "Due"
+        },
+        {
+          "route": "Tram",
           "destination": "Westwood",
           "minutes": 9,
           "time": "9 min"
+        },
+        {
+          "route": "Tram",
+          "destination": "Eastfield",
+          "minutes": 11,
+          "time": "11 min"
         },
         {
           "route": "Tram",
@@ -259,28 +269,6 @@
           "destination": "Westwood",
           "minutes": 29,
           "time": "29 min"
-        }
-      ]
-    },
-    {
-      "naptan_id": "940GZZPLACEH",
-      "stop": "Placeholder Halt",
-      "direction": "inbound",
-      "towards": "Eastfield",
-      "status": "available",
-      "fetched_at": "2026-12-11T17:05:02+00:00",
-      "arrivals": [
-        {
-          "route": "Tram",
-          "destination": "Eastfield",
-          "minutes": 0,
-          "time": "Due"
-        },
-        {
-          "route": "Tram",
-          "destination": "Eastfield",
-          "minutes": 11,
-          "time": "11 min"
         }
       ]
     }

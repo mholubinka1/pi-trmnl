@@ -14,7 +14,7 @@
     },
     "rail": { "type": "array", "items": { "$ref": "#/$defs/rail_board" } },
     "buses": { "type": "array", "items": { "$ref": "#/$defs/bus_stop" } },
-    "trams": { "type": "array", "items": { "$ref": "#/$defs/tram_direction" } },
+    "trams": { "type": "array", "items": { "$ref": "#/$defs/tram_stop" } },
     "weather": { "$ref": "#/$defs/weather" },
     "calendar": { "type": "null" }
   },
@@ -67,7 +67,7 @@
           "oneOf": [{ "$ref": "#/$defs/timestamp" }, { "type": "null" }]
         },
         "days": {
-          "description": "One per configured day, starting with the day of the fetch: today unless stale. Temperatures are whole degrees Celsius.",
+          "description": "One per configured day, starting with today: days already past are left out, so a forecast kept past midnight or kept stale has fewer. Temperatures are whole degrees Celsius.",
           "type": "array",
           "items": {
             "type": "object",
@@ -169,16 +169,14 @@
         "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }
       }
     },
-    "tram_direction": {
-      "description": "One direction of travel at a tram stop. Each tram stop gives two, outbound then inbound, even when one has no arrivals.",
+    "tram_stop": {
+      "description": "A tram stop's next arrivals, both directions merged and soonest first. Its name comes from the arrivals, else its last known value, else a StopPoint lookup; it is null only while none of those has given it.",
       "type": "object",
-      "required": ["naptan_id", "stop", "direction", "towards", "status", "fetched_at", "arrivals"],
+      "required": ["naptan_id", "stop", "status", "fetched_at", "arrivals"],
       "additionalProperties": false,
       "properties": {
         "naptan_id": { "type": "string" },
         "stop": { "type": ["string", "null"] },
-        "direction": { "enum": ["outbound", "inbound"] },
-        "towards": { "type": ["string", "null"] },
         "status": { "enum": ["available", "unavailable"] },
         "fetched_at": { "$ref": "#/$defs/fetched_at" },
         "arrivals": { "type": "array", "items": { "$ref": "#/$defs/arrival" } }

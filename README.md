@@ -40,6 +40,8 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 - `config.yml.template` – the keys-only starting point for the feed's `config.yml`; `dashboard-feed setup` builds the rest (see [Dashboard feed](#dashboard-feed)).
 - `scripts/smoke-test-image.sh` – runs a built dashboard-feed image through its compose service and checks it (CI and dev
   machines; it needs a checkout, so it is not run on the Pi).
+- `scripts/smoke-check.sh` – run on the host after `provision`: checks the feed answers and Terminus re-rendered the
+  dashboard screen in the last 2 minutes.
 - `scripts/backup.sh` – dumps the database and uploads to `$TERMINUS_ROOT/backups/<timestamp>/`.
 
 ## Install
@@ -161,8 +163,8 @@ paths are yours to choose. Everything is run from the root of the checkout unles
    docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json
    ```
 
-   Then open `http://<your host's IP>:<HANAMI_PORT>` and register the first account (it becomes the admin). To
-   point a device at the server, follow Terminus's own docs: <https://github.com/usetrmnl/byos_hanami>.
+   Then open `http://<your host's IP>:<HANAMI_PORT>` and register the first account (it becomes the admin).
+9. Put the dashboard on the Kindle: follow [Show the dashboard on the Kindle](#show-the-dashboard-on-the-kindle).
 
 ## Example: pi-desktop storage layout
 
@@ -270,7 +272,52 @@ to start any service until `DASHBOARD_FEED_ROOT` and `DOCKERHUB_USERNAME` are se
 6. Once `docker compose ps` shows dashboard-feed as (healthy), check it:
    `docker compose exec web curl -fsS http://dashboard-feed:8080/dashboard.json`
 
-Then open <http://192.168.0.10:2300> and create the first account (the first account registered becomes the admin).
+Then open <http://192.168.0.10:2300> and create the first account (the first account registered becomes the admin),
+and follow [Show the dashboard on the Kindle](#show-the-dashboard-on-the-kindle).
+
+## Show the dashboard on the Kindle
+
+This needs a running stack and a Terminus account. The Kindle must be jailbroken with KOReader installed (see the
+plugin's own README for that).
+
+1. Connect the Kindle to Terminus with the [TRMNL KOReader plugin](https://github.com/usetrmnl/trmnl-koreader):
+   - In Terminus, add the Kindle under **Devices** with its MAC address (KOReader shows it under **Menu → Network →
+     Info**), as model `amazon_kindle_paperwhite_7th_gen`, and give it a label. Copy its API key. Provision later
+     moves it to a landscape model of its own.
+   - Put the key in the plugin's `trmnl.koplugin/apikey.txt`, copy the `trmnl.koplugin` folder to
+     `/koreader/plugins/` on the Kindle over USB, and restart KOReader.
+   - In **Tools → TRMNL Display → Configure TRMNL**, set **Base URL** to your `API_URI`, for example
+     `http://192.168.0.10:2300`.
+   - Turn on **Tools → More tools → Keep alive**, turn off **Settings → Device → Auto suspend timeout**, then choose
+     **Tools → TRMNL Display → Start dashboard**.
+2. Fill in the `terminus` block of `config.yml` (see [Set up config.yml](#set-up-configyml)): your Terminus login and
+   the Kindle's label. Copy the file to `$DASHBOARD_FEED_ROOT/config/config.yml` again if you edited it elsewhere.
+3. Run provision from the deploy folder:
+
+   ```bash
+   docker compose run --rm dashboard-feed provision
+   ```
+
+   It creates a `pi_trmnl_kindle_landscape` model, a copy of the Kindle's that lays the page out sideways, and moves
+   the Kindle to it. Hold the Kindle in landscape to read the screen. Then it creates the "dashboard" extension, which
+   fetches the feed every minute and renders the screen for that model, and waits up to 2 minutes for its first
+   render. Then it puts that screen in a "Home" playlist, assigns Home to the Kindle, and sets
+   the Kindle's sleep window and refresh rate from `schedule`. It is safe to run again: it updates what is there and
+   creates nothing twice. Run it again after changing `schedule` or updating the feed image, which carries the
+   screen's template. It stops with one line naming the problem if Terminus can't be reached, refuses the login, or
+   has no device with that label.
+4. Check it:
+
+   ```bash
+   ./scripts/smoke-check.sh
+   ```
+
+   It checks that the feed answers and that the screen was rendered in the last 2 minutes, and says when after the
+   minute the render finished. Within a minute or two the Kindle shows the dashboard.
+
+The screen's fonts, British Rail Light and Dark (Rail Alphabet look-alikes) and Railway (a Johnston look-alike), are
+served to Terminus by the feed at `/fonts/`, through the stylesheet `/fonts/screen.css`. Their sources and licences are in
+`dashboard-feed/src/dashboard_feed/fonts/NOTICE.md`, and ADR 0003 explains the choice.
 
 ## Update
 
@@ -368,8 +415,11 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
   decimal places only. The forecast is fetched at most every 10 minutes. A `weather` block that still gives
   `latitude` and `longitude` is refused: replace them with `postcode` **before** pulling a new image, or the
   container will keep restarting.
+- `terminus`: optional, and read only by `provision`. It holds `url` (default `http://web:2300`, Terminus inside the
+  stack), the `email` and `password` you log in to Terminus with, and `device`, the Kindle's label in Terminus. Setup
+  keeps the block as it finds it, and refuses to run if a field is wrong.
 
-The screen holds 8 cards and 5 bus stops. Each rail direction is one card and each tram stop is two. The feed refuses
+The screen holds 8 cards and 5 bus stops. Each rail direction is one card and each tram stop is one. The feed refuses
 to start, and setup stops offering, anything past that.
 
 A bad field makes the container exit with a message that names it, and Docker keeps restarting it until the file is
@@ -390,6 +440,9 @@ On the Pi, run `docker compose run --rm --no-deps dashboard-feed find-stop "<nam
 
 `serve` is the default. It takes `--port` (default 8080) and `--config-file` (default `/config/config.yml`). Compose runs it
 on 8080. To use another port, give the service `command: [serve, --port, <port>]` and change its healthcheck URL to match.
+
+`provision` takes `--config-file` (default `/config/config.yml`). Run it in the stack with
+`docker compose run --rm dashboard-feed provision` (see [Show the dashboard on the Kindle](#show-the-dashboard-on-the-kindle)).
 
 `setup` takes `--config-file` (default `config.yml` at the checkout's root). It runs from a checkout, as above, or in
 the image with a terminal attached: `docker run --rm -it --user <uid>:<gid> -v <config folder>:/config <image> setup
@@ -443,9 +496,10 @@ with five jobs grouped by kind of failure:
   history and `docker compose config` against `.env.example`.
 - `Run Tests` (pytest except the browser tests, failing under 80% coverage), `Render Template` and `Build Image` run in
   parallel once the gate passes.
-- `Render Template` renders the Kindle screen (`dashboard-feed/templates/dashboard.liquid`) from the fixtures in
-  `dashboard-feed/tests/fixtures/dashboard/` in Chromium at 1448x1072, in 16 greys and DejaVu Sans. It runs the browser
-  tests and fails on a Liquid error or on anything that overflows its place. The pictures are attached to the run as
+- `Render Template` renders the Kindle screen (`dashboard-feed/src/dashboard_feed/templates/dashboard.liquid`) from
+  the fixtures in `dashboard-feed/tests/fixtures/dashboard/` in Chromium at 1448x1072, in 16 greys, with the screen's
+  fonts served from the package and DejaVu Sans for the header and weather. It runs the browser tests and fails on a
+  Liquid error, on a screen font that does not load, or on anything that overflows its place. The pictures are attached to the run as
   the `dashboard-screens` artifact.
 - `Build Image` logs in to Docker Hub, builds the dashboard-feed image on arm64, runs `scripts/smoke-test-image.sh`
   against it and runs Trivy, which fails on any fixable HIGH or CRITICAL vulnerability. The login and the image pulls
@@ -481,7 +535,8 @@ cd dashboard-feed && uv run playwright install chromium
 uv run python tools/screen.py --out /tmp/screens tests/fixtures/dashboard/normal.json
 ```
 
-Without DejaVu Sans installed, Chromium uses another font, so `Render Template` in CI is the reference for what fits.
+The rail and TfL fonts come from the package. Without DejaVu Sans installed, Chromium sets the header and weather in
+another font, so `Render Template` in CI is the reference for what fits.
 
 ## Troubleshooting
 

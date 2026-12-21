@@ -25,7 +25,7 @@ One block of departures on the screen: a rail station's direction, the tram stop
 _Avoid_: panel, widget, tile
 
 **Card**:
-One rail direction's or one tram direction's place in the screen's grid; a tram stop always takes two. The screen holds at most 8 cards and, below them, 5 bus stops.
+One rail direction's or one tram stop's place in the screen's grid; a tram stop's card lists both directions' next arrivals together. The screen holds at most 8 cards and, below them, 5 bus stops.
 _Avoid_: slot, tile
 
 **Quiet window**:
@@ -37,7 +37,7 @@ One round of upstream calls, one per rail station and one per bus or tram stop (
 _Avoid_: poll, sync, update
 
 **Stop identity**:
-A bus or tram stop's name, letter and towards (per direction for a tram): from its last arrivals that had any or, before those, from a one-off TfL StopPoint lookup. It stays shown while nothing is due or the stop's call fails.
+A bus stop's name, letter and towards, or a tram stop's name: from its last arrivals that had any or, before those, from a one-off TfL StopPoint lookup. It stays shown while nothing is due or the stop's call fails.
 _Avoid_: stop info, stop metadata
 
 ### Configuration

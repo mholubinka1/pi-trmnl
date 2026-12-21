@@ -1,0 +1,6 @@
+  @font-face { font-family: "Rail Alphabet"; font-weight: 400; font-display: swap;
+    src: url("http://dashboard-feed:8080/fonts/britrln_.ttf"); }
+  @font-face { font-family: "Rail Alphabet"; font-weight: 700; font-display: swap;
+    src: url("http://dashboard-feed:8080/fonts/britrdn_.ttf"); }
+  @font-face { font-family: "Railway"; font-weight: 400; font-display: swap;
+    src: url("http://dashboard-feed:8080/fonts/Railway.otf"); }

@@ -8,14 +8,17 @@ from typing import Any, cast
 import httpx
 from defusedxml.common import DefusedXmlException
 from defusedxml.ElementTree import ParseError
+from pydantic import ValidationError
 
 from dashboard_feed.config import (
     MAX_BUS_STOPS,
     MAX_CARDS,
     TRAM_CARDS,
     BusStop,
+    Terminus,
     cards,
     normalise_postcode,
+    problems,
 )
 from dashboard_feed.naptan import RailStation, rail_stations
 from dashboard_feed.postcode import (
@@ -215,9 +218,7 @@ def _pick_stops(
         if cards(rail_directions, trams) > MAX_CARDS - TRAM_CARDS:
             fitting = [stop for stop in remaining if not _is_tram(stop.naptan_id)]
             if len(fitting) < len(remaining) and not said_no_trams:
-                console.say(
-                    f"Tram stops are not offered: they need {TRAM_CARDS} free cards."
-                )
+                console.say("Tram stops are not offered: the screen has no card left.")
                 said_no_trams = True
             remaining = fitting
         if len(picked) - trams >= MAX_BUS_STOPS:
@@ -250,6 +251,25 @@ def _read_stations(
     return None
 
 
+def _config_complaints(
+    config_file: Path, missing_key: str | None, config: dict[str, Any]
+) -> list[str]:
+    """What stops setup before it asks anything: an unfilled key, or a terminus
+    block it would have to write back."""
+    if missing_key:
+        return [f"{missing_key} is not filled in: set it in {config_file}."]
+    if config.get("terminus") is None:
+        return []
+    try:
+        Terminus.model_validate(config["terminus"])
+    except ValidationError as error:
+        return [
+            *problems(error, "terminus"),
+            f"Fix the terminus block in {config_file}; nothing written.",
+        ]
+    return []
+
+
 def _setup(
     config_file: Path, transport: httpx.BaseTransport | None, console: Console
 ) -> int:
@@ -260,8 +280,10 @@ def _setup(
         )
         return 1
     missing, config = read_keys(config_file)
-    if missing:
-        console.say(f"{missing} is not filled in: set it in {config_file}.")
+    complaints = _config_complaints(config_file, missing, config)
+    if complaints:
+        for complaint in complaints:
+            console.say(complaint)
         return 1
     location = _ask_for_home(transport, console)
     if location is None:

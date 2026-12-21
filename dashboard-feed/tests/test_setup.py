@@ -1535,7 +1535,7 @@ def oak_picks(*directions: int) -> list[str]:
     return [*answers, "Done"]
 
 
-def test_setup_offers_no_tram_stop_when_fewer_than_two_cards_are_left(
+def test_setup_offers_no_tram_stop_when_no_card_is_left(
     tmp_path: Path,
 ) -> None:
     # Given a tram stop and a bus stop near home
@@ -1544,9 +1544,8 @@ def test_setup_offers_no_tram_stop_when_fewer_than_two_cards_are_left(
         OAK_TRAM, tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A")
     )
 
-    # When the user picks stations with 7 cards' worth of directions, then looks
-    # at the stops
-    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2, 1), "Done")
+    # When the user picks stations filling all 8 cards, then looks at the stops
+    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2, 2))
     exit_code = run_setup(config_file, console, upstream)
 
     # Then setup says why no tram stop is offered, and offers the bus stop
@@ -1624,9 +1623,11 @@ def test_setup_offers_no_second_tram_stop_once_a_picked_one_fills_the_screen(
         tfl_stop("490000000931A", "Oak Bus Stop", 120, ("7",), letter="A"),
     )
 
-    # When the user picks stations with 6 cards' worth of directions, then a tram
-    # stop, which takes the last 2 cards
-    console = ScriptedConsole("ZZ2 2ZZ", *oak_picks(2, 2, 2), "Oak Tram Stop", "Done")
+    # When the user picks stations with 7 cards' worth of directions, then a tram
+    # stop, which takes the last card
+    console = ScriptedConsole(
+        "ZZ2 2ZZ", *oak_picks(2, 2, 2, 1), "Oak Tram Stop", "Done"
+    )
     exit_code = run_setup(config_file, console, upstream)
 
     # Then the other tram stop leaves the list, saying why, and the bus stop stays
@@ -1853,3 +1854,67 @@ def test_setup_no_longer_says_to_add_stops_by_hand_once_one_is_picked(
         assert closing_mentions in closing
     else:
         assert "by hand" not in closing
+
+
+def test_setup_keeps_the_terminus_login(tmp_path: Path) -> None:
+    # Given a keys-only config.yml with the Terminus login filled in
+    config_file = tmp_path / "config.yml"
+    terminus = {
+        "url": "http://terminus.test:2300",
+        "email": "owner@example.test",
+        "password": "test-terminus-password",
+        "device": "Test Kindle",
+    }
+    config_file.write_text(
+        KEYS_ONLY + yaml.safe_dump({"terminus": terminus}), encoding="utf-8"
+    )
+
+    # When the user runs setup and enters a known postcode
+    exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then the rewritten config.yml still holds the login, so provision can use it
+    assert exit_code == 0
+    written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert written["terminus"] == terminus
+
+
+def test_setup_treats_an_empty_terminus_block_as_none(tmp_path: Path) -> None:
+    # Given a keys-only config.yml whose terminus block was left empty
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(KEYS_ONLY + "terminus:\n", encoding="utf-8")
+
+    # When the user runs setup and enters a known postcode
+    exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then setup carries on as with no block, and writes none back
+    assert exit_code == 0
+    written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert "terminus" not in written
+
+
+def test_setup_refuses_a_bad_terminus_login_before_asking_anything(
+    tmp_path: Path,
+) -> None:
+    # Given a keys-only config.yml whose Terminus login has no device
+    config_file = tmp_path / "config.yml"
+    config_text = KEYS_ONLY + yaml.safe_dump(
+        {
+            "terminus": {
+                "email": "owner@example.test",
+                "password": "test-terminus-password",
+            }
+        }
+    )
+    config_file.write_text(config_text, encoding="utf-8")
+
+    # When the user runs setup
+    console = ScriptedConsole("ZZ1 1ZZ")
+    exit_code = run_setup(config_file, console)
+
+    # Then it exits non-zero naming the field, asks nothing, changes nothing,
+    # and never shows the password
+    assert exit_code != 0
+    assert "terminus.device" in console.output
+    assert console.questions == []
+    assert config_file.read_text(encoding="utf-8") == config_text
+    assert "test-terminus-password" not in console.output

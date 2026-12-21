@@ -1,10 +1,8 @@
 """Bus and tram arrivals from the TfL Unified API."""
 
 import asyncio
-import dataclasses
 import datetime
 import logging
-from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Self
 
@@ -24,10 +22,8 @@ STRING_FIELDS = (
     "stationName",
     "platformName",
     "towards",
-    "direction",
 )
 STALE_AFTER = datetime.timedelta(minutes=2)
-TRAM_DIRECTIONS = ("outbound", "inbound")
 
 
 @dataclass(frozen=True)
@@ -40,7 +36,6 @@ class Prediction:
     stop: str
     letter: str
     towards: str
-    direction: str
 
     @classmethod
     def parse(cls, raw: dict[str, Any]) -> Self:
@@ -59,7 +54,6 @@ class Prediction:
             stop=raw["stationName"],
             letter=raw["platformName"],
             towards=raw["towards"],
-            direction=raw["direction"],
         )
 
     def arrival(self, now: datetime.datetime) -> dict[str, Any]:
@@ -76,35 +70,32 @@ class Prediction:
 
 @dataclass(frozen=True)
 class StopIdentity:
-    """What a stop is called, kept for when nothing is due. towards is keyed by
-    tram direction, or by "" for a bus stop."""
+    """What a stop is called, kept for when nothing is due. A tram stop has no
+    towards."""
 
     stop: str | None = None
     letter: str | None = None
-    towards: Mapping[str, str] = dataclasses.field(default_factory=dict)
+    towards: str | None = None
 
     def filled_from(self, other: StopIdentity) -> Self:
         """This identity with its gaps filled from other; a known value stays."""
         return type(self)(
             self.stop or other.stop,
             self.letter or other.letter,
-            {**other.towards, **self.towards},
+            self.towards or other.towards,
         )
 
     def seen(self, stop: BusStop, predictions: list[Prediction]) -> Self:
         """This identity updated from a stop's predictions: values they give win,
-        while an empty one, or a side with nothing due, keeps the old value."""
+        while an empty one keeps the old value."""
         earliest = sorted(predictions, key=lambda p: p.expected)
         if not earliest:
             return self
-        towards = dict(self.towards)
-        for prediction in reversed(earliest):
-            if prediction.towards:
-                towards[prediction.direction if stop.is_tram else ""] = (
-                    prediction.towards
-                )
+        towards = next((p.towards for p in earliest if p.towards), self.towards)
         return type(self)(
-            earliest[0].stop or self.stop, earliest[0].letter or self.letter, towards
+            earliest[0].stop or self.stop,
+            earliest[0].letter or self.letter,
+            None if stop.is_tram else towards,
         )
 
 
@@ -115,38 +106,29 @@ def render_stop(  # pylint: disable=too-many-arguments,too-many-positional-argum
     fetched_at: datetime.datetime | None,
     now: datetime.datetime,
     asleep: bool,
-) -> list[dict[str, Any]]:
-    """A stop's entries in the schema's shape, as seen at now; None predictions
+) -> dict[str, Any]:
+    """A stop's entry in the schema's shape, as seen at now; None predictions
     render it unavailable. Asleep, an arrival over STALE_AFTER past due is left out,
     since no refresh is coming to replace it."""
     status = "available" if predictions is not None else "unavailable"
     predictions = sorted(predictions or [], key=lambda p: p.expected)
     if asleep:
         predictions = [p for p in predictions if now - p.expected <= STALE_AFTER]
-    shared = {
+    entry = {
         "naptan_id": stop.naptan_id,
         "stop": (predictions[0].stop if predictions else None) or identity.stop,
         "status": status,
         "fetched_at": fetched_at.isoformat() if fetched_at else None,
+        "arrivals": [p.arrival(now) for p in predictions],
     }
-
-    def side(of: list[Prediction], key: str) -> dict[str, Any]:
-        return {
-            "towards": (of[0].towards if of else None) or identity.towards.get(key),
-            "arrivals": [p.arrival(now) for p in of],
-        }
-
-    if not stop.is_tram:
-        letter = (predictions[0].letter if predictions else None) or identity.letter
-        return [{**shared, "letter": letter, **side(predictions, "")}]
-    return [
-        {
-            **shared,
-            "direction": direction,
-            **side([p for p in predictions if p.direction == direction], direction),
-        }
-        for direction in TRAM_DIRECTIONS
-    ]
+    if stop.is_tram:
+        return entry
+    return {
+        **entry,
+        "letter": (predictions[0].letter if predictions else None) or identity.letter,
+        "towards": (predictions[0].towards if predictions else None)
+        or identity.towards,
+    }
 
 
 async def _get(client: httpx.AsyncClient, url: str, app_key: str) -> Any:
@@ -175,12 +157,7 @@ async def fetch_stop(
         )
         if not isinstance(predictions, list):
             raise TypeError("arrivals is not a list")
-        parsed = [Prediction.parse(raw) for raw in predictions]
-        if stop.is_tram and any(p.direction not in TRAM_DIRECTIONS for p in parsed):
-            # A tram heading neither way marks the stop unavailable rather
-            # than vanishing from both directions.
-            raise ValueError("tram direction is neither outbound nor inbound")
-        return parsed
+        return [Prediction.parse(raw) for raw in predictions]
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one stop hits must not 500 the whole document.
         logger.warning("Stop %s unavailable: %s", stop.naptan_id, _reason(error))
@@ -209,11 +186,7 @@ async def fetch_identity(
         if not all(isinstance(value, str | None) for value in (name, letter)):
             raise TypeError("commonName or stopLetter is not a string")
         heading = None if stop.is_tram else stoppoints.towards(node) or None
-        return StopIdentity(
-            name or None,
-            letter or None,
-            {} if heading is None else {"": heading},
-        )
+        return StopIdentity(name or None, letter or None, heading)
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a failed lookup leaves the stop as it was, to retry.
         logger.warning("Stop %s lookup failed: %s", stop.naptan_id, _reason(error))

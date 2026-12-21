@@ -12,3 +12,12 @@ tfl:
 # National Rail Data Marketplace consumer key, for train boards.
 rail:
     api_key: <your-rail-data-marketplace-consumer-key>
+
+# Terminus login, for `dashboard-feed provision` only (the feed itself never uses it).
+# device is the Kindle's label in Terminus's Devices page. Leave url as it is when
+# provision runs in the stack (docker compose run).
+terminus:
+    url: http://web:2300
+    email: <your-terminus-login-email>
+    password: <your-terminus-password>
+    device: <your-kindle-label-in-terminus>

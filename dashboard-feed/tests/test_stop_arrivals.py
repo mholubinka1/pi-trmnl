@@ -214,23 +214,13 @@ def test_each_stop_shows_its_next_arrivals_in_config_order() -> None:
         {
             "naptan_id": TRAM_STOP,
             "stop": "Placeholder Halt",
-            "direction": "outbound",
-            "towards": "Westerton",
             "status": "available",
             "fetched_at": fetched_at,
             "arrivals": [
                 arrival("Tram", "Westerton", 3),
+                arrival("Tram", "Eastbury", 6),
                 arrival("Tram", "Westerton", 15),
             ],
-        },
-        {
-            "naptan_id": TRAM_STOP,
-            "stop": "Placeholder Halt",
-            "direction": "inbound",
-            "towards": "Eastbury",
-            "status": "available",
-            "fetched_at": fetched_at,
-            "arrivals": [arrival("Tram", "Eastbury", 6)],
         },
     ]
 
@@ -333,41 +323,22 @@ def test_one_failing_stop_leaves_rail_and_the_other_stops_intact(
     }
     assert all(stop["status"] == "available" for stop in buses.values())
     assert all(stop["arrivals"] for stop in buses.values())
-    assert [tram["status"] for tram in document["trams"]] == ["available"] * 2
+    assert [tram["status"] for tram in document["trams"]] == ["available"]
     assert [board["status"] for board in document["rail"]] == ["available"]
 
 
-def a_tram_reply_whose_first_arrival_heads(direction: str) -> Reply:
-    """The tram stop's recorded reply with its first arrival's direction replaced."""
-    arrivals = json.loads((FIXTURES / f"tfl/arrivals-{TRAM_STOP}.json").read_text())
-    arrivals[0]["direction"] = direction
-    return answers(200, json.dumps(arrivals).encode())
-
-
-@pytest.mark.parametrize(
-    "failure",
-    [
-        pytest.param(answers(503), id="5xx"),
-        pytest.param(
-            a_tram_reply_whose_first_arrival_heads("sideways"), id="unknown direction"
-        ),
-    ],
-)
-def test_a_failing_tram_stop_marks_both_its_directions_unavailable(
-    failure: Reply,
-) -> None:
+def test_a_failing_tram_stop_is_unavailable_and_the_buses_intact() -> None:
     # Given the tram stop's call fails
     stops = recorded_stops()
-    stops[TRAM_STOP] = failure
+    stops[TRAM_STOP] = answers(503)
 
     # When the JSON is built
     document = dashboard(stops)
 
-    # Then both its directions are unavailable and empty, and the buses intact
-    assert [
-        (t["direction"], t["status"], t["towards"], t["arrivals"])
-        for t in document["trams"]
-    ] == [("outbound", "unavailable", None, []), ("inbound", "unavailable", None, [])]
+    # Then the tram stop is unavailable and empty, and the buses intact
+    assert [(t["status"], t["arrivals"]) for t in document["trams"]] == [
+        ("unavailable", [])
+    ]
     assert all(stop["status"] == "available" for stop in document["buses"])
 
 
@@ -492,9 +463,7 @@ def test_a_bus_stop_with_nothing_due_since_start_up_is_named_by_its_lookup() -> 
     assert (stop["status"], stop["arrivals"]) == ("available", [])
 
 
-def test_a_tram_stop_with_nothing_due_keeps_its_name_and_each_directions_towards() -> (
-    None
-):
+def test_a_tram_stop_with_nothing_due_keeps_its_name() -> None:
     # Given a tram stop that had arrivals both ways
     stops = {TRAM_STOP: recorded(f"tfl/arrivals-{TRAM_STOP}.json")}
     clock = FixedClock(EIGHT_AM)
@@ -508,13 +477,8 @@ def test_a_tram_stop_with_nothing_due_keeps_its_name_and_each_directions_towards
         # When the feed refreshes
         trams = get()["trams"]
 
-    # Then both directions keep the stop name and their own towards
-    assert [
-        (t["direction"], t["stop"], t["towards"], t["arrivals"]) for t in trams
-    ] == [
-        ("outbound", "Placeholder Halt", "Westerton", []),
-        ("inbound", "Placeholder Halt", "Eastbury", []),
-    ]
+    # Then it keeps the stop name
+    assert [(t["stop"], t["arrivals"]) for t in trams] == [("Placeholder Halt", [])]
 
 
 def test_a_tram_stop_never_seen_with_arrivals_is_named_by_its_lookup() -> None:
@@ -526,11 +490,8 @@ def test_a_tram_stop_never_seen_with_arrivals_is_named_by_its_lookup() -> None:
     with running_feed(stops, stoppoints) as get:
         trams = get()["trams"]
 
-    # Then both directions carry the looked-up stop name and no towards
-    assert [(t["direction"], t["stop"], t["towards"]) for t in trams] == [
-        ("outbound", "Placeholder Halt", None),
-        ("inbound", "Placeholder Halt", None),
-    ]
+    # Then it carries the looked-up stop name
+    assert [t["stop"] for t in trams] == ["Placeholder Halt"]
 
 
 def a_stoppoint_reply_naming_the_stop(name: str) -> Reply:

@@ -1,46 +1,56 @@
+<link rel="stylesheet" href="http://dashboard-feed:8080/fonts/screen.css">
+<script>/* Terminus photographs once the network is quiet, so an open request holds the photograph until the fonts are drawn. */
+  var settle = new AbortController();
+  fetch('http://dashboard-feed:8080/fonts/settle', { signal: settle.signal, cache: 'no-store' }).catch(function () {});
+  function drawn() { requestAnimationFrame(function () { requestAnimationFrame(function () { settle.abort(); }); }); }
+  Promise.all(['400 1em "Rail Alphabet"', '700 1em "Rail Alphabet"', '400 1em Railway'].map(function (font) { return document.fonts.load(font); })).then(drawn, drawn);</script>
 <style>
-  .dash, .dash * { box-sizing: border-box; margin: 0; padding: 0; }
-  .dash { width: 1448px; height: 1072px; overflow: hidden; position: relative; background: #fff; color: #000;
+  /* Terminus wraps the screen in the TRMNL framework, whose class rules (such as .title) would restyle it: the
+     id-scoped reset puts every element back to the browser's defaults, and only the rules below apply. */
+  #dash, #dash * { all: revert; box-sizing: border-box; margin: 0; padding: 0; }
+  #dash { width: 1448px; height: 1072px; overflow: hidden; position: relative; background: #fff; color: #000;
     font-family: "DejaVu Sans", sans-serif; font-size: 22px; }
-  .dash .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .dash .b { font-weight: 700; }
-  .dash .inv { background: #000; color: #fff; padding: 0 6px; }
-  .dash .strike { text-decoration: line-through; }
-  .dash .header { position: absolute; left: 0; top: 0; width: 1448px; height: 96px; padding: 0 24px;
+  #dash .rail { font-family: "Rail Alphabet", "DejaVu Sans", sans-serif; }
+  #dash .tfl { font-family: "Railway", "DejaVu Sans", sans-serif; }
+  #dash .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #dash .b { font-weight: 700; }
+  #dash .inv { background: #000; color: #fff; padding: 0 6px; }
+  #dash .strike { text-decoration: line-through; }
+  #dash .header { position: absolute; left: 0; top: 0; width: 1448px; height: 96px; padding: 0 24px;
     display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #000; overflow: hidden; }
-  .dash .clock { font-size: 64px; font-weight: 700; margin-right: 24px; }
-  .dash .date { font-size: 28px; }
-  .dash .now { display: flex; align-items: baseline; gap: 12px; font-size: 28px; }
-  .dash .temp { font-size: 56px; font-weight: 700; }
-  .dash .left { position: absolute; left: 16px; top: 108px; width: 944px; height: 948px; }
-  .dash .grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 160px; gap: 10px;
+  #dash .clock { font-size: 64px; font-weight: 700; margin-right: 24px; }
+  #dash .date { font-size: 28px; }
+  #dash .now { display: flex; align-items: baseline; gap: 12px; font-size: 28px; }
+  #dash .temp { font-size: 56px; font-weight: 700; }
+  #dash .left { position: absolute; left: 16px; top: 108px; width: 944px; height: 948px; }
+  #dash .grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 160px; gap: 10px;
     width: 944px; height: 670px; overflow: hidden; }
-  .dash .card { border: 2px solid #000; overflow: hidden; min-width: 0; }
-  .dash .title { display: flex; justify-content: space-between; gap: 8px; height: 38px; padding: 0 10px;
+  #dash .card { border: 2px solid #000; overflow: hidden; min-width: 0; }
+  #dash .title { display: flex; justify-content: space-between; gap: 8px; height: 38px; padding: 0 10px;
     align-items: center; border-bottom: 2px solid #000; background: #ddd; }
-  .dash .title .to { font-size: 18px; flex: none; max-width: 45%; }
-  .dash .row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; font-size: 20px; }
-  .dash .row .dest { flex: 1; }
-  .dash .row .st { flex: none; }
-  .dash .buses { margin-top: 10px; width: 944px; height: 268px; overflow: hidden; }
-  .dash .bus { display: flex; align-items: center; gap: 20px; height: 44px; padding: 0 10px; font-size: 20px; }
-  .dash .bus .who { flex: none; width: 520px; }
-  .dash .bus .toward { color: #444; }
-  .dash .bus .arr { flex: 1; display: flex; align-items: center; gap: 8px; }
-  .dash .bus .arr .gap { margin-right: 10px; }
-  .dash .badge { border: 2px solid #000; padding: 0 6px; font-weight: 700; font-size: 18px; }
-  .dash .right { position: absolute; left: 976px; top: 108px; width: 456px; height: 948px; border: 2px solid #000;
+  #dash .title .to { font-size: 18px; flex: none; max-width: 45%; }
+  #dash .row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; font-size: 20px; }
+  #dash .row .dest { flex: 1; }
+  #dash .row .st { flex: none; }
+  #dash .buses { margin-top: 10px; width: 944px; height: 268px; overflow: hidden; }
+  #dash .bus { display: flex; align-items: center; gap: 20px; height: 44px; padding: 0 10px; font-size: 20px; }
+  #dash .bus .who { flex: none; width: 520px; }
+  #dash .bus .toward { color: #444; }
+  #dash .bus .arr { flex: 1; display: flex; align-items: center; gap: 8px; }
+  #dash .bus .arr .gap { margin-right: 10px; }
+  #dash .badge { border: 2px solid #000; padding: 0 6px; font-weight: 700; font-size: 18px; }
+  #dash .right { position: absolute; left: 976px; top: 108px; width: 456px; height: 948px; border: 2px solid #000;
     overflow: hidden; }
-  .dash .day { display: flex; align-items: center; gap: 10px; height: 80px; padding: 0 10px; border-bottom: 1px solid #888; }
-  .dash .day .name { width: 70px; font-weight: 700; }
-  .dash .day .hl { flex: 1; }
-  .dash .hour { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-bottom: 1px solid #888; font-size: 20px; }
-  .dash .hour .t { flex: none; width: 70px; }
-  .dash .hour .deg { flex: none; width: 50px; }
-  .dash .hour .pct { flex: none; width: 60px; }
-  .dash .updated { position: absolute; left: 10px; bottom: 8px; font-size: 18px; color: #444; }
+  #dash .day { display: flex; align-items: center; gap: 10px; height: 80px; padding: 0 10px; border-bottom: 1px solid #888; }
+  #dash .day .name { width: 70px; font-weight: 700; }
+  #dash .day .hl { flex: 1; }
+  #dash .hour { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-bottom: 1px solid #888; font-size: 20px; }
+  #dash .hour .t { flex: none; width: 70px; }
+  #dash .hour .deg { flex: none; width: 50px; }
+  #dash .hour .pct { flex: none; width: 60px; }
+  #dash .updated { position: absolute; left: 10px; bottom: 8px; font-size: 18px; color: #444; }
 </style>
-<div class="dash">
+<div id="dash" class="dash">
   <div class="header">
     <div class="nw"><span class="clock">{{ source_1.generated_at | slice: 11, 5 }}</span><span class="date">{{ source_1.generated_at | date: "%A %-d %B" }}</span></div>
     <div class="now">
@@ -54,8 +64,8 @@
   <div class="left">
     <div class="grid">
       {% for board in source_1.rail %}{% for direction in board.directions %}
-      <div class="card">
-        <div class="title"><span class="b nw">{{ board.station | escape }}</span><span class="to nw">to {{ direction.label | escape }}</span></div>
+      <div class="card rail">
+        <div class="title"><span class="b nw">{{ board.station | escape }}</span><span class="to nw">{{ direction.label | escape }}</span></div>
         {% if board.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if board.fetched_at %}<span class="dest nw">last updated {{ board.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for d in direction.departures limit: 3 %}
         <div class="row"><span class="b">{{ d.scheduled }}</span><span class="dest nw">{{ d.destinations | join: " & " | escape }}</span>
@@ -64,8 +74,8 @@
       </div>
       {% endfor %}{% endfor %}
       {% for tram in source_1.trams %}
-      <div class="card">
-        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span><span class="to nw">to {% if tram.towards %}{{ tram.towards | escape }}{% else %}{{ tram.direction | capitalize }}{% endif %}</span></div>
+      <div class="card tfl">
+        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span></div>
         {% if tram.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if tram.fetched_at %}<span class="dest nw">last updated {{ tram.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for a in tram.arrivals limit: 3 %}
         <div class="row"><span class="b">{{ a.time }}</span><span class="dest nw">{{ a.destination | escape }}</span></div>
@@ -73,7 +83,7 @@
       </div>
       {% endfor %}
     </div>
-    <div class="card buses">
+    <div class="card buses tfl">
       <div class="title"><span class="b">Buses</span><span class="to">next arrivals, minutes</span></div>
       {% for stop in source_1.buses %}
       <div class="bus"><span class="who nw">{% if stop.letter %}<span class="b">{{ stop.letter | escape }}</span> {% endif %}{% if stop.stop %}{{ stop.stop | escape }}{% else %}Bus stop{% endif %}{% if stop.towards %} <span class="toward">&rarr; {{ stop.towards | escape }}</span>{% endif %}</span>
@@ -82,16 +92,17 @@
     </div>
   </div>
   <div class="right">
-    <div class="title"><span class="b">Weather</span></div>
+    <div class="title"><span class="b">Today</span>{% if source_1.weather.days.size > 0 %}{% assign today = source_1.weather.days[0] %}<span class="to nw">{{ today.high_c }}&deg; / {{ today.low_c }}&deg;{% if today.rain_pct != nil %} &middot; {{ today.rain_pct }}%{% endif %}</span>{% endif %}</div>
     {% if source_1.weather.status == "unavailable" %}<div class="day"><span class="b">Weather unavailable</span></div>{% endif %}
     {% if source_1.weather.stale %}<div class="day"><span class="inv b">STALE &middot; {{ source_1.weather.fetched_at | slice: 11, 5 }}</span></div>{% endif %}
     {% for hour in source_1.weather.hours %}
     <div class="hour"><span class="b t">{{ hour.time | slice: 11, 5 }}</span><span class="deg">{{ hour.temp_c }}&deg;</span><span class="pct">{% if hour.rain_pct != nil %}{{ hour.rain_pct }}%{% endif %}</span><span class="nw">{{ hour.conditions }}</span></div>
     {% endfor %}
-    {% for day in source_1.weather.days %}
+    {% if source_1.weather.days.size > 1 %}<div class="title"><span class="b">Upcoming</span></div>
+    {% for day in source_1.weather.days offset: 1 %}
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
       <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
-    {% endfor %}
+    {% endfor %}{% endif %}
     <div class="updated">Updated {{ source_1.generated_at | slice: 11, 8 }}</div>
   </div>
 </div>

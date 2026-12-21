@@ -1,8 +1,10 @@
-"""Dev-only: renders templates/dashboard.liquid from a dashboard document; never in the image."""
+"""Dev-only: renders the packaged dashboard.liquid from a dashboard document; never in the image."""
 
 import argparse
 import json
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -10,9 +12,17 @@ from typing import Any
 from liquid import Environment, StrictUndefined
 from liquid.exceptions import LiquidError
 from PIL import Image
-from playwright.sync_api import ViewportSize, sync_playwright
+from playwright.sync_api import Page, Route, ViewportSize, sync_playwright
 
-TEMPLATE = Path(__file__).parent.parent / "templates" / "dashboard.liquid"
+from dashboard_feed.feed import FONT_TYPES, FONTS
+
+TEMPLATE = (
+    Path(__file__).parent.parent
+    / "src"
+    / "dashboard_feed"
+    / "templates"
+    / "dashboard.liquid"
+)
 
 _PAGE = (
     '<!DOCTYPE html><html><head><meta charset="utf-8"><title>dashboard</title>'
@@ -36,21 +46,50 @@ _OVERFLOWING = """() => [...document.querySelectorAll('*')]
   .map(e => (e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 40))"""
 
 
-def shoot(html: str, png: Path) -> list[str]:
-    """Photograph the page as a 16-grey PNG; return the elements whose content overflows."""
+_FONT_URLS = "http://dashboard-feed:8080/fonts/**"
+_UNLOADED_FONTS = """() => [...document.fonts].filter(f => f.status === 'error')
+  .map(f => 'font failed to load: ' + f.family + ' ' + f.weight)"""
+
+
+def _serve_font(route: Route) -> None:
+    """Answer a font request from the package as the feed would; abort any other."""
+    name = route.request.url.rsplit("/", 1)[1]
+    if name in FONT_TYPES:
+        route.fulfill(
+            body=(FONTS / name).read_bytes(),
+            content_type=FONT_TYPES[name],
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
+    else:
+        route.abort()
+
+
+@contextmanager
+def open_screen(html: str) -> Iterator[Page]:
+    """A page at the Kindle's size showing html with its fonts loaded."""
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
         try:
             page = browser.new_page(viewport=_SIZE)
+            page.route(_FONT_URLS, _serve_font)
             page.set_content(html)
-            overflowing: list[str] = page.evaluate(_OVERFLOWING)
-            shot = page.screenshot()
+            page.evaluate("document.fonts.ready")
+            yield page
         finally:
             browser.close()
+
+
+def shoot(html: str, png: Path) -> list[str]:
+    """Photograph the page as a 16-grey PNG; return the elements whose content overflows
+    and the fonts that did not load."""
+    with open_screen(html) as page:
+        problems: list[str] = page.evaluate(_OVERFLOWING)
+        problems += page.evaluate(_UNLOADED_FONTS)
+        shot = page.screenshot()
     grey = Image.open(BytesIO(shot)).convert("L")
     # 16 evenly spaced levels: 0, 17, ... 255
     grey.point(lambda v: round(v / 17) * 17).save(png)
-    return overflowing
+    return problems
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -76,7 +115,7 @@ def main(argv: list[str] | None = None) -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     for fixture, html in pages.items():
         for element in shoot(html, args.out / f"{fixture.stem}.png"):
-            print(f"{fixture.name}: overflows: {element!r}", file=sys.stderr)
+            print(f"{fixture.name}: {element!r}", file=sys.stderr)
             failed = True
     return 1 if failed else 0
 

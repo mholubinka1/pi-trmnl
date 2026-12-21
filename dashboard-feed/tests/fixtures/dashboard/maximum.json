@@ -337,6 +337,66 @@
           ]
         }
       ]
+    },
+    {
+      "station": "Westcombe Heath and Fernhill Common 1",
+      "crs": "ZZM",
+      "status": "available",
+      "fetched_at": "2026-12-11T17:05:02+00:00",
+      "directions": [
+        {
+          "label": "Towards Upper Northgate Riverside",
+          "departures": [
+            {
+              "scheduled": "17:10",
+              "expected": null,
+              "platform": "12A",
+              "destinations": [
+                "Upper Northgate Riverside Interchange"
+              ],
+              "status": "on_time"
+            },
+            {
+              "scheduled": "17:17",
+              "expected": "18:59",
+              "platform": "12A",
+              "destinations": [
+                "Southmere Harbour via Fernhill",
+                "Eastfield Parkway Low Level"
+              ],
+              "status": "late"
+            },
+            {
+              "scheduled": "17:24",
+              "expected": null,
+              "platform": "12A",
+              "destinations": [
+                "Upper Northgate Riverside Interchange"
+              ],
+              "status": "cancelled"
+            },
+            {
+              "scheduled": "17:31",
+              "expected": null,
+              "platform": "12A",
+              "destinations": [
+                "Southmere Harbour via Fernhill",
+                "Eastfield Parkway Low Level"
+              ],
+              "status": "delayed"
+            },
+            {
+              "scheduled": "17:38",
+              "expected": null,
+              "platform": "12A",
+              "destinations": [
+                "Upper Northgate Riverside Interchange"
+              ],
+              "status": "no_report"
+            }
+          ]
+        }
+      ]
     }
   ],
   "buses": [
@@ -545,8 +605,6 @@
     {
       "naptan_id": "940GZZLONGST",
       "stop": "Wellington Crescent Tram Stop",
-      "direction": "outbound",
-      "towards": "Upper Northgate Riverside Interchange",
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "arrivals": [
@@ -558,7 +616,19 @@
         },
         {
           "route": "Tram",
+          "destination": "Southmere Harbour Interchange",
+          "minutes": 0,
+          "time": "Due"
+        },
+        {
+          "route": "Tram",
           "destination": "Upper Northgate Riverside Interchange",
+          "minutes": 18,
+          "time": "18 min"
+        },
+        {
+          "route": "Tram",
+          "destination": "Southmere Harbour Interchange",
           "minutes": 18,
           "time": "18 min"
         },
@@ -570,7 +640,19 @@
         },
         {
           "route": "Tram",
+          "destination": "Southmere Harbour Interchange",
+          "minutes": 29,
+          "time": "29 min"
+        },
+        {
+          "route": "Tram",
           "destination": "Upper Northgate Riverside Interchange",
+          "minutes": 41,
+          "time": "41 min"
+        },
+        {
+          "route": "Tram",
+          "destination": "Southmere Harbour Interchange",
           "minutes": 41,
           "time": "41 min"
         },
@@ -579,40 +661,6 @@
           "destination": "Upper Northgate Riverside Interchange",
           "minutes": 55,
           "time": "55 min"
-        }
-      ]
-    },
-    {
-      "naptan_id": "940GZZLONGST",
-      "stop": "Wellington Crescent Tram Stop",
-      "direction": "inbound",
-      "towards": "Southmere Harbour Interchange",
-      "status": "available",
-      "fetched_at": "2026-12-11T17:05:02+00:00",
-      "arrivals": [
-        {
-          "route": "Tram",
-          "destination": "Southmere Harbour Interchange",
-          "minutes": 0,
-          "time": "Due"
-        },
-        {
-          "route": "Tram",
-          "destination": "Southmere Harbour Interchange",
-          "minutes": 18,
-          "time": "18 min"
-        },
-        {
-          "route": "Tram",
-          "destination": "Southmere Harbour Interchange",
-          "minutes": 29,
-          "time": "29 min"
-        },
-        {
-          "route": "Tram",
-          "destination": "Southmere Harbour Interchange",
-          "minutes": 41,
-          "time": "41 min"
         },
         {
           "route": "Tram",
