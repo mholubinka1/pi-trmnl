@@ -1,0 +1,220 @@
+# Weather by part of the day, line status and disruptions, air and pollen, and bin day
+
+## Problem Statement
+
+The Kindle's weather column is busy and short-sighted. Today lists the next six hours one by one, when the owner
+wants the shape of the rest of the day. Below Upcoming there is unused space, and Upcoming has no rule above it,
+unlike Today. The screen also cannot say when a train or tram line is disrupted, whether now or in the coming days.
+Bin day, UV, air quality and pollen all have to be looked up somewhere else.
+
+## Solution
+
+- **Today:** weather by **Part of the day** (Morning, Afternoon, Evening, Overnight). Each part shows its highest
+  temperature, its highest rain chance and its worst conditions.
+- **Upcoming:** a rule above it like Today's, and shorter rows.
+- **Header weather line:** gains UV, air quality and, in season, pollen.
+- **Header bin day:** the next collection and its bins, from the bin reminder on pi-media.
+- **Card titles:** each rail and tram card shows its **Line status** only when its service is disrupted.
+- **Disruptions section:** a new section below Upcoming lists each rail and tram card's **Next disruption**, with
+  its days and route text.
+
+Delivered as five slices, one PR each, cheapest first.
+
+## User Stories
+
+1. As the owner, I want Today to show the weather by part of the day, so that I see the pattern of the rest of the
+   day at a glance instead of six hourly rows.
+2. As the owner, I want Today to start with the part of the day I am in and show up to the next two, so that it
+   always covers what is left of today:
+   - at 08:00: Morning, Afternoon, Evening
+   - at 13:00: Afternoon, Evening, Overnight
+   - at 19:00: Evening, Overnight
+   - at 02:00: Overnight
+3. As the owner, I want Today never to show tomorrow's Morning, so that Today means today. Overnight (00–06) is the
+   night that ends today's day.
+4. As the owner, I want each part to show its highest temperature, highest rain chance and worst conditions over its
+   remaining hours, so that I can plan for the worst of it.
+5. As the owner, I want the Today heading to keep today's high, low and rain chance, so that the day's summary stays
+   in one place.
+6. As the owner, I want a rule above Upcoming like the one above Today, so that the two sections read as separate.
+7. As the owner, I want shorter Upcoming rows, so that the freed space holds disruptions.
+8. As the owner, I want today's highest UV index in the header, so that I know whether I need sun cream.
+9. As the owner, I want the air quality band in the header, so that I know when the air is poor.
+10. As the owner, I want the highest pollen type and its level in the header, shown only in season, so that hay
+    fever days are flagged and nothing shows the rest of the year.
+11. As the owner, I want a rail or tram card's title to show its line status when the service is disrupted, inverted
+    like "Delayed", so that a disruption stands out. An example title is "Fernhill [Minor delays] to Ashby Road".
+12. As the owner, I want normal service to show nothing in the title, so that titles stay clean.
+13. As the owner, I want the bus card left out of line status, so that the bus panel stays as it is.
+14. As the owner, I want a Disruptions section below Upcoming that lists each rail and tram card's next disruption,
+    current or planned, with its days and route text, so that I know about closures before I travel.
+15. As the owner, I want tram and London Overground disruptions from TfL, kept only when they list my stop or close
+    the whole line, so that a closure elsewhere on the line is not shown as mine.
+16. As the owner, I want National Rail disruptions from the National Rail Knowledgebase, named by route rather than
+    by train company, so that I know which line is affected.
+17. As the owner, I want a National Rail card's title to say "Disruption" or "Engineering works" while a
+    Knowledgebase incident naming its station is under way, so that unplanned and planned problems read
+    differently.
+18. As the owner, I want the header to show bin day as "Bins Thu: Recycling · Food", so that I put the right bins out.
+19. As the owner, I want bin day left out of the header when the bin reminder cannot be reached, so that a failure
+    never shows a wrong day.
+20. As the owner, I want the header and the right column checked for overflow in CI, so that the extra content never
+    spills off the screen.
+
+## Implementation Decisions
+
+### Slice 1: weather by part of the day, and the Upcoming rule
+
+- **What the feed sends.** The weather module's `render_weather` builds `weather.parts` in place of `weather.hours`.
+  It uses the hourly Open-Meteo data the forecast already holds, which covers at least two days and so runs past
+  midnight. Each part is an object `{name, start, end, high_c, rain_pct, icon, conditions}`:
+  - `name` is one of Morning, Afternoon, Evening or Overnight.
+  - `start` and `end` are local timestamps.
+  - `high_c` is the highest hourly temperature over the part's remaining hours, from the render time on.
+  - `rain_pct` is the highest hourly rain chance, or null when every hour lacks one.
+  - `icon` and `conditions` come from the highest WMO weather code among those hours, which counts as the worst.
+- **Which parts.** Today covers the current part and the next two, but stops at the end of the Overnight that follows
+  today's Evening. Between 00:00 and 06:00, the current part is that night's Overnight and nothing follows it.
+- **When fewer parts show.** A part with no hourly data left, as happens when the forecast is stale, is left out.
+  `rain_stops_at` is unchanged.
+- **Schema.** `weather.hours` is replaced by `weather.parts` (maxItems 3). The schema change is breaking, but only
+  this repo's template reads it.
+- **Template.**
+  - The Today rows show the part name, its high, its rain chance and its conditions.
+  - The right column's titles after the first get a 2px black top rule, so the Upcoming heading has one.
+  - Upcoming rows shrink from 80px to the 40px the hour rows used.
+
+### Slice 2: UV, air quality and pollen in the header
+
+- **Where the values come from.**
+  - **UV:** the forecast call also asks Open-Meteo for daily `uv_index_max`. The header shows today's value, rounded.
+  - **Air quality and pollen:** one extra call to Open-Meteo's air-quality API, made in the same weather round with
+    the same TTL and the same stale handling. The call asks for the current `european_aqi` and the six pollen types.
+- **Air quality.** The European AQI is banded as Good, Fair, Moderate, Poor, Very poor or Extremely poor.
+- **Pollen.**
+  - The header names the type with the highest level, banded Low, Moderate, High or Very high.
+  - The bands come from per-type grain thresholds that the weather module holds as a table.
+  - Pollen is null when every type is zero or absent, which is how Open-Meteo reports it out of season and outside
+    its coverage.
+- **Schema.** `weather` gains `uv_index` (integer or null), `air_quality` (band or null) and `pollen` (`{type,
+  level}` or null).
+- **When the air call fails.** A failed air-quality call leaves those fields null and does not affect the forecast.
+- **Call budget.** The call-budget test counts the extra call.
+
+### Slice 3: TfL line status and disruptions (trams and London Overground)
+
+- **A new TfL module** fetches `/Line/{ids}/Status/{today}/to/{today+14}` with `detail=true`, using the existing TfL
+  app key.
+- **Which TfL lines each card uses.**
+  - A **tram card** uses the tram line, and its stop's NaPTAN id is already configured.
+  - A **rail card** counts as on a TfL line when its departures include London Overground services. Its TfL stop id
+    and its TfL lines come from a one-off StopPoint lookup of the station, learned and kept like Stop identity.
+- **Which disruptions apply to a card.** A disruption applies when its affected stops include the card's stop, or
+  when it lists no stops and so affects the whole line.
+- **Line status.** This is the TfL status description of a disruption valid now, such as "Minor delays" or "Part
+  closure". "Good service" counts as none.
+- **When the calls run.** Line status calls run once per **Refresh** round, but only every 15 minutes, using a TTL
+  like the weather's. They stay inside the **Quiet window** rule.
+- **Schema.**
+  - A rail board and a tram entry each gain `line_status`, a string or null. For rail it is per station, so all of a
+    board's directions share it.
+  - A new top-level `disruptions` array holds at most one entry per rail board and per tram stop: `{station, line,
+    from, to, summary}`.
+    - `station` is the card's station or stop name.
+    - `line` is the TfL line name, or the route text for National Rail.
+    - `from` and `to` are local dates.
+    - `summary` is the TfL reason trimmed of its leading "LINE NAME:" prefix.
+  - The entry is the earliest disruption that applies.
+- **Template.**
+  - The rail title shows the station, an inverted status badge when `line_status` is set, then "to" and the
+    destination.
+  - The tram title shows the stop name, then the same badge.
+  - The Disruptions section sits below Upcoming and shows a title, then one row per entry: station, days and summary,
+    with the summary cut to the row.
+  - With no entries, the section says "No known disruptions".
+
+### Slice 4: National Rail Knowledgebase status and disruptions
+
+- **Config.** `rail` gains `kb_api_key` (a SecretStr, optional). Without it, National Rail cards show no line status
+  and no disruptions, and nothing is called.
+- **A new rail incidents module** fetches the Knowledgebase Incidents product from Rail Data Marketplace and parses
+  its XML with the hardened parser the repo already uses for NaPTAN.
+- **Which incidents apply.**
+  - An incident applies to a National Rail card when its affected-routes text or its summary names the card's
+    station. The match is on whole words, ignoring case, using the station's name from the departure board.
+  - Its `line` is the incident's routes-affected text, cleaned of HTML.
+- **Line status.** An incident valid now gives "Engineering works" when the Knowledgebase marks it planned, and
+  "Disruption" otherwise.
+- **Disruptions.** The card's entry is the earliest one that applies, from either source. When the station is also on
+  a TfL line, as with London Overground, TfL and the Knowledgebase both feed the same card, and the title shows the
+  first status found.
+- **When the call runs.** The incidents call uses the same 15-minute TTL as slice 3.
+
+### Slice 5: bin day
+
+- **Config.** `config.yml` gains an optional `bins` block holding `url`, an http(s) URL validated like the Terminus
+  url.
+- **A new bins module** fetches the bin reminder's JSON:
+
+  ```json
+  {"fetched_at": "<timestamp>", "next": {"date": "YYYY-MM-DD", "bins": ["Mixed Recycling", "Food Waste"]}}
+  ```
+
+  - It runs every hour.
+  - It keeps the last good answer, and drops it once its `next.date` is past.
+- **Schema.** A new top-level `bins` field: `{date, bins}` or null.
+- **Header.** The header shows `Bins <Ddd>: <bin> · <bin>`, with bin names shortened by a fixed table, so "Mixed
+  Recycling" becomes "Recycling". The header leaves bin day out when `bins` is null.
+- **Not in this repo.** The bin reminder's endpoint is built in the bromley-bin-reminder repo (ADR 0005).
+
+### Across slices
+
+- The feed module wires each new source into its round. Every new field goes into the dashboard schema, and the CI
+  "Render Template" job's fixtures cover them.
+- The README and the `config.yml` template document `rail.kb_api_key` and `bins.url`. Setup leaves both blocks as
+  they are.
+
+## Testing Decisions
+
+- **What a test checks.** Tests check what the owner sees, never helpers. There are two seams:
+  - **The feed's `/dashboard.json`.** A `Feed` with a settable clock and a fake transport that answers Open-Meteo, the
+    air-quality API, TfL line status, the Knowledgebase and the bin reminder. Every document is validated against the
+    dashboard schema. Prior art: `test_weather.py`, `test_stop_arrivals.py`, `test_call_budget.py`.
+  - **The screen.** The template is rendered from a dashboard document (prior art: `test_dashboard_screen.py`). The
+    browser overflow and screenshot checks in `test_dashboard_screenshot.py` cover the header and the right column at
+    their fullest.
+  - Config is checked through `get_settings` (prior art: `test_config.py`).
+- **Part of the day.** Scenarios at the times listed in story 2, plus the boundary hours 06:00, 12:00, 18:00 and
+  00:00. Add a case near midnight in summer time, where the local and UTC dates differ (Criteria gist). Add a stale
+  forecast with too few hours left.
+- **Disruptions.**
+  - A disruption elsewhere on the line is not shown; a whole-line closure is.
+  - The earliest of several applies.
+  - Each source fails without affecting the other.
+- **Knowledgebase.** Name matching on whole words, so a station whose name is part of another is not matched. Planned
+  and unplanned incidents give different titles. A missing key makes no call.
+- **Bins.**
+  - An unreachable bin reminder leaves bin day out.
+  - A past date is dropped.
+  - Bin names are shortened.
+- **Fixtures.** Every fixture uses made-up station names, stop ids and routes, because the repo is public. Fixtures
+  are trimmed from real answers, with the names replaced.
+
+## Out of Scope
+
+- The bin reminder's JSON endpoint, built in the bromley-bin-reminder repo.
+- Line status or disruptions for bus routes.
+- The calendar (#19, #20) and the Kindle's fetch time (#18).
+- Subscribing to Knowledgebase Incidents on Rail Data Marketplace and putting its key on the Pi: the owner does this.
+- Real-time Knowledgebase push feeds. The feed polls.
+
+## Further Notes
+
+- The two disruption sources are explained in ADR 0004. Bin day crossing into the bin reminder's repo is explained
+  in ADR 0005.
+- TfL's line status for National Rail covers only whole train companies, and it showed "Good Service" across
+  Christmas closures. That is why slice 4 exists.
+- The Knowledgebase Incidents response format (XML) and its fields were not confirmed against a live answer. Slice 4
+  starts by fetching one with the owner's new key and trimming it into a fixture.
+- The Today heading still shows `days[0]`. Between 00:00 and 06:00 that is the new calendar day, while the Overnight
+  row belongs to the previous one. This is accepted.
