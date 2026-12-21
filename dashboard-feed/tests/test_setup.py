@@ -1878,6 +1878,20 @@ def test_setup_keeps_the_terminus_login(tmp_path: Path) -> None:
     assert written["terminus"] == terminus
 
 
+def test_setup_treats_an_empty_terminus_block_as_none(tmp_path: Path) -> None:
+    # Given a keys-only config.yml whose terminus block was left empty
+    config_file = tmp_path / "config.yml"
+    config_file.write_text(KEYS_ONLY + "terminus:\n", encoding="utf-8")
+
+    # When the user runs setup and enters a known postcode
+    exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then setup carries on as with no block, and writes none back
+    assert exit_code == 0
+    written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert "terminus" not in written
+
+
 def test_setup_refuses_a_bad_terminus_login_before_asking_anything(
     tmp_path: Path,
 ) -> None:

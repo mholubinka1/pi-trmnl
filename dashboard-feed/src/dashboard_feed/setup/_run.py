@@ -218,9 +218,7 @@ def _pick_stops(
         if cards(rail_directions, trams) > MAX_CARDS - TRAM_CARDS:
             fitting = [stop for stop in remaining if not _is_tram(stop.naptan_id)]
             if len(fitting) < len(remaining) and not said_no_trams:
-                console.say(
-                    f"Tram stops are not offered: they need {TRAM_CARDS} free cards."
-                )
+                console.say("Tram stops are not offered: the screen has no card left.")
                 said_no_trams = True
             remaining = fitting
         if len(picked) - trams >= MAX_BUS_STOPS:
@@ -260,7 +258,7 @@ def _config_complaints(
     block it would have to write back."""
     if missing_key:
         return [f"{missing_key} is not filled in: set it in {config_file}."]
-    if "terminus" not in config:
+    if config.get("terminus") is None:
         return []
     try:
         Terminus.model_validate(config["terminus"])
