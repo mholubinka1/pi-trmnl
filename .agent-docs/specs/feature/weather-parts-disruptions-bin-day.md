@@ -12,7 +12,7 @@ Bin day, UV, air quality and pollen all have to be looked up somewhere else.
 - **Today:** weather by **Part of the day** (Morning, Afternoon, Evening, Overnight). Each part shows its highest
   temperature, its highest rain chance and its worst conditions.
 - **Upcoming:** a rule above it like Today's, and shorter rows.
-- **Header weather line:** gains UV, air quality and, in season, pollen.
+- **Header weather:** a second line under the weather line shows UV, air quality and, in season, pollen.
 - **Header bin day:** the next collection and its bins, from the bin reminder on pi-media.
 - **Card titles:** each rail and tram card shows its **Line status** only when its service is disrupted.
 - **Disruptions section:** a new section below Upcoming lists each rail and tram card's **Next disruption**, with
@@ -91,7 +91,8 @@ Delivered as five slices, one PR each, cheapest first.
   - **Air quality and pollen:** one extra call to Open-Meteo's air-quality API, made in the same weather round with
     the same TTL. The call asks for the current `european_aqi` and the six pollen types.
 - **Where the header shows them.** On a second, smaller line under the weather line, as "UV 3 · Air Moderate ·
-  Pollen High (grass)". One line with everything would cut the date short.
+  Pollen High (grass)". One line with everything would cut the date short. The weather line shrinks from 28px
+  to 26px, so that the fullest header fits.
 - **Air quality.** The European AQI is banded as Good, Fair, Moderate, Poor, Very poor or Extremely poor. Where two
   bands meet, the better one applies, so 20 is Good.
 - **Pollen.**

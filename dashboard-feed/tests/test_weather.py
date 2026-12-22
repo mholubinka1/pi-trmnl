@@ -682,6 +682,19 @@ def test_a_failed_air_quality_call_leaves_the_forecast_and_uv_showing(
     assert "Air quality unavailable: HTTPStatusError 503" in caplog.messages
 
 
+def test_an_air_quality_answer_without_readings_leaves_the_forecast_showing() -> None:
+    # Given Open-Meteo's air quality answering with no current readings
+    upstream = Upstream()
+    upstream.air = lambda _: httpx.Response(200, json={})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then only air quality and pollen are missing
+    assert weather["status"] == "available"
+    assert (weather["air_quality"], weather["pollen"]) == (None, None)
+
+
 def test_air_quality_and_pollen_show_when_the_forecast_fails() -> None:
     # Given Open-Meteo's forecast failing and its air quality answering
     upstream = Upstream()
