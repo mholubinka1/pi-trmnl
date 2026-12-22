@@ -20,8 +20,13 @@ SEARCH_URL = stoppoints.TFL_API + "/StopPoint/Search"
 TRAM_LINE = "tram"
 OVERGROUND = "overground"  # TfL's mode name
 LOOK_AHEAD = datetime.timedelta(days=14)
+# TfL's statusSeverity numbers are not in order of severity. Worst first: Closed, Not
+# Running, Suspended, Planned Closure, Part Suspended, Part Closed, Part Closure,
+# Severe Delays, Bus Service, Reduced Service, Minor Delays.
+WORST_FIRST = (1, 16, 2, 4, 3, 11, 5, 6, 8, 7, 9)
 # TfL statusSeverity values that are no disruption
 GOOD_SERVICE = 10
+NO_ISSUES = 18
 CLOSED_FOR_THE_NIGHT = 20  # "Service Closed"
 LAST_TRAMS = datetime.time(1, 30)  # a service day's trams run until this time
 FIRST_TRAMS = datetime.time(4, 30)  # and the next one's run from this time
@@ -39,7 +44,7 @@ def _moment(value: str) -> datetime.datetime:
 
 def _summary(reason: str, line: str) -> str:
     """TfL's reason without the line name it opens with."""
-    prefix = rf"^\s*(?:{re.escape(line)} line|london trams):"
+    prefix = rf"^\s*(?:{re.escape(line)}(?: line)?|london trams):"
     return re.sub(prefix, "", reason, flags=re.IGNORECASE).strip()
 
 
@@ -111,15 +116,17 @@ async def find_station(
             raise LookupError("no station of that name")
         url = stoppoints.STOPPOINT_URL.format(naptan_id=quote(match, safe=""))
         nodes = list(_tree(await get_json(client, url, app_key)))
+        lines = frozenset(
+            line
+            for node in nodes
+            for group in node.get("lineModeGroups") or []
+            if group["modeName"] == OVERGROUND
+            for line in group["lineIdentifier"]
+        )
+        if not lines:
+            raise LookupError("no London Overground lines")
         return Station(
-            frozenset(node["naptanId"] for node in nodes if "naptanId" in node),
-            frozenset(
-                line
-                for node in nodes
-                for group in node.get("lineModeGroups") or []
-                if group["modeName"] == OVERGROUND
-                for line in group["lineIdentifier"]
-            ),
+            frozenset(node["naptanId"] for node in nodes if "naptanId" in node), lines
         )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a failed lookup leaves the card without a status, to retry.
@@ -133,7 +140,7 @@ class Status:
 
     line_id: str
     line: str  # its name
-    severity: int  # TfL's statusSeverity; lower is worse
+    severity: int  # rank in WORST_FIRST, any other code last; lower is worse
     description: str  # in sentence case
     summary: str
     stops: frozenset[str]  # empty when the whole line is affected
@@ -147,15 +154,13 @@ class Status:
         reason = raw.get("reason") or ""
         if not all(isinstance(value, str) for value in (line, description, reason)):
             raise TypeError("line, description or reason is not a string")
-        severity = raw["statusSeverity"]
-        if not isinstance(severity, int):
-            raise TypeError("statusSeverity is not a number")
+        code = raw["statusSeverity"]
         description = description.capitalize()
         disruption = raw.get("disruption") or {}
         return cls(
             line_id,
             line,
-            severity,
+            WORST_FIRST.index(code) if code in WORST_FIRST else len(WORST_FIRST),
             description,
             _summary(reason, line) or description,
             frozenset(s["naptanId"] for s in disruption.get("affectedStops") or []),
@@ -183,7 +188,8 @@ async def fetch_statuses(
             Status.parse(line["id"], line["name"], raw)
             for line in await get_json(client, url, app_key)
             for raw in line["lineStatuses"]
-            if raw["statusSeverity"] not in (GOOD_SERVICE, CLOSED_FOR_THE_NIGHT)
+            if raw["statusSeverity"]
+            not in (GOOD_SERVICE, NO_ISSUES, CLOSED_FOR_THE_NIGHT)
         ]
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a failed status call leaves the departures as they are.

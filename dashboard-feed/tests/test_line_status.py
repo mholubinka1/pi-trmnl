@@ -1,5 +1,7 @@
+import asyncio
 import datetime
 import json
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -10,6 +12,7 @@ import httpx
 import jsonschema
 import pytest
 
+from dashboard_feed import feed as feed_module
 from dashboard_feed.config import Settings
 from dashboard_feed.feed import Feed
 
@@ -144,6 +147,7 @@ class Upstream:
         self.line_status: Reply = self._asked_lines
         self.board: Reply = answers(board(operator_code))
         self.search: Reply = answers(FERNHILL_MATCHES)
+        self.interchange: Reply = answers(FERNHILL_HUB)
         self.line_status_requests: list[httpx.Request] = []
         self.search_requests: list[httpx.Request] = []
 
@@ -169,7 +173,7 @@ class Upstream:
             self.search_requests.append(request)
             return self.search(request)
         if request.url.path == "/StopPoint/HUBFNH":
-            return answers(FERNHILL_HUB)(request)
+            return self.interchange(request)
         return httpx.Response(404)
 
 
@@ -415,15 +419,54 @@ def test_the_most_severe_disruption_under_way_is_the_status() -> None:
     ]
 
 
-def test_a_line_closed_for_the_night_is_not_disrupted() -> None:
-    # Given 00:20, when TfL says the line's service has closed until the morning
-    closed = disruption(
-        "Service Closed",
-        severity=20,
+@pytest.mark.parametrize(
+    ("worse", "milder", "status"),
+    [
+        pytest.param(
+            ("Not Running", 16),
+            ("Minor Delays", 9),
+            "Not running",
+            id="not running over minor delays",
+        ),
+        pytest.param(
+            ("Minor Delays", 9),
+            ("Special Service", 0),
+            "Minor delays",
+            id="minor delays over a special service",
+        ),
+    ],
+)
+def test_statuses_are_ranked_by_how_bad_they_are_not_by_tfls_number(
+    worse: tuple[str, int], milder: tuple[str, int], status: str
+) -> None:
+    # Given two disruptions under way, the milder one listed first
+    upstream = Upstream(line("tram", "Tram", disruption(*milder), disruption(*worse)))
+
+    # When Terminus GETs /dashboard.json
+    (tram,) = dashboard(upstream)["trams"]
+
+    # Then the tram stop's status is the worse one
+    assert tram["line_status"] == status
+
+
+@pytest.mark.parametrize(
+    ("description", "severity"),
+    [
+        pytest.param("Service Closed", 20, id="closed for the night"),
+        pytest.param("No Issues", 18, id="no issues"),
+    ],
+)
+def test_a_status_that_is_no_disruption_is_not_shown(
+    description: str, severity: int
+) -> None:
+    # Given 00:20, and a status under way that TfL does not count as a disruption
+    status = disruption(
+        description,
+        severity=severity,
         periods=(("2026-12-14T00:10:00Z", "2026-12-14T04:00:00Z"),),
         reason="London Trams: Service will resume later this morning.",
     )
-    upstream = Upstream(line("tram", "Tram", closed))
+    upstream = Upstream(line("tram", "Tram", status))
 
     # When Terminus GETs /dashboard.json
     document = dashboard(
@@ -512,6 +555,24 @@ FERNHILL_AND_TRAM = {**TRAM_ONLY, "boards": FERNHILL_ONLY["boards"]}
     [
         pytest.param(fails, id="an error"),
         pytest.param(answers({"message": "unexpected"}), id="an unexpected answer"),
+        pytest.param(
+            answers(
+                [
+                    line(
+                        "tram",
+                        "Tram",
+                        disruption(
+                            periods=(("2026-12-14T07:00:00", "2026-12-14T12:00:00"),)
+                        ),
+                    )
+                ]
+            ),
+            id="a validity period with no time zone",
+        ),
+        pytest.param(
+            answers([line("tram", "Tram", disruption(description=9))]),  # type: ignore[arg-type]
+            id="a description that is a number",
+        ),
     ],
 )
 def test_a_failed_line_status_call_leaves_the_departures_alone(reply: Reply) -> None:
@@ -538,10 +599,22 @@ def test_a_failed_line_status_call_leaves_the_departures_alone(reply: Reply) -> 
     assert station["directions"] == before["rail"][0]["directions"]
 
 
-def test_a_station_tfl_could_not_find_is_looked_up_again_and_then_remembered() -> None:
-    # Given a whole-line disruption, and a station search that fails at 08:00
+@pytest.mark.parametrize(
+    "search",
+    [
+        pytest.param(fails, id="a failing search"),
+        pytest.param(
+            answers({"matches": [{"id": "HUBASB", "name": "Ashby"}]}),
+            id="no match of that name",
+        ),
+    ],
+)
+def test_a_station_tfl_could_not_find_is_looked_up_again_and_then_remembered(
+    search: Reply,
+) -> None:
+    # Given a whole-line disruption, and a station search that finds nothing at 08:00
     upstream = Upstream(line("heron", "Heron", disruption()))
-    upstream.search = fails
+    upstream.search = search
     clock = SettableClock(EIGHT_AM)
     with running_feed(upstream, clock, FERNHILL_ONLY) as get:
         assert get()["rail"][0]["line_status"] is None
@@ -556,3 +629,75 @@ def test_a_station_tfl_could_not_find_is_looked_up_again_and_then_remembered() -
     # Then the station has its status, and is not searched for a third time
     assert found["rail"][0]["line_status"] == "Minor delays"
     assert len(upstream.search_requests) == 2
+
+
+def test_a_station_whose_board_failed_has_its_status_at_the_next_refresh() -> None:
+    # Given a whole-line disruption, and a departure board that fails at 08:00
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = fails
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        assert get()["rail"][0]["line_status"] is None
+
+        # When the board answers a minute later
+        upstream.board = answers(board())
+        clock.advance(60)
+        (station,) = get()["rail"]
+
+    # Then the station has its status
+    assert station["line_status"] == "Minor delays"
+
+
+def test_a_station_tfl_gave_no_overground_lines_for_is_looked_up_again() -> None:
+    # Given a whole-line disruption, and a StopPoint answer at 08:00 that names no
+    # Overground line
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.interchange = answers({"naptanId": "HUBFNH", "children": []})
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        assert get()["rail"][0]["line_status"] is None
+
+        # When TfL answers with the line 15 minutes later
+        upstream.interchange = answers(FERNHILL_HUB)
+        clock.advance(15 * 60)
+        (station,) = get()["rail"]
+
+    # Then the station has its status
+    assert station["line_status"] == "Minor delays"
+
+
+@pytest.mark.parametrize("prefix", ["HERON LINE: ", "Heron: ", ""])
+def test_a_summary_is_tfls_reason_without_the_line_name_it_opens_with(
+    prefix: str,
+) -> None:
+    # Given a disruption whose reason opens with the line's name, or does not
+    delays = disruption(reason=f"{prefix}Minor delays towards Ashby.")
+    upstream = Upstream(line("heron", "Heron", delays))
+
+    # When Terminus GETs /dashboard.json
+    (entry,) = dashboard(upstream, cards=FERNHILL_ONLY)["disruptions"]
+
+    # Then the summary is the reason alone
+    assert entry["summary"] == "Minor delays towards Ashby."
+
+
+def test_a_line_status_call_that_never_finishes_does_not_hold_up_the_departures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given a line status reply that never completes, and a short deadline
+    monkeypatch.setattr(feed_module, "LINE_STATUS_DEADLINE_SECONDS", 0.1)
+
+    async def never(_: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(3600)
+        raise AssertionError("unreachable")
+
+    upstream = Upstream()
+    upstream.line_status = never  # type: ignore[assignment]
+
+    # When Terminus GETs /dashboard.json
+    started = time.monotonic()
+    (tram,) = dashboard(upstream)["trams"]
+
+    # Then it is answered soon, with the departures and no status
+    assert time.monotonic() - started < 5
+    assert (tram["status"], tram["line_status"]) == ("available", None)

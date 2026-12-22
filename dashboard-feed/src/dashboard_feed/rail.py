@@ -10,6 +10,7 @@ from typing import Any
 import httpx
 
 from dashboard_feed.config import Board
+from dashboard_feed.tfl import failure_reason
 
 logger = logging.getLogger(__name__)
 
@@ -121,10 +122,9 @@ async def fetch_board(
             )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.
-        reason = type(error).__name__
-        if isinstance(error, httpx.HTTPStatusError):
-            reason += f" {error.response.status_code}"
-        logger.warning("Rail board %s unavailable: %s", board.crs, reason)
+        logger.warning(
+            "Rail board %s unavailable: %s", board.crs, failure_reason(error)
+        )
         return None
 
 

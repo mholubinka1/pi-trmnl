@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 CACHE_TTL = datetime.timedelta(seconds=60)
 WEATHER_TTL = datetime.timedelta(minutes=10)
 LINE_STATUS_TTL = datetime.timedelta(minutes=15)
+LINE_STATUS_DEADLINE_SECONDS = 10
 SETTLE_SECONDS = 5  # how long /fonts/settle holds a request; see Feed.get
 
 
@@ -74,16 +75,11 @@ def _within(
     return datetime.timedelta(0) <= elapsed < ttl
 
 
-def _listing(
-    disruptions: list[dict[str, str]],
-    station_name: str,
-    card: tuple[str | None, dict[str, str] | None],
-) -> str | None:
-    """List a card's disruption, if it has one, and return its line status."""
-    line_status, disruption = card
-    if disruption:
-        disruptions.append({"station": station_name, **disruption})
-    return line_status
+def _at_station(
+    station_name: str, disruption: dict[str, str] | None
+) -> dict[str, str] | None:
+    """A card's disruption as the Disruptions section lists it, if it has one."""
+    return {"station": station_name, **disruption} if disruption else None
 
 
 @dataclass(frozen=True)
@@ -244,16 +240,27 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         started = self._line_status_started
         if started and _within(started, now, LINE_STATUS_TTL):
             return
-        self._line_status_started = now
         app_key = self._settings.tfl.app_key.get_secret_value()
-        await self._learn_stations(app_key, latest)
-        stations = [station for station in self._stations if station] + [
-            Station.tram_stop(stop.naptan_id)
-            for stop in self._settings.bus_stops
-            if stop.is_tram
-        ]
-        lines = {line for station in stations for line in station.lines}
-        self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
+        try:
+            async with asyncio.timeout(LINE_STATUS_DEADLINE_SECONDS):
+                await self._learn_stations(app_key, latest)
+                stations = [station for station in self._stations if station] + [
+                    Station.tram_stop(stop.naptan_id)
+                    for stop in self._settings.bus_stops
+                    if stop.is_tram
+                ]
+                lines = {line for station in stations for line in station.lines}
+                # A failed board may yet show an Overground station: no call, so
+                # ask again.
+                if lines or None not in latest.boards:
+                    self._line_status_started = now
+                self._statuses = await fetch_statuses(
+                    self._client, app_key, lines, now.date()
+                )
+        except TimeoutError:
+            logger.warning("Line status unavailable: TimeoutError")
+            self._statuses = []
+            self._line_status_started = now
 
     async def _learn_stations(self, app_key: str, latest: _Round) -> None:
         """Look up each London Overground station not yet known."""
@@ -332,11 +339,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             )
             line_status = None
             if station:
-                line_status = _listing(
-                    disruptions,
-                    board.name,
-                    card_status(self._statuses, station, now),
-                )
+                line_status, disruption = card_status(self._statuses, station, now)
+                if listed := _at_station(board.name, disruption):
+                    disruptions.append(listed)
             rail.append({**entry, "line_status": line_status})
         return rail, disruptions
 
@@ -355,12 +360,11 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         ):
             entry = render_stop(stop, data, identity, fetched_at, now, asleep)
             if stop.is_tram:
-                station = Station.tram_stop(stop.naptan_id)
-                line_status = _listing(
-                    disruptions,
-                    entry["stop"] or "Tram stop",
-                    card_status(self._statuses, station, now),
+                line_status, disruption = card_status(
+                    self._statuses, Station.tram_stop(stop.naptan_id), now
                 )
+                if listed := _at_station(entry["stop"] or "Tram stop", disruption):
+                    disruptions.append(listed)
                 trams.append({**entry, "line_status": line_status})
             else:
                 buses.append(entry)
