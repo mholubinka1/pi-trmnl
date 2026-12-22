@@ -506,10 +506,11 @@ def test_line_status_is_asked_for_at_most_every_15_minutes() -> None:
         clock.advance(15 * 60 - 1)
         (tram,) = get()["trams"]
 
-        # Then the first answer still stands, from one call for the next 14 days
+        # Then the first answer still stands, from one call for the next 14 days,
+        # whose end TfL leaves out
         assert tram["line_status"] == "Minor delays"
         (request,) = upstream.line_status_requests
-        assert request.url.path == "/Line/tram/Status/2026-12-14/to/2026-12-28"
+        assert request.url.path == "/Line/tram/Status/2026-12-14/to/2026-12-29"
         assert request.url.params["detail"] == "true"
 
         # And a second later the feed asks again
@@ -670,11 +671,23 @@ def test_a_station_whose_board_failed_has_its_status_at_the_next_refresh() -> No
     assert station["line_status"] == "Minor delays"
 
 
-def test_a_station_tfl_gave_no_overground_lines_for_is_looked_up_again() -> None:
-    # Given a whole-line disruption, and a StopPoint answer at 08:00 that names no
+@pytest.mark.parametrize(
+    "interchange",
+    [
+        pytest.param(
+            answers({"naptanId": "HUBFNH", "children": []}), id="no overground lines"
+        ),
+        pytest.param(fails, id="an error"),
+        pytest.param(answers([]), id="an unexpected answer"),
+    ],
+)
+def test_a_station_tfl_gave_no_overground_lines_for_is_looked_up_again(
+    interchange: Reply,
+) -> None:
+    # Given a whole-line disruption, and a StopPoint lookup at 08:00 that gives no
     # Overground line
     upstream = Upstream(line("heron", "Heron", disruption()))
-    upstream.interchange = answers({"naptanId": "HUBFNH", "children": []})
+    upstream.interchange = interchange
     clock = SettableClock(EIGHT_AM)
     with running_feed(upstream, clock, FERNHILL_ONLY) as get:
         assert get()["rail"][0]["line_status"] is None
@@ -826,6 +839,33 @@ def test_the_listed_one_of_two_equal_disruptions_does_not_hang_on_tfls_order(
 
     # Then the same one is listed
     assert entry["summary"] == "Delays towards Ashby."
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_the_listed_one_of_two_lines_equal_disruptions_does_not_hang_on_tfls_order(
+    order: int,
+) -> None:
+    # Given Fernhill is on two lines, both disrupted alike with no reason given
+    upstream = Upstream()
+    upstream.interchange = answers(
+        {
+            "naptanId": "HUBFNH",
+            "lineModeGroups": [
+                {"modeName": "overground", "lineIdentifier": ["heron", "kestrel"]}
+            ],
+        }
+    )
+    both = [
+        line("heron", "Heron", disruption(reason="")),
+        line("kestrel", "Kestrel", disruption(reason="")),
+    ]
+    upstream.line_status = answers(both[::order])
+
+    # When Terminus GETs /dashboard.json
+    (entry,) = dashboard(upstream, cards=FERNHILL_ONLY)["disruptions"]
+
+    # Then the same line is listed
+    assert entry["line"] == "Heron"
 
 
 def test_a_tram_stop_tfl_gave_no_name_for_is_listed_as_a_tram_stop() -> None:

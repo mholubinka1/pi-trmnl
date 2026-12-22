@@ -103,8 +103,8 @@ Delivered as five slices, one PR each, cheapest first.
 
 ### Slice 3: TfL line status and disruptions (trams and London Overground)
 
-- **A new TfL module** fetches `/Line/{ids}/Status/{today}/to/{today+14}` with `detail=true`, using the existing TfL
-  app key.
+- **A new TfL module** fetches `/Line/{ids}/Status/{today}/to/{today+15}` with `detail=true` (TfL leaves the
+  end day out), using the existing TfL app key.
 - **Which TfL lines each card uses.**
   - A **tram card** uses the tram line, and its stop's NaPTAN id is already configured.
   - A **rail card** counts as on a TfL line when its departures include London Overground services. Its TfL stop id

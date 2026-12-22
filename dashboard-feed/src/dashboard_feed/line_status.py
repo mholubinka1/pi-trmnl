@@ -195,7 +195,8 @@ async def fetch_statuses(
     try:
         async with asyncio.timeout(DEADLINE_SECONDS):
             ids = ",".join(quote(line_id, safe="") for line_id in sorted(line_ids))
-            url = STATUS_URL.format(ids=ids, start=today, end=today + LOOK_AHEAD)
+            end = today + LOOK_AHEAD + DAY  # TfL leaves the end day out
+            url = STATUS_URL.format(ids=ids, start=today, end=end)
             return [
                 Status.parse(line["id"], line["name"], raw)
                 for line in await get_json(client, url, app_key)
@@ -227,7 +228,8 @@ def card_status(
             for start, end in status.periods
             if end >= now
         ),
-        key=lambda found: (found[0], found[2].severity, found[2].summary),
+        # The rest only settles ties, so that TfL's order does not.
+        key=lambda f: (f[0], f[2].severity, f[2].summary, f[2].line_id),
     )
     if not ahead:
         return None, None

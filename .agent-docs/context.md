@@ -33,7 +33,7 @@ The time the dashboard-feed makes no upstream calls: from the Kindle's sleep sta
 _Avoid_: night mode, off hours
 
 **Refresh**:
-One round of upstream calls, one per rail station and one per bus or tram stop (plus a StopPoint lookup for a stop with no Stop identity yet), made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. Line status is asked for at most every 15 minutes, in one TfL call for all the cards' lines, after a one-off TfL search for each London Overground station. A board's `fetched_at` records its last successful refresh.
+One round of upstream calls, one per rail station and one per bus or tram stop (plus a StopPoint lookup for a stop with no Stop identity yet), made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. Line status is asked for at most every 15 minutes, in one TfL call for all the cards' lines, after looking up each London Overground station in TfL until it is found. A board's `fetched_at` records its last successful refresh.
 _Avoid_: poll, sync, update
 
 **Stop identity**:
