@@ -4,11 +4,13 @@ import asyncio
 import datetime
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
 
 from dashboard_feed.config import Board
+from dashboard_feed.tfl import failure_reason
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +21,15 @@ BOARD_URL = (
 BOARD_ROWS = 25  # RDM's maximum; its default of 10 can leave one direction empty
 BOARD_DEADLINE_SECONDS = 15
 _CLOCK = re.compile(r"\d{2}:\d{2}")
+
+
+@dataclass(frozen=True)
+class BoardAnswer:
+    """What one station's board said."""
+
+    directions: list[dict[str, Any]]  # in the schema's shape
+    location_name: str | None  # the station's name, as the board gives it
+    has_overground: bool  # whether London Overground runs any departure on the card
 
 
 def _status(service: dict[str, Any]) -> tuple[str, str | None]:
@@ -74,20 +85,25 @@ def _empty_directions(board: Board) -> list[dict[str, Any]]:
     ]
 
 
-def _split(board: Board, services: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _split(
+    board: Board, services: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], bool]:
+    """The departures by direction, and whether London Overground runs any of them."""
+    has_overground = False
     directions = _empty_directions(board)
     for service in services:
         calls = _calling_crs(service)
         for direction, out in zip(board.directions, directions):
             if calls & set(direction.destinations):
                 out["departures"].append(_departure(service))
+                has_overground |= service.get("operatorCode") == "LO"
                 break
-    return directions
+    return directions, has_overground
 
 
 async def fetch_board(
     client: httpx.AsyncClient, api_key: str, board: Board
-) -> list[dict[str, Any]] | None:
+) -> BoardAnswer | None:
     """One station's departures split by direction, or None on any failure."""
     try:
         async with asyncio.timeout(BOARD_DEADLINE_SECONDS):
@@ -97,18 +113,22 @@ async def fetch_board(
                 headers={"x-apikey": api_key},
             )
             response.raise_for_status()
-            services = response.json().get("trainServices")
+            answer = response.json()
+            services = answer.get("trainServices")
             if services is None:  # LDBWS leaves the key out when nothing departs
                 services = []
             elif not isinstance(services, list):
                 raise ValueError("trainServices is not a list")
-            return _split(board, services)
+            name = answer.get("locationName")
+            directions, has_overground = _split(board, services)
+            return BoardAnswer(
+                directions, name if isinstance(name, str) else None, has_overground
+            )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.
-        reason = type(error).__name__
-        if isinstance(error, httpx.HTTPStatusError):
-            reason += f" {error.response.status_code}"
-        logger.warning("Rail board %s unavailable: %s", board.crs, reason)
+        logger.warning(
+            "Rail board %s unavailable: %s", board.crs, failure_reason(error)
+        )
         return None
 
 

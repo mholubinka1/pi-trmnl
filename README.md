@@ -26,7 +26,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 | `terminus-renderer` | Runs Terminus's background jobs with Sidekiq, mainly turning screens into e-ink images with headless Chromium and saving them to the uploads folder on pi-media for the server to hand out. |
 | `terminus-postgres` | PostgreSQL database holding all Terminus state (accounts, devices, screens and playlists), with its data in an ext4 disk image loop-mounted from pi-media and reachable only from inside the stack. |
 | `terminus-queue` | Valkey (an open-source Redis fork) holding the job queue that the server fills and the renderer works through, plus a short-term cache, saved to a snapshot on pi-media and reachable only from inside the stack. |
-| `terminus-dashboard-feed` | Collects trains, trams, buses and the weather for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
+| `terminus-dashboard-feed` | Collects trains, trams, buses, TfL line status and the weather for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
 
 ## Files
 
@@ -357,6 +357,11 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 
 `terminus-dashboard-feed` builds the screen's data and serves it to Terminus. Terminus reaches it at
 `http://dashboard-feed:8080/dashboard.json`.
+
+For tram stops and London Overground stations it also asks TfL for line status, today and the next 14 days, at most
+every 15 minutes and never in the quiet window. An Overground station's TfL stop and lines are looked up by its name.
+In `dashboard.json`, each rail and tram entry's `line_status` is the status under way (or null), and `disruptions`
+lists each one's next disruption with its first and last days and TfL's summary.
 
 ### Set up config.yml
 

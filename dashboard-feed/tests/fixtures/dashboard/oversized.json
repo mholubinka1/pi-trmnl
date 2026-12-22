@@ -5,6 +5,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 1",
       "crs": "ZZE",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -117,6 +118,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 2",
       "crs": "ZZF",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -229,6 +231,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 3",
       "crs": "ZZG",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -341,6 +344,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 4",
       "crs": "ZZH",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -697,6 +701,7 @@
     {
       "naptan_id": "940GZZLONGST",
       "stop": "Wellington Crescent Tram Stop",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "arrivals": [
@@ -763,6 +768,7 @@
       ]
     }
   ],
+  "disruptions": [],
   "weather": {
     "status": "available",
     "fetched_at": "2026-12-11T17:05:02+00:00",

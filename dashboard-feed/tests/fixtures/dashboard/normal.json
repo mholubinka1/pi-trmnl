@@ -5,6 +5,7 @@
     {
       "station": "Alder Park",
       "crs": "ZZA",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -86,6 +87,7 @@
     {
       "station": "Cedar Vale",
       "crs": "ZZC",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -127,6 +129,7 @@
     {
       "station": "Elm Road",
       "crs": "ZZD",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -237,6 +240,7 @@
     {
       "naptan_id": "940GZZPLACEH",
       "stop": "Placeholder Halt",
+      "line_status": null,
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "arrivals": [
@@ -271,6 +275,22 @@
           "time": "29 min"
         }
       ]
+    }
+  ],
+  "disruptions": [
+    {
+      "station": "Alder Park",
+      "line": "Heron",
+      "from": "2026-12-25",
+      "to": "2026-12-26",
+      "summary": "Christmas Day, 25 December, and Boxing Day, 26 December, no service on the line."
+    },
+    {
+      "station": "Placeholder Halt",
+      "line": "Tram",
+      "from": "2026-12-17",
+      "to": "2026-12-17",
+      "summary": "Thursday 17 December, a reduced service between Placeholder Halt and Eastfield."
     }
   ],
   "weather": {

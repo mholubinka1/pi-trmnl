@@ -5,6 +5,7 @@
     {
       "station": "Alder Park",
       "crs": "ZZA",
+      "line_status": null,
       "status": "unavailable",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -21,6 +22,7 @@
     {
       "station": "Cedar Vale",
       "crs": "ZZC",
+      "line_status": null,
       "status": "unavailable",
       "fetched_at": null,
       "directions": [
@@ -33,6 +35,7 @@
     {
       "station": "Elm Road",
       "crs": "ZZD",
+      "line_status": null,
       "status": "unavailable",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -85,11 +88,13 @@
     {
       "naptan_id": "940GZZPLACEH",
       "stop": null,
+      "line_status": null,
       "status": "unavailable",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "arrivals": []
     }
   ],
+  "disruptions": [],
   "weather": {
     "status": "unavailable",
     "fetched_at": null,

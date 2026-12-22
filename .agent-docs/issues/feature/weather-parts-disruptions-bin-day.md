@@ -1,4 +1,4 @@
-> #73 done in #78. #74–#77 still to do, one PR each.
+> #73 done in #78, #75 done in #79. #74, #76 and #77 still to do, one PR each.
 
 # Issues: feature/weather-parts-disruptions-bin-day
 
@@ -82,16 +82,16 @@ next 14 days. It learns each station's TfL stop and lines once.
 
 ### Acceptance criteria
 
-- [ ] Given a tram stop listed in a current TfL disruption, when the dashboard is requested, then its title shows TfL's status inverted.
-- [ ] Given only Good Service on a card's lines, when the dashboard is requested, then its title has no status badge.
-- [ ] Given a disruption on the line that lists other stops only, when the dashboard is requested, then it is not shown; and given one that lists no stops, then it is shown.
-- [ ] Given two disruptions that apply to one card, when the dashboard is requested, then the Disruptions section shows the earliest.
-- [ ] Given Fernhill is served by London Overground and has a part closure now, when the dashboard is requested, then every Fernhill direction's title reads "Fernhill [Part closure] to Ashby".
-- [ ] Given a rail board with no London Overground services, when the dashboard is requested, then no TfL line status call is made for it.
-- [ ] Given the TfL line status call fails, when the dashboard is requested, then those cards show no status or disruption and their departures are unaffected.
-- [ ] Given two requests within 15 minutes, when the dashboard is requested, then one line status call is made; and in the Quiet window none is made.
-- [ ] Given no known disruptions, when the screen is rendered, then the Disruptions section says "No known disruptions".
-- [ ] Given the fullest Disruptions section, when the screen is rendered in the browser, then nothing overflows.
+- [x] Given a tram stop listed in a current TfL disruption, when the dashboard is requested, then its title shows TfL's status inverted.
+- [x] Given only Good Service on a card's lines, when the dashboard is requested, then its title has no status badge.
+- [x] Given a disruption on the line that lists other stops only, when the dashboard is requested, then it is not shown; and given one that lists no stops, then it is shown.
+- [x] Given two disruptions that apply to one card, when the dashboard is requested, then the Disruptions section shows the earliest.
+- [x] Given Fernhill is served by London Overground and has a part closure now, when the dashboard is requested, then every Fernhill direction's title reads "Fernhill [Part closure] to Ashby".
+- [x] Given a rail board with no London Overground services, when the dashboard is requested, then no TfL line status call is made for it.
+- [x] Given the TfL line status call fails, when the dashboard is requested, then those cards show no status or disruption and their departures are unaffected.
+- [x] Given two requests within 15 minutes, when the dashboard is requested, then one line status call is made; and in the Quiet window none is made.
+- [x] Given no known disruptions, when the screen is rendered, then the Disruptions section says "No known disruptions".
+- [x] Given the fullest Disruptions section, when the screen is rendered in the browser, then nothing overflows.
 
 ---
 

@@ -4,6 +4,7 @@ from collections.abc import Iterator
 from typing import Any
 
 TFL_API = "https://api.tfl.gov.uk"
+STOPPOINT_URL = TFL_API + "/StopPoint/{naptan_id}"
 _STOP_TYPES = {"NaptanPublicBusCoachTram", "NaptanMetroStation"}
 _MODES = {"bus", "tram"}
 

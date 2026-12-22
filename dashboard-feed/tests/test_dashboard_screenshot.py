@@ -48,6 +48,26 @@ def test_the_fullest_screen_the_config_allows_does_not_overflow(
     assert overflowing == []
 
 
+_GAP_ABOVE_UPDATED = """() => {
+  const last = [...document.querySelectorAll('#dash .disruption')].pop();
+  const updated = document.querySelector('#dash .updated');
+  return updated.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+}"""
+
+
+def test_the_fullest_disruptions_section_stays_clear_of_the_time_updated() -> None:
+    # Given a disruption for each of 8 cards, under a stale forecast's extra row
+    document = fixture("maximum")
+    assert len(document["disruptions"]) == 8
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        gap = page.evaluate(_GAP_ABOVE_UPDATED)
+
+    # Then the last one ends above the time updated, which sits over the column
+    assert gap >= 0
+
+
 # The innermost element holding exactly the text, so not a box that holds only it.
 _HEADING_RULE = """heading => {
   const box = [...document.querySelectorAll('#dash *')]
@@ -71,6 +91,64 @@ def test_upcoming_has_a_rule_above_it_and_shorter_rows() -> None:
     # edge above Today, and each following day takes half the height it did
     assert rule == "2px solid rgb(0, 0, 0)"
     assert 39 <= pitch <= 41
+
+
+_COLOURS = """text => {
+  const style = getComputedStyle([...document.querySelectorAll('#dash *')]
+    .filter(e => e.textContent.trim() === text).pop());
+  return style.color + ' on ' + style.backgroundColor;
+}"""
+
+
+def test_a_line_status_is_inverted_like_a_delayed_train() -> None:
+    # Given a station whose line is disrupted
+    document = fixture("normal")
+    document["rail"][0]["line_status"] = "Part closure"
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        colours = page.evaluate(_COLOURS, "Part closure")
+
+    # Then its status stands out, white on black
+    assert colours == "rgb(255, 255, 255) on rgb(0, 0, 0)"
+
+
+_NAME_WIDTHS = """() => [...document.querySelectorAll('#dash .card .title .b')]
+  .map(e => e.getBoundingClientRect().width)"""
+
+
+def test_a_long_status_leaves_room_to_read_which_station_it_is() -> None:
+    # Given cards whose name, status and direction are all as long as they come
+    document = fixture("maximum")
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        widths = page.evaluate(_NAME_WIDTHS)
+
+    # Then every card still shows about a dozen letters of its name
+    assert min(widths[:8]) >= 110
+
+
+_FIRST_DIRECTION_FITS = """() => {
+  const to = document.querySelector('#dash .card .title .to');
+  return to.scrollWidth <= to.clientWidth;
+}"""
+
+
+def test_a_direction_beside_a_status_is_not_cut_while_there_is_room() -> None:
+    # Given a disrupted station with a short name and a longish direction
+    document = fixture("maximum")
+    station = document["rail"][0]
+    station["station"] = "Fernhill"
+    station["line_status"] = "Part closure"
+    station["directions"][0]["label"] = "to Ashby and Westerton"
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        fits = page.evaluate(_FIRST_DIRECTION_FITS)
+
+    # Then the whole direction shows
+    assert fits
 
 
 def test_a_screen_with_more_boards_than_fit_is_reported_as_overflowing(

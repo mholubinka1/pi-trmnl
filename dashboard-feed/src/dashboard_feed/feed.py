@@ -17,8 +17,15 @@ import httpx
 
 from dashboard_feed.clock import Clock, LocalClock
 from dashboard_feed.config import Settings
+from dashboard_feed.line_status import (
+    Station,
+    Status,
+    card_status,
+    fetch_statuses,
+    find_station,
+)
 from dashboard_feed.postcode import Coordinates, PostcodeLookupError, lookup_postcode
-from dashboard_feed.rail import fetch_board, render_board
+from dashboard_feed.rail import BoardAnswer, fetch_board, render_board
 from dashboard_feed.tfl import (
     Prediction,
     StopIdentity,
@@ -32,6 +39,7 @@ logger = logging.getLogger(__name__)
 
 CACHE_TTL = datetime.timedelta(seconds=60)
 WEATHER_TTL = datetime.timedelta(minutes=10)
+LINE_STATUS_TTL = datetime.timedelta(minutes=15)
 SETTLE_SECONDS = 5  # how long /fonts/settle holds a request; see Feed.get
 
 
@@ -66,12 +74,19 @@ def _within(
     return datetime.timedelta(0) <= elapsed < ttl
 
 
+def _at_station(
+    station_name: str, disruption: dict[str, str] | None
+) -> dict[str, str] | None:
+    """A card's disruption as the Disruptions section lists it, if it has one."""
+    return {"station": station_name, **disruption} if disruption else None
+
+
 @dataclass(frozen=True)
 class _Round:
     """One refresh's results; None where the call failed."""
 
     started: datetime.datetime
-    boards: list[list[dict[str, Any]] | None]  # in config order
+    boards: list[BoardAnswer | None]  # in config order
     stops: list[list[Prediction] | None]  # in config order
 
     def fresh_at(self, now: datetime.datetime) -> bool:
@@ -106,6 +121,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._forecast_success: datetime.datetime | None = None
         self._forecast_started: datetime.datetime | None = None
         self._forecast_stale = False
+        self._stations: list[Station | None] = [None] * len(settings.boards)
+        self._statuses: list[Status] = []
+        self._line_status_started: datetime.datetime | None = None
         self._lock = asyncio.Lock()
         self._latest: _Round | None = None
 
@@ -157,10 +175,13 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         body = json.dumps(self._run(self._dashboard())).encode()
         return Response(200, body, "application/json")
 
+    def _is_quiet(self, now: datetime.datetime) -> bool:
+        return self._settings.schedule.is_quiet(now.time())
+
     async def _dashboard(self) -> dict[str, Any]:
         async with self._lock:  # re-check freshness once we hold it
             now = self._clock.now()
-            asleep = self._settings.schedule.is_quiet(now.time())
+            asleep = self._is_quiet(now)
             if asleep:
                 # Never call upstream asleep; with nothing fetched yet, every board
                 # and stop is a placeholder.
@@ -171,11 +192,11 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 )
             else:
                 _, latest = await asyncio.gather(
-                    self._refresh_weather_if_due(now), self._refresh_round_if_due(now)
+                    self._refresh_weather_if_due(now), self._refresh_transport(now)
                 )
                 # Show what the refreshes found as of when they finished.
                 now = self._clock.now()
-                asleep = self._settings.schedule.is_quiet(now.time())
+                asleep = self._is_quiet(now)
             return self._render(now, latest, asleep)
 
     async def _refresh_weather_if_due(self, now: datetime.datetime) -> None:
@@ -208,6 +229,54 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             self._coordinates = location.coordinates
         except PostcodeLookupError as error:
             logger.warning("Postcode lookup failed: %s", error)
+
+    async def _refresh_transport(self, now: datetime.datetime) -> _Round:
+        """The departures round, then line status, each if due."""
+        latest = await self._refresh_round_if_due(now)
+        await self._refresh_line_status_if_due(latest)
+        return latest
+
+    async def _refresh_line_status_if_due(self, latest: _Round) -> None:
+        # The clock is read again before the lookups and before the status call: the
+        # calls before each take time, in which the quiet window can begin. A lookup
+        # under way finishes.
+        now = self._clock.now()
+        started = self._line_status_started
+        if self._is_quiet(now) or (started and _within(started, now, LINE_STATUS_TTL)):
+            return
+        app_key = self._settings.tfl.app_key.get_secret_value()
+        looked_up = await self._learn_stations(app_key, latest)
+        now = self._clock.now()
+        if self._is_quiet(now):
+            return
+        stations = [station for station in self._stations if station] + [
+            Station.tram_stop(stop.naptan_id)
+            for stop in self._settings.bus_stops
+            if stop.is_tram
+        ]
+        lines = {line for station in stations for line in station.lines}
+        # The TTL runs from a TfL call. With none made, a failed board may yet show
+        # an Overground station, so ask again.
+        if looked_up or lines:
+            self._line_status_started = now
+        self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
+
+    async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
+        """Look up each London Overground station not yet known; whether any was."""
+        unknown = {
+            index: board.location_name
+            for index, board in enumerate(latest.boards)
+            if self._stations[index] is None
+            and board
+            and board.has_overground
+            and board.location_name
+        }
+        found = await asyncio.gather(
+            *(find_station(self._client, app_key, name) for name in unknown.values())
+        )
+        for index, station in zip(unknown, found):
+            self._stations[index] = station
+        return bool(unknown)
 
     async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:
         if self._latest is None or not self._latest.fresh_at(now):
@@ -253,17 +322,36 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if result is not None:
                 self._identities[index] = self._identities[index].seen(stop, result)
 
-    def _render(
-        self, now: datetime.datetime, latest: _Round, asleep: bool
-    ) -> dict[str, Any]:
-        rail = [
-            render_board(board, data, fetched_at)
-            for board, data, fetched_at in zip(
-                self._settings.boards, latest.boards, self._board_success
+    def _render_rail(
+        self, now: datetime.datetime, latest: _Round
+    ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+        """The boards' entries and their disruptions."""
+        rail: list[dict[str, Any]] = []
+        disruptions: list[dict[str, str]] = []
+        for board, answer, fetched_at, station in zip(
+            self._settings.boards,
+            latest.boards,
+            self._board_success,
+            self._stations,
+        ):
+            entry = render_board(
+                board, answer.directions if answer else None, fetched_at
             )
-        ]
+            line_status = None
+            if station:
+                line_status, disruption = card_status(self._statuses, station, now)
+                if listed := _at_station(board.name, disruption):
+                    disruptions.append(listed)
+            rail.append({**entry, "line_status": line_status})
+        return rail, disruptions
+
+    def _render_stops(
+        self, now: datetime.datetime, latest: _Round, asleep: bool
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, str]]]:
+        """The bus stops' entries, the tram stops' and the latter's disruptions."""
         buses: list[dict[str, Any]] = []
         trams: list[dict[str, Any]] = []
+        disruptions: list[dict[str, str]] = []
         for stop, data, fetched_at, identity in zip(
             self._settings.bus_stops,
             latest.stops,
@@ -271,13 +359,29 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             self._identities,
         ):
             entry = render_stop(stop, data, identity, fetched_at, now, asleep)
-            (trams if stop.is_tram else buses).append(entry)
+            if stop.is_tram:
+                line_status, disruption = card_status(
+                    self._statuses, Station.tram_stop(stop.naptan_id), now
+                )
+                if listed := _at_station(entry["stop"] or "Tram stop", disruption):
+                    disruptions.append(listed)
+                trams.append({**entry, "line_status": line_status})
+            else:
+                buses.append(entry)
+        return buses, trams, disruptions
+
+    def _render(
+        self, now: datetime.datetime, latest: _Round, asleep: bool
+    ) -> dict[str, Any]:
+        rail, rail_disruptions = self._render_rail(now, latest)
+        buses, trams, tram_disruptions = self._render_stops(now, latest, asleep)
         return {
             "generated_at": now.isoformat(),
             "asleep": asleep,
             "rail": rail,
             "buses": buses,
             "trams": trams,
+            "disruptions": rail_disruptions + tram_disruptions,
             "weather": render_weather(
                 self._forecast,
                 self._forecast_success,
