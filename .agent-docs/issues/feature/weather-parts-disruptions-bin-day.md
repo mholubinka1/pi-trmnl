@@ -1,4 +1,4 @@
-> #73 done in #78, #75 done in #79. #74, #76 and #77 still to do, one PR each.
+> #73 done in #78, #75 done in #79, #74 done in #80. #76 and #77 still to do, one PR each.
 
 # Issues: feature/weather-parts-disruptions-bin-day
 
