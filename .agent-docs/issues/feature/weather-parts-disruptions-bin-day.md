@@ -1,4 +1,6 @@
-> #73 done in #78, #75 done in #79, #74 done in #80, #76 done in #81. #77 still to do, one PR each.
+> Work complete — PR ready to merge.
+>
+> #73 done in #78, #75 done in #79, #74 done in #80, #76 done in #81. #77 done in #82, one PR each.
 
 # Issues: feature/weather-parts-disruptions-bin-day
 
