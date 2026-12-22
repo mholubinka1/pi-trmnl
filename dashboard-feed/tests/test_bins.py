@@ -242,6 +242,22 @@ def test_bin_day_outlives_failures_until_its_date_passes() -> None:
     assert the_day_after["bins"] is None
 
 
+def test_bin_day_is_dropped_at_local_midnight_in_summer() -> None:
+    # Given a bin day on Thursday 16 July, when local time is an hour ahead of UTC
+    reminder = BinReminder(collection("2026-07-16", "Food Waste"))
+    clock = SettableClock(datetime.datetime(2026, 7, 16, 23, 50, tzinfo=LONDON))
+    with running_feed(reminder, clock) as get:
+        on_the_day = get()
+
+        # When it is Friday in London and still Thursday in UTC
+        clock.advance(minutes=20)
+        the_day_after = get()
+
+    # Then Thursday's bin day is no longer shown
+    assert on_the_day["bins"] == {"date": "2026-07-16", "bins": ["Food"]}
+    assert the_day_after["bins"] is None
+
+
 def test_no_next_collection_clears_the_bin_day() -> None:
     # Given a bin day already shown
     reminder = BinReminder(collection("2026-12-17", "Food Waste"))
@@ -272,8 +288,17 @@ def test_no_next_collection_clears_the_bin_day() -> None:
         httpx.Response(200, json={"next": {"date": "Thursday", "bins": ["Food"]}}),
         httpx.Response(200, json={"next": {"date": "2026-12-18", "bins": []}}),
         httpx.Response(200, json={"next": {"date": "2026-12-18", "bins": "Food"}}),
+        httpx.Response(200, json={"next": {"date": "2026-12-18", "bins": [" "]}}),
     ],
-    ids=["503", "not JSON", "no next", "no date", "no bins", "bins not a list"],
+    ids=[
+        "503",
+        "not JSON",
+        "no next",
+        "no date",
+        "no bins",
+        "bins not a list",
+        "blank",
+    ],
 )
 def test_an_answer_that_cannot_be_read_keeps_the_last_bin_day(
     answer: httpx.Response,

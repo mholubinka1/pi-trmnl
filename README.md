@@ -370,7 +370,8 @@ With the optional `bins` block, the header shows the next bin day under the date
 Food", with the date as well from a week away. It comes from
 [bromley-bin-reminder](https://github.com/mholubinka1/bromley-bin-reminder), asked at most once an hour, or every 10
 minutes while it is failing, and never in the quiet window. While it cannot be reached, the last bin day known stays
-until its date passes.
+until its date passes. For up to a day after a collection, the next one can be missing a bin, until the bin reminder reads
+the council's page again.
 
 In `dashboard.json`, each rail and tram entry's `line_status` is the status under way (or null), and `disruptions`
 lists each one's next disruption with its first and last days and a summary from TfL or National Rail.

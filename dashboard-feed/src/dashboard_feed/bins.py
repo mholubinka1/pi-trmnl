@@ -41,6 +41,8 @@ def _collection(coming: dict[str, Any] | None) -> dict[str, Any] | None:
     bins = coming["bins"]
     if not isinstance(bins, list) or not bins:
         raise ValueError("a collection with no list of bins")
+    if not all(name.strip() for name in bins):
+        raise ValueError("a bin with no name")
     names = [_short_name(name) for name in bins]
     date = datetime.date.fromisoformat(coming["date"])
     return {"date": date.isoformat(), "bins": names}

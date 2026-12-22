@@ -56,8 +56,8 @@ Delivered as five slices, one PR each, cheapest first.
     National Rail incident at its station is under way, so that unplanned and planned problems read
     differently.
 18. As the owner, I want the header to show bin day as "Bins Thu: Recycling · Food", so that I put the right bins out.
-19. As the owner, I want bin day left out of the header when the bin reminder cannot be reached, so that a failure
-    never shows a wrong day.
+19. As the owner, I want bin day left out of the header until the bin reminder has answered, and its last answer kept
+    only until that date passes, so that a failure never shows a day that has gone.
 20. As the owner, I want the header and the right column checked for overflow in CI, so that the extra content never
     spills off the screen.
 
@@ -179,6 +179,8 @@ Delivered as five slices, one PR each, cheapest first.
   - It runs every hour, or 10 minutes after a failed call, with a 5-second deadline and never in the quiet window.
   - It keeps the last good answer through failures, and drops it once its `next.date` is past. An answer whose `next`
     is null clears it.
+  - Known limit: for up to a day after a collection, until the council's page is read again, the bin reminder can leave
+    out a bin whose new date it has not seen. The header shows the list as given.
 - **Schema.** A new top-level `bins` field: `{date, bins}` or null.
 - **Header.** The header shows `Bins <Ddd>: <bin> · <bin>`, with bin names shortened by a fixed table, so "Mixed
   Recycling" becomes "Recycling"; an unknown name is given in full. From 7 days away the date is added, as in "Bins Tue
