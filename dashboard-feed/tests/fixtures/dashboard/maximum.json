@@ -830,7 +830,13 @@
         "conditions": "Thunder, hail"
       }
     ],
-    "rain_stops_at": "2026-12-11T23:00:00+00:00"
+    "rain_stops_at": "2026-12-11T23:00:00+00:00",
+    "uv_index": 11,
+    "air_quality": "Extremely poor",
+    "pollen": {
+      "type": "mugwort",
+      "level": "Very high"
+    }
   },
   "calendar": null
 }

@@ -20,7 +20,9 @@
     display: flex; align-items: center; justify-content: space-between; border-bottom: 3px solid #000; overflow: hidden; }
   #dash .clock { font-size: 64px; font-weight: 700; margin-right: 24px; }
   #dash .date { font-size: 28px; }
-  #dash .now { display: flex; align-items: baseline; gap: 12px; font-size: 28px; }
+  #dash .now { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; font-size: 28px; }
+  #dash .now .line { display: flex; align-items: baseline; gap: 12px; }
+  #dash .air { font-size: 22px; }
   #dash .temp { font-size: 56px; font-weight: 700; }
   #dash .left { position: absolute; left: 16px; top: 108px; width: 944px; height: 948px; }
   #dash .grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 160px; gap: 10px;
@@ -64,11 +66,15 @@
   <div class="header">
     <div class="nw"><span class="clock">{{ source_1.generated_at | slice: 11, 5 }}</span><span class="date">{{ source_1.generated_at | date: "%A %-d %B" }}</span></div>
     <div class="now">
-      {% if source_1.weather.current %}<span class="temp">{{ source_1.weather.current.temp_c }}&deg;</span>
-      <span>{{ source_1.weather.current.conditions }}</span>{% endif %}
-      {% if source_1.weather.current and source_1.weather.days.size > 0 %}<span>&middot;</span>{% endif %}
-      {% if source_1.weather.days.size > 0 %}<span>H {{ source_1.weather.days[0].high_c }}&deg; L {{ source_1.weather.days[0].low_c }}&deg;</span>{% endif %}
-      {% if source_1.weather.rain_stops_at %}<span>&middot; rain stops ~{{ source_1.weather.rain_stops_at | slice: 11, 5 }}</span>{% endif %}
+      <div class="line">
+        {% if source_1.weather.current %}<span class="temp">{{ source_1.weather.current.temp_c }}&deg;</span>
+        <span>{{ source_1.weather.current.conditions }}</span>{% endif %}
+        {% if source_1.weather.current and source_1.weather.days.size > 0 %}<span>&middot;</span>{% endif %}
+        {% if source_1.weather.days.size > 0 %}<span>H {{ source_1.weather.days[0].high_c }}&deg; L {{ source_1.weather.days[0].low_c }}&deg;</span>{% endif %}
+        {% if source_1.weather.rain_stops_at %}<span>&middot; rain stops ~{{ source_1.weather.rain_stops_at | slice: 11, 5 }}</span>{% endif %}
+      </div>
+      {% assign uv = source_1.weather.uv_index %}{% assign air = source_1.weather.air_quality %}{% assign pollen = source_1.weather.pollen %}
+      {% if uv != nil or air or pollen %}<div class="air">{% assign sep = "" %}{% if uv != nil %}UV {{ uv }}{% assign sep = " &middot; " %}{% endif %}{% if air %}{{ sep }}Air {{ air }}{% assign sep = " &middot; " %}{% endif %}{% if pollen %}{{ sep }}Pollen {{ pollen.level }} ({{ pollen.type }}){% endif %}</div>{% endif %}
     </div>
   </div>
   <div class="left">

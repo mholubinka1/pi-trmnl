@@ -102,7 +102,10 @@
     "current": null,
     "days": [],
     "parts": [],
-    "rain_stops_at": null
+    "rain_stops_at": null,
+    "uv_index": null,
+    "air_quality": null,
+    "pollen": null
   },
   "calendar": null
 }

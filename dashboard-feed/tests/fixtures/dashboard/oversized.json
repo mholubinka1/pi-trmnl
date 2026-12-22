@@ -865,7 +865,10 @@
         "conditions": "Partly cloudy"
       }
     ],
-    "rain_stops_at": "2026-12-11T20:00:00+00:00"
+    "rain_stops_at": "2026-12-11T20:00:00+00:00",
+    "uv_index": 1,
+    "air_quality": "Fair",
+    "pollen": null
   },
   "calendar": null
 }

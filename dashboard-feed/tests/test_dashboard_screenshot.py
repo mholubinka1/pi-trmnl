@@ -48,6 +48,32 @@ def test_the_fullest_screen_the_config_allows_does_not_overflow(
     assert overflowing == []
 
 
+_HEADER_FITS = """() => {
+  const header = document.querySelector('#dash .header');
+  const date = header.querySelector('.nw');
+  return date.scrollWidth <= date.clientWidth
+    && header.scrollHeight <= header.clientHeight;
+}"""
+
+
+def test_the_fullest_header_shows_the_whole_date_and_all_its_weather() -> None:
+    # Given the longest date beside the longest conditions, with rain to stop, a UV
+    # index, air quality and pollen all as long as they come
+    document = fixture("maximum")
+    document["generated_at"] = "2026-09-30T20:05:00+01:00"  # Wednesday 30 September
+    weather = document["weather"]
+    assert weather["rain_stops_at"] and weather["uv_index"] and weather["pollen"]
+    weather["current"]["temp_c"] = weather["days"][0]["high_c"] = -10
+    weather["days"][0]["low_c"] = -10
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        fits = page.evaluate(_HEADER_FITS)
+
+    # Then the date is not cut short, and no weather runs out of the header
+    assert fits
+
+
 _GAP_ABOVE_UPDATED = """() => {
   const last = [...document.querySelectorAll('#dash .disruption')].pop();
   const updated = document.querySelector('#dash .updated');

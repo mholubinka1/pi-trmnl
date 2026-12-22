@@ -1,9 +1,9 @@
-"""The forecast from Open-Meteo."""
+"""The forecast and air quality from Open-Meteo."""
 
 import asyncio
 import datetime
 import logging
-from typing import Any
+from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -13,7 +13,38 @@ from dashboard_feed.postcode import Coordinates
 logger = logging.getLogger(__name__)
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-FORECAST_DEADLINE_SECONDS = 15
+AIR_QUALITY_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
+OPEN_METEO_DEADLINE_SECONDS = 15
+
+# The European AQI bands, by the highest index in each; above the last is the worst.
+_AIR_BANDS = (
+    (20, "Good"),
+    (40, "Fair"),
+    (60, "Moderate"),
+    (80, "Poor"),
+    (100, "Very poor"),
+)
+
+# The grains/m³ from which each pollen type is Moderate, High and Very high; any less,
+# but not none, is Low. Grass and birch are UK levels (University of Worcester). The
+# rest are MeteoSwiss's, which are for daily means, though Open-Meteo gives the current
+# value; it has none for olive, which borrows alder's.
+_POLLEN_STARTS = {
+    "grass": (30, 50, 150),
+    "birch": (40, 80, 200),
+    "alder": (11, 70, 250),
+    "olive": (11, 70, 250),
+    "mugwort": (6, 15, 50),
+    "ragweed": (6, 11, 40),
+}
+_POLLEN_LEVELS = ("Low", "Moderate", "High", "Very high")
+
+
+class AirQuality(NamedTuple):
+    """The air now; each is None when unknown, pollen also when there is none."""
+
+    band: str | None = None
+    pollen: dict[str, str] | None = None
 
 
 # The WMO weather codes Open-Meteo reports, by the icon each is shown as.
@@ -149,7 +180,75 @@ def _forecast(body: dict[str, Any], timezone: ZoneInfo) -> dict[str, Any]:
             "conditions": _CONDITIONS[current["weather_code"]],
         },
         "days": days,
+        # By date, so a forecast kept past midnight has the new day's.
+        "uv_index": {
+            day["date"]: None if uv is None else round(uv)
+            for day, uv in zip(days, daily["uv_index_max"], strict=True)
+        },
     }
+
+
+def _place(coordinates: Coordinates, timezone: ZoneInfo) -> dict[str, Any]:
+    """Where and in which zone Open-Meteo is asked about; two decimals, to keep the
+    home address vague."""
+    return {
+        "latitude": round(coordinates.latitude, 2),
+        "longitude": round(coordinates.longitude, 2),
+        "timezone": timezone.key,
+    }
+
+
+def _failure(error: Exception) -> str:
+    """What went wrong, without the request URL, which holds the home location."""
+    reason = type(error).__name__
+    if isinstance(error, httpx.HTTPStatusError):
+        reason += f" {error.response.status_code}"
+    return reason
+
+
+def _air_band(aqi: float | None) -> str | None:
+    """The European AQI's band, or None when Open-Meteo has no index."""
+    if aqi is None:
+        return None
+    return next((band for top, band in _AIR_BANDS if aqi <= top), "Extremely poor")
+
+
+def _pollen(current: dict[str, Any]) -> dict[str, str] | None:
+    """The pollen type at the highest level, the one with more grains of two there,
+    or None when no type has a whole grain."""
+    found = []
+    for kind, starts in _POLLEN_STARTS.items():
+        grains = round(current.get(f"{kind}_pollen") or 0)
+        if grains > 0:
+            found.append((sum(grains >= start for start in starts), grains, kind))
+    if not found:
+        return None
+    level, _, kind = max(found, key=lambda pollen: pollen[:2])
+    return {"type": kind, "level": _POLLEN_LEVELS[level]}
+
+
+async def fetch_air_quality(
+    client: httpx.AsyncClient, coordinates: Coordinates, timezone: ZoneInfo
+) -> AirQuality:
+    """The current European AQI band and pollen, both unknown on any failure."""
+    try:
+        async with asyncio.timeout(OPEN_METEO_DEADLINE_SECONDS):
+            response = await client.get(
+                AIR_QUALITY_URL,
+                params={
+                    **_place(coordinates, timezone),
+                    "current": ",".join(
+                        ["european_aqi", *(f"{kind}_pollen" for kind in _POLLEN_STARTS)]
+                    ),
+                },
+            )
+            response.raise_for_status()
+            current = response.json()["current"]
+            return AirQuality(_air_band(current["european_aqi"]), _pollen(current))
+    except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        # The boundary: an air-quality failure must not 500 the whole document.
+        logger.warning("Air quality unavailable: %s", _failure(error))
+        return AirQuality()
 
 
 async def fetch_forecast(
@@ -160,20 +259,18 @@ async def fetch_forecast(
 ) -> dict[str, Any] | None:
     """The current conditions and daily forecast, or None on any failure."""
     try:
-        async with asyncio.timeout(FORECAST_DEADLINE_SECONDS):
+        async with asyncio.timeout(OPEN_METEO_DEADLINE_SECONDS):
             response = await client.get(
                 FORECAST_URL,
                 params={
-                    "latitude": round(coordinates.latitude, 2),
-                    "longitude": round(coordinates.longitude, 2),
-                    "timezone": timezone.key,
+                    **_place(coordinates, timezone),
                     # Two days at least, so the Overnight after this evening has its hours.
                     "forecast_days": max(days, 2),
                     "current": "temperature_2m,weather_code,is_day",
                     "hourly": "temperature_2m,precipitation_probability,weather_code",
                     "daily": (
                         "weather_code,temperature_2m_max,temperature_2m_min,"
-                        "precipitation_probability_max"
+                        "precipitation_probability_max,uv_index_max"
                     ),
                 },
             )
@@ -182,10 +279,7 @@ async def fetch_forecast(
             return {**forecast, "days": forecast["days"][:days]}
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a forecast failure must not 500 the whole document.
-        reason = type(error).__name__
-        if isinstance(error, httpx.HTTPStatusError):
-            reason += f" {error.response.status_code}"
-        logger.warning("Forecast unavailable: %s", reason)
+        logger.warning("Forecast unavailable: %s", _failure(error))
         return None
 
 
@@ -251,9 +345,11 @@ def render_weather(
     fetched_at: datetime.datetime | None,
     stale: bool,
     now: datetime.datetime,
+    air: AirQuality,
 ) -> dict[str, Any]:
     """The weather in the schema's shape; None forecast renders it unavailable;
-    stale marks a forecast the latest fetch failed to replace."""
+    stale marks a forecast the latest fetch failed to replace; air is the latest
+    round's, whatever the forecast did."""
     today = now.date().isoformat()
     # The rain stop belongs to the forecast: the first dry slot after its fetch, that day.
     rain_stops = None
@@ -284,4 +380,7 @@ def render_weather(
         ),
         "parts": _parts(forecast["hours"], now) if forecast else [],
         "rain_stops_at": rain_stops_at,
+        "uv_index": forecast["uv_index"].get(today) if forecast else None,
+        "air_quality": air.band,
+        "pollen": air.pollen,
     }

@@ -89,16 +89,23 @@ Delivered as five slices, one PR each, cheapest first.
 - **Where the values come from.**
   - **UV:** the forecast call also asks Open-Meteo for daily `uv_index_max`. The header shows today's value, rounded.
   - **Air quality and pollen:** one extra call to Open-Meteo's air-quality API, made in the same weather round with
-    the same TTL and the same stale handling. The call asks for the current `european_aqi` and the six pollen types.
-- **Air quality.** The European AQI is banded as Good, Fair, Moderate, Poor, Very poor or Extremely poor.
+    the same TTL. The call asks for the current `european_aqi` and the six pollen types.
+- **Where the header shows them.** On a second, smaller line under the weather line, as "UV 3 · Air Moderate ·
+  Pollen High (grass)". One line with everything would cut the date short.
+- **Air quality.** The European AQI is banded as Good, Fair, Moderate, Poor, Very poor or Extremely poor. Where two
+  bands meet, the better one applies, so 20 is Good.
 - **Pollen.**
   - The header names the type with the highest level, banded Low, Moderate, High or Very high.
-  - The bands come from per-type grain thresholds that the weather module holds as a table.
-  - Pollen is null when every type is zero or absent, which is how Open-Meteo reports it out of season and outside
-    its coverage.
+  - The bands come from per-type grain thresholds that the weather module holds as a table. Open-Meteo publishes none:
+    grass and birch use UK levels (University of Worcester), and the rest use MeteoSwiss's, with olive borrowing
+    alder's. MeteoSwiss's levels are for daily means, while the call gives the current value.
+  - When two types share the highest level, the one with more grains is named.
+  - Pollen is null when every type rounds to zero or is absent, which is how Open-Meteo reports it out of season and
+    outside its coverage.
 - **Schema.** `weather` gains `uv_index` (integer or null), `air_quality` (band or null) and `pollen` (`{type,
   level}` or null).
-- **When the air call fails.** A failed air-quality call leaves those fields null and does not affect the forecast.
+- **When a call fails.** A failed air-quality call leaves air quality and pollen null, rather than keeping old values,
+  and does not affect the forecast. A failed forecast does not affect air quality and pollen.
 - **Call budget.** The call-budget test counts the extra call.
 
 ### Slice 3: TfL line status and disruptions (trams and London Overground)

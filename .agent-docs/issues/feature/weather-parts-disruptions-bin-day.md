@@ -47,17 +47,17 @@ heading gets the same rule as Today's, and the Upcoming rows are shorter. The da
 - **Air quality and pollen:** one extra call to Open-Meteo's air-quality API, in the same weather round, gives the
   European AQI band and the highest pollen type with its level. Pollen is shown only in season.
 - **Schema:** `weather` gains `uv_index`, `air_quality` and `pollen`.
-- **Header:** the weather line shows the three after the high and low.
+- **Header:** a smaller line under the weather line shows the three.
 - **Failure:** when the air-quality call fails, it does not affect the forecast.
 
 ### Acceptance criteria
 
-- [ ] Given today's highest UV index forecast is 3.4, when the dashboard is requested, then `weather.uv_index` is 3 and the header shows "UV 3".
-- [ ] Given a European AQI of 45, when the dashboard is requested, then the air quality is "Moderate" and the header shows it.
-- [ ] Given grass pollen is the highest type and at a High level, when the dashboard is requested, then the header shows "Pollen High (grass)".
-- [ ] Given every pollen type is zero or absent, when the dashboard is requested, then `weather.pollen` is null and the header shows no pollen.
-- [ ] Given the air-quality call fails, when the dashboard is requested, then air quality and pollen are null while the forecast and UV still show.
-- [ ] Given the fullest header, when the screen is rendered in the browser, then nothing overflows.
+- [x] Given today's highest UV index forecast is 3.4, when the dashboard is requested, then `weather.uv_index` is 3 and the header shows "UV 3".
+- [x] Given a European AQI of 45, when the dashboard is requested, then the air quality is "Moderate" and the header shows it.
+- [x] Given grass pollen is the highest type and at a High level, when the dashboard is requested, then the header shows "Pollen High (grass)".
+- [x] Given every pollen type is zero or absent, when the dashboard is requested, then `weather.pollen` is null and the header shows no pollen.
+- [x] Given the air-quality call fails, when the dashboard is requested, then air quality and pollen are null while the forecast and UV still show.
+- [x] Given the fullest header, when the screen is rendered in the browser, then nothing overflows.
 
 ---
 

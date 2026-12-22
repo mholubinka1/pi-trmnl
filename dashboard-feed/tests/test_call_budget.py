@@ -92,6 +92,7 @@ class Upstream:
             **{crs: recorded(f"rail/board-{crs}.json") for crs in STATIONS},
             **{stop: recorded(f"tfl/arrivals-{stop}.json") for stop in STOPS},
             "weather": recorded("open-meteo/forecast.json"),
+            "air_quality": recorded("open-meteo/air-quality.json"),
             "postcode": recorded("postcodes-io/ZZ1-1ZZ.json"),
         }
 
@@ -103,6 +104,9 @@ class Upstream:
         elif request.url.host == "api.open-meteo.com":
             self.calls["weather"] += 1
             key = "weather"
+        elif request.url.host == "air-quality-api.open-meteo.com":
+            self.calls["air_quality"] += 1
+            key = "air_quality"
         elif request.url.path.startswith("/Line/"):
             # Unrecorded: a scenario about line status is in test_line_status.py.
             self.calls["line_status"] += 1
@@ -161,6 +165,7 @@ def test_two_requests_within_a_minute_share_one_round_of_upstream_calls() -> Non
         "tfl": 6,
         "stoppoint": 6,
         "weather": 1,
+        "air_quality": 1,
         "line_status": 1,
         "postcode": 1,
     }
@@ -188,6 +193,7 @@ def test_concurrent_requests_wait_for_the_same_refresh() -> None:
         "tfl": 6,
         "stoppoint": 6,
         "weather": 1,
+        "air_quality": 1,
         "line_status": 1,
         "postcode": 1,
     }
@@ -258,6 +264,7 @@ def test_arrivals_count_down_between_refreshes() -> None:
         "tfl": 6,
         "stoppoint": 6,
         "weather": 1,
+        "air_quality": 1,
         "line_status": 1,
         "postcode": 1,
     }
@@ -289,6 +296,7 @@ def test_the_feed_makes_no_calls_in_the_quiet_window() -> None:
         "tfl": 6,
         "stoppoint": 6,
         "weather": 1,
+        "air_quality": 1,
         "line_status": 1,
         "postcode": 1,
     }
@@ -365,6 +373,7 @@ def test_the_feed_wakes_ten_minutes_before_the_screen() -> None:
         "tfl": 12,
         "stoppoint": 6,
         "weather": 2,
+        "air_quality": 2,
         "line_status": 2,
         "postcode": 1,
     }
@@ -418,6 +427,7 @@ def test_a_clock_set_back_does_not_freeze_the_cache() -> None:
         "tfl": 12,
         "stoppoint": 6,
         "weather": 2,
+        "air_quality": 2,
         "line_status": 2,
         "postcode": 1,
     }
@@ -441,6 +451,7 @@ def test_the_repeated_hour_in_october_does_not_pass_for_the_same_minute() -> Non
         "tfl": 12,
         "stoppoint": 6,
         "weather": 2,
+        "air_quality": 2,
         "line_status": 2,
         "postcode": 1,
     }
