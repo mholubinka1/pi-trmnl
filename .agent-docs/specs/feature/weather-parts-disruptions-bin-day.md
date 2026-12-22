@@ -173,7 +173,7 @@ Delivered as five slices, one PR each, cheapest first.
 - **A new bins module** fetches the bin reminder's JSON:
 
   ```json
-  {"fetched_at": "<timestamp>", "next": {"date": "YYYY-MM-DD", "bins": ["Mixed Recycling", "Food Waste"]}}
+  {"fetched_at": "<timestamp>", "next": {"date": "YYYY-MM-DD", "bins": ["Mixed Recycling (Cans, Plastics & Glass)", "Food Waste"]}}
   ```
 
   - It runs every hour, or 10 minutes after a failed call, with a 5-second deadline and never in the quiet window.
@@ -183,9 +183,9 @@ Delivered as five slices, one PR each, cheapest first.
     out a bin whose new date it has not seen. The header shows the list as given.
 - **Schema.** A new top-level `bins` field: `{date, bins}` or null.
 - **Header.** The header shows `Bins <Ddd>: <bin> · <bin>`, with bin names shortened by a fixed table, so "Mixed
-  Recycling" becomes "Recycling"; an unknown name is given in full. From 7 days away the date is added, as in "Bins Tue
-  29 Dec: Paper". It is on its own line under the date, and is the only thing cut short when the header is full. The
-  header leaves bin day out when `bins` is null.
+  Recycling" becomes "Recycling". A trailing part in brackets is ignored when looking a name up. An unknown name is
+  given in full. From 7 days away the date is added, as in "Bins Tue 29 Dec: Paper". It is on its own line under the
+  date, and is the only thing cut short when the header is full. The header leaves bin day out when `bins` is null.
 - **Not in this repo.** The bin reminder's endpoint is built in the bromley-bin-reminder repo (ADR 0005).
 
 ### Across slices

@@ -365,6 +365,18 @@ def test_a_name_the_table_does_not_know_is_given_in_full() -> None:
     ]
 
 
+def test_a_bin_name_is_shown_as_written_not_as_markup() -> None:
+    # Given a new bin whose name holds characters that mean something in HTML
+    document = fixture("normal")
+    document["bins"]["bins"] = ["Glass <Jars> & Tins"]
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the whole name shows
+    assert "Bins Tue: Glass <Jars> & Tins" in text
+
+
 async def never(_: httpx.Request) -> httpx.Response:
     await asyncio.sleep(3600)
     raise AssertionError("unreachable")
