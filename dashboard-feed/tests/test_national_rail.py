@@ -150,7 +150,8 @@ def knowledgebase(*incidents: str) -> bytes:
 
 class Upstream:
     """Rail Data Marketplace as the feed sees it. A scenario can swap a station's
-    trains, its incidents or a whole reply; the calls to both new feeds are kept."""
+    trains, its incidents or a whole reply; the calls to both new feeds are kept.
+    TfL knows nothing unless a scenario says so."""
 
     def __init__(self) -> None:
         self.trains: dict[str, list[dict[str, Any]]] = {"FNH": FERNHILL_TRAINS}
@@ -162,6 +163,7 @@ class Upstream:
             200, content=knowledgebase(*self.planned)
         )
         self.knowledgebase_requests: list[httpx.Request] = []
+        self.tfl: Reply = lambda _: httpx.Response(404)
 
     def _asked_stations(self, request: httpx.Request) -> httpx.Response:
         asked = request.url.params["crsCode"].split(",")
@@ -186,6 +188,8 @@ class Upstream:
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         path, key = request.url.path, request.headers.get("x-apikey")
+        if request.url.host == "api.tfl.gov.uk":
+            return self.tfl(request)
         if request.url.host != "api1.raildata.org.uk":
             return httpx.Response(404)
         if path.startswith(BOARD_PATH):
@@ -685,6 +689,10 @@ def fails(_: httpx.Request) -> httpx.Response:
         pytest.param(
             lambda _: httpx.Response(200, content=b"oops"), id="not its format"
         ),
+        pytest.param(
+            lambda _: httpx.Response(200, content=b"<Error>Over quota</Error>"),
+            id="an error said to be a success",
+        ),
     ],
 )
 def test_one_feeds_failure_leaves_the_other_and_the_departures_alone(
@@ -852,3 +860,145 @@ def test_neither_feed_is_called_once_the_quiet_window_begins_mid_refresh() -> No
 
     # Then neither National Rail feed is called
     assert upstream.disruptions_requests == upstream.knowledgebase_requests == []
+
+
+def test_an_unplanned_incident_that_cannot_be_read_leaves_the_others_shown(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given two unplanned incidents at Fernhill, the first with no route text
+    upstream = Upstream()
+    upstream.incidents["FNH"] = [
+        live_incident(affectedRoutes=[{"routeDetails": None}]),
+        live_incident(),
+    ]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then the second is shown, and the log counts the first
+    assert document["rail"][0]["line_status"] == "Disruption"
+    assert "faulty incidents skipped: 1" in caplog.text
+
+
+UNDER_WAY_SINCE_SATURDAY = {
+    "start": "2026-12-12T00:00:00+00:00",
+    "end": "2026-12-16T23:59:00+00:00",
+}
+
+
+def test_the_earliest_of_unplanned_and_planned_at_the_station_is_listed() -> None:
+    # Given an unplanned incident at Fernhill since today, and planned work there
+    # since Saturday
+    upstream = Upstream()
+    upstream.incidents["FNH"] = [live_incident()]
+    upstream.planned = [
+        planned_work("Buses replace trains at Fernhill", **UNDER_WAY_SINCE_SATURDAY)
+    ]
+
+    # When Terminus GETs /dashboard.json
+    (disruption,) = dashboard(upstream)["disruptions"]
+
+    # Then the planned work is listed
+    assert disruption["summary"] == "Buses replace trains at Fernhill"
+
+
+def test_the_listed_one_of_two_that_start_together_does_not_hang_on_their_order() -> (
+    None
+):
+    # Given two pieces of planned work at Fernhill that start together
+    works = [
+        planned_work("Buses replace trains at Fernhill"),
+        planned_work("Amended trains at Fernhill"),
+    ]
+    listed = []
+    for order in (works, works[::-1]):
+        upstream = Upstream()
+        upstream.planned = order
+
+        # When Terminus GETs /dashboard.json with them in either order
+        (disruption,) = dashboard(upstream)["disruptions"]
+        listed.append(disruption["summary"])
+
+    # Then the same one is listed
+    assert listed[0] == listed[1]
+
+
+def test_planned_works_days_are_london_days_in_summer() -> None:
+    # Given planned work that starts half an hour after midnight in London, when it
+    # is still the day before in UTC
+    upstream = Upstream()
+    upstream.planned = [
+        planned_work(
+            "Buses replace trains at Fernhill",
+            start="2026-06-20T23:30:00.000+00:00",
+            end="2026-06-21T22:59:00.000+00:00",
+        )
+    ]
+    clock = SettableClock(datetime.datetime(2026, 6, 15, 8, 0, tzinfo=LONDON))
+
+    # When Terminus GETs /dashboard.json
+    with running_feed(upstream, clock) as get:
+        (disruption,) = get()["disruptions"]
+
+    # Then its day is London's
+    assert (disruption["from"], disruption["to"]) == ("2026-06-21", "2026-06-21")
+
+
+def tfl_with_delays_at_fernhill(request: httpx.Request) -> httpx.Response:
+    """TfL, with Fernhill on its Heron line, which has had delays since this morning."""
+    if request.url.path == "/StopPoint/Search":
+        return httpx.Response(
+            200, json={"matches": [{"id": "HUBFNH", "name": "Fernhill"}]}
+        )
+    if request.url.path == "/StopPoint/HUBFNH":
+        rail = {
+            "naptanId": "910GFRNHILL",
+            "stopType": "NaptanRailStation",
+            "modes": ["overground"],
+            "lineModeGroups": [{"modeName": "overground", "lineIdentifier": ["heron"]}],
+            "children": [],
+        }
+        return httpx.Response(
+            200,
+            json={
+                "naptanId": "HUBFNH",
+                "stopType": "TransportInterchange",
+                "modes": ["overground"],
+                "children": [rail],
+            },
+        )
+    if request.url.path.startswith("/Line/heron/Status/"):
+        delays = {
+            "statusSeverity": 9,
+            "statusSeverityDescription": "Minor Delays",
+            "reason": "HERON LINE: Minor delays.",
+            "validityPeriods": [
+                {"fromDate": "2026-12-14T07:00:00Z", "toDate": "2026-12-14T12:00:00Z"}
+            ],
+        }
+        return httpx.Response(
+            200, json=[{"id": "heron", "name": "Heron", "lineStatuses": [delays]}]
+        )
+    return httpx.Response(404)
+
+
+def test_a_station_both_cover_has_tfls_status_and_the_earliest_disruption() -> None:
+    # Given Fernhill, served by London Overground too, with TfL's delays since this
+    # morning and National Rail's planned work since Saturday
+    upstream = Upstream()
+    upstream.trains["FNH"] = [
+        *FERNHILL_TRAINS,
+        train("Kingsport", "Ashby", operator="LO"),
+    ]
+    upstream.tfl = tfl_with_delays_at_fernhill
+    upstream.planned = [
+        planned_work("Buses replace trains at Fernhill", **UNDER_WAY_SINCE_SATURDAY)
+    ]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then the title has TfL's status, and the planned work is listed
+    assert document["rail"][0]["line_status"] == "Minor delays"
+    (disruption,) = document["disruptions"]
+    assert disruption["summary"] == "Buses replace trains at Fernhill"

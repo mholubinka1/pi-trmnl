@@ -16,7 +16,7 @@
     "buses": { "type": "array", "items": { "$ref": "#/$defs/bus_stop" } },
     "trams": { "type": "array", "items": { "$ref": "#/$defs/tram_stop" } },
     "disruptions": {
-      "description": "At most one per card: its earliest disruption not yet over, from TfL or National Rail.",
+      "description": "At most one per card, not yet over, from TfL or National Rail: its earliest at the station or stop, else its earliest further along the line.",
       "type": "array",
       "items": { "$ref": "#/$defs/disruption" }
     },

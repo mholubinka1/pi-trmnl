@@ -111,11 +111,15 @@ def _is_withdrawn(element: Element) -> bool:
 
 def _parse_planned(document: bytes) -> list[_Incident]:
     """The Knowledgebase's planned work, London Overground's own left out, as is,
-    with a warning, any that cannot be read. The document may be gzipped."""
+    with a warning, any that cannot be read. The document may be gzipped. Raises on
+    one that is not a list of incidents."""
     if document.startswith(GZIP_MAGIC):  # not said so, or httpx would have unpacked it
         document = gzip.decompress(document)
+    root = ElementTree.fromstring(document)
+    if root.tag != f"{_NS}Incidents":
+        raise ValueError("not a list of incidents")
     incidents, faulty = [], 0
-    for element in ElementTree.fromstring(document).iter(f"{_NS}PtIncident"):
+    for element in root.iter(f"{_NS}PtIncident"):
         if (
             element.findtext(f"{_NS}Planned") != "true"
             or _is_withdrawn(element)
@@ -131,13 +135,34 @@ def _parse_planned(document: bytes) -> list[_Incident]:
     return incidents
 
 
+def _parse_live(disruptions: list[dict[str, Any]]) -> list[_Incident]:
+    """A station's active unplanned incidents, London Overground's own left out, as
+    is, with a warning, any that cannot be read."""
+    incidents, faulty = [], 0
+    for raw in disruptions:
+        try:
+            operators = frozenset(o["tocCode"] for o in raw["affectedOperators"])
+            if (
+                raw["status"] == "Active"
+                and not raw["isPlanned"]
+                and not _is_for_tfl(operators)
+            ):
+                incidents.append(_Incident.parse_live(raw))
+        except KeyError, TypeError, ValueError:
+            faulty += 1
+    if faulty:
+        logger.warning("Disruptions API: faulty incidents skipped: %d", faulty)
+    return incidents
+
+
 def _earliest(
     incidents: list[_Incident], now: datetime.datetime
 ) -> dict[str, str] | None:
-    """The first of the incidents to start, as service days in now's time zone."""
+    """The first of the incidents to start, as service days in now's time zone. The
+    feeds' order does not settle a tie, as it can change between calls."""
     if not incidents:
         return None
-    incident = min(incidents, key=lambda i: i.start)
+    incident = min(incidents, key=lambda i: (i.start, i.summary, i.line))
     first, last = service_days(
         incident.start.astimezone(now.tzinfo),
         incident.ends(now).astimezone(now.tzinfo),
@@ -268,17 +293,7 @@ class NationalRail:
             DISRUPTIONS_URL, api_key, {"crsCode": ",".join(self._stations)}
         )
         return {
-            station["crsCode"]: [
-                _Incident.parse_live(raw)
-                for raw in station["disruptions"]
-                if raw["status"] == "Active"
-                and not raw["isPlanned"]
-                and not _is_for_tfl(
-                    frozenset(
-                        operator["tocCode"] for operator in raw["affectedOperators"]
-                    )
-                )
-            ]
+            station["crsCode"]: _parse_live(station["disruptions"])
             for station in response.json()
         }
 
