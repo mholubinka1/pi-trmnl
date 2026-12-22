@@ -209,7 +209,8 @@ Delivered as five slices, one PR each, cheapest first.
   - Each source fails without affecting the other.
 - **National Rail.** Name matching on whole words, so a station whose name is part of another is not matched. Work
   between two stops is matched only when one train through the station links them, having started at or beyond one of
-  them. Planned and unplanned incidents give different titles. A missing key makes no call.
+  them, or when trains leave the station for each of them in opposite directions and one of those trains started at a
+  later stop of the other. Planned and unplanned incidents give different titles. A missing key makes no call.
 - **Bins.**
   - An unreachable bin reminder leaves bin day out.
   - A past date is dropped.

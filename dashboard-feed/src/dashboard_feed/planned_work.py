@@ -172,8 +172,8 @@ def _links(
 ) -> bool:
     """Whether a stretch from a place in one to a place in other takes in station:
     it ends there; or one train links its ends, having started at one before calling
-    at the other; or they are on trains that leave station in opposite directions, with
-    one through train calling at both."""
+    at the other; or they are on trains that leave station in opposite directions, one
+    of which started at a later stop of the other."""
     if (station in one and other - {station}) or (station in other and one - {station}):
         return True
     if any(
