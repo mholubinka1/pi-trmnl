@@ -181,7 +181,9 @@ def test_there_is_no_bin_day_until_the_bin_reminder_answers() -> None:
     assert "Bins" not in screen_text(render(document))
 
 
-def test_without_a_bins_block_the_bin_reminder_is_never_called() -> None:
+def test_without_a_bins_block_the_bin_reminder_is_never_called(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     # Given a config with no bins block
     reminder = BinReminder(collection("2026-12-17", "Food Waste"))
 
@@ -189,8 +191,9 @@ def test_without_a_bins_block_the_bin_reminder_is_never_called() -> None:
     with running_feed(reminder, SettableClock(MONDAY), configured=False) as get:
         document = get()
 
-    # Then no call is made, and there is no bin day
+    # Then no call is made or reported as failed, and there is no bin day
     assert reminder.calls == 0
+    assert "Bin reminder" not in caplog.text
     assert document["bins"] is None
 
 
@@ -228,9 +231,14 @@ def test_a_failed_call_is_tried_again_after_10_minutes() -> None:
         clock.advance(minutes=1)
         retried = get()
 
-    # Then bin day is back after 10 minutes, not an hour
-    assert too_soon["bins"] is None
-    assert retried["bins"] == {"date": "2026-12-17", "bins": ["Food"]}
+        # Then bin day is back after 10 minutes, not an hour
+        assert too_soon["bins"] is None
+        assert retried["bins"] == {"date": "2026-12-17", "bins": ["Food"]}
+
+        # And the calls are an hour apart again
+        clock.advance(minutes=59)
+        get()
+        assert reminder.calls == 2
 
 
 def test_bin_day_outlives_failures_until_its_date_passes() -> None:
@@ -294,6 +302,7 @@ def test_no_next_collection_clears_the_bin_day() -> None:
     "answer",
     [
         httpx.Response(503),
+        httpx.Response(503, json={"next": {"date": "2026-12-18", "bins": ["Food"]}}),
         httpx.Response(200, text="<html>Sign in</html>"),
         httpx.Response(200, json={"fetched_at": "2026-12-14T08:30:00+00:00"}),
         httpx.Response(200, json={"next": {"date": "Thursday", "bins": ["Food"]}}),
@@ -303,9 +312,10 @@ def test_no_next_collection_clears_the_bin_day() -> None:
     ],
     ids=[
         "503",
+        "503 with a collection",
         "not JSON",
         "no next",
-        "no date",
+        "bad date",
         "no bins",
         "bins not a list",
         "blank",
@@ -374,6 +384,18 @@ def test_a_name_the_table_does_not_know_is_given_in_full() -> None:
         "Garden",
         "Small Electricals (Bagged)",
     ]
+
+
+def test_bin_day_shows_when_the_air_beside_it_is_unknown() -> None:
+    # Given a bin day, with no UV index, air quality or pollen to share its line
+    document = fixture("normal")
+    document["weather"].update(uv_index=None, air_quality=None, pollen=None)
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then bin day is still shown
+    assert "Bins Tue: Recycling · Food" in text
 
 
 def test_a_bin_name_is_shown_as_written_not_as_markup() -> None:

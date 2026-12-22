@@ -23,7 +23,7 @@
     "weather": { "$ref": "#/$defs/weather" },
     "calendar": { "type": "null" },
     "bins": {
-      "description": "The next bin collection, from the bin reminder; null without a bins block or an answer from it, and once its date has passed.",
+      "description": "The next bin collection, from the bin reminder; null without a bins block or an answer from it, when it answers that none is coming, and once its date has passed.",
       "oneOf": [
         { "type": "null" },
         {
