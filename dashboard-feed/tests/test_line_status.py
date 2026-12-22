@@ -561,6 +561,59 @@ def test_line_status_is_asked_for_at_most_every_15_minutes() -> None:
         assert len(upstream.line_status_requests) == 2
 
 
+def taking(seconds: float, clock: SettableClock, reply: Reply) -> Reply:
+    """The reply, after the clock has moved on by that long."""
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.advance(seconds)
+        return reply(request)
+
+    return slow
+
+
+@pytest.mark.parametrize("slow", ["board", "search"])
+def test_the_15_minutes_run_from_the_line_status_call_not_the_request(
+    slow: str,
+) -> None:
+    # Given a request at 08:00:00 whose departures or station search take 10 seconds
+    clock = SettableClock(EIGHT_AM)
+    upstream = Upstream(line("heron", "Heron"))
+    quick = getattr(upstream, slow)
+    setattr(upstream, slow, taking(10, clock, quick))
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        get()
+        setattr(upstream, slow, quick)
+
+        # When Terminus GETs /dashboard.json at 08:15:00, then at 08:15:10
+        clock.moment = EIGHT_AM + datetime.timedelta(minutes=15)
+        get()
+        early = len(upstream.line_status_requests)
+        clock.advance(10)
+        get()
+
+    # Then only the second is 15 minutes after the first line status call
+    assert (early, len(upstream.line_status_requests)) == (1, 2)
+
+
+@pytest.mark.parametrize("slow", ["board", "search"])
+def test_no_line_status_call_starts_once_the_quiet_window_has(slow: str) -> None:
+    # Given a request 2 seconds before the quiet window, during which the departures
+    # or the station search take 5 seconds
+    clock = SettableClock(datetime.datetime(2026, 12, 14, 0, 29, 58, tzinfo=LONDON))
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    setattr(upstream, slow, taking(5, clock, getattr(upstream, slow)))
+
+    # When Terminus GETs /dashboard.json
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        document = get()
+
+    # Then the departures show, and neither a station search nor a line status call
+    # starts once the window has begun
+    assert document["rail"][0]["status"] == "available"
+    assert len(upstream.search_requests) == (1 if slow == "search" else 0)
+    assert upstream.line_status_requests == []
+
+
 def test_a_london_overground_station_carries_its_lines_status_and_disruption() -> None:
     # Given Fernhill, served by London Overground, with a part closure under way
     closure = disruption(

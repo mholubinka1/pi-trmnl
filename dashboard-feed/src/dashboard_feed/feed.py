@@ -175,10 +175,13 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         body = json.dumps(self._run(self._dashboard())).encode()
         return Response(200, body, "application/json")
 
+    def _is_quiet(self, now: datetime.datetime) -> bool:
+        return self._settings.schedule.is_quiet(now.time())
+
     async def _dashboard(self) -> dict[str, Any]:
         async with self._lock:  # re-check freshness once we hold it
             now = self._clock.now()
-            asleep = self._settings.schedule.is_quiet(now.time())
+            asleep = self._is_quiet(now)
             if asleep:
                 # Never call upstream asleep; with nothing fetched yet, every board
                 # and stop is a placeholder.
@@ -193,7 +196,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 )
                 # Show what the refreshes found as of when they finished.
                 now = self._clock.now()
-                asleep = self._settings.schedule.is_quiet(now.time())
+                asleep = self._is_quiet(now)
             return self._render(now, latest, asleep)
 
     async def _refresh_weather_if_due(self, now: datetime.datetime) -> None:
@@ -230,17 +233,22 @@ class Feed:  # pylint: disable=too-many-instance-attributes
     async def _refresh_transport(self, now: datetime.datetime) -> _Round:
         """The departures round, then line status, each if due."""
         latest = await self._refresh_round_if_due(now)
-        await self._refresh_line_status_if_due(now, latest)
+        await self._refresh_line_status_if_due(latest)
         return latest
 
-    async def _refresh_line_status_if_due(
-        self, now: datetime.datetime, latest: _Round
-    ) -> None:
+    async def _refresh_line_status_if_due(self, latest: _Round) -> None:
+        # The clock is read again before the lookups and before the status call: the
+        # calls before each take time, in which the quiet window can begin. A lookup
+        # under way finishes.
+        now = self._clock.now()
         started = self._line_status_started
-        if started and _within(started, now, LINE_STATUS_TTL):
+        if self._is_quiet(now) or (started and _within(started, now, LINE_STATUS_TTL)):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
         looked_up = await self._learn_stations(app_key, latest)
+        now = self._clock.now()
+        if self._is_quiet(now):
+            return
         stations = [station for station in self._stations if station] + [
             Station.tram_stop(stop.naptan_id)
             for stop in self._settings.bus_stops
