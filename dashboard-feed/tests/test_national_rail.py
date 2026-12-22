@@ -863,15 +863,22 @@ def test_neither_feed_is_called_once_the_quiet_window_begins_mid_refresh() -> No
     assert upstream.disruptions_requests == upstream.knowledgebase_requests == []
 
 
+@pytest.mark.parametrize(
+    "faulty",
+    [
+        pytest.param(
+            live_incident(affectedRoutes=[{"routeDetails": None}]), id="no route text"
+        ),
+        pytest.param(live_incident(startDateTime="soon"), id="no usable date"),
+        pytest.param({"summary": "Reduced service"}, id="most of it missing"),
+    ],
+)
 def test_an_unplanned_incident_that_cannot_be_read_leaves_the_others_shown(
-    caplog: pytest.LogCaptureFixture,
+    faulty: dict[str, Any], caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Given two unplanned incidents at Fernhill, the first with no route text
+    # Given two unplanned incidents at Fernhill, the first of which cannot be read
     upstream = Upstream()
-    upstream.incidents["FNH"] = [
-        live_incident(affectedRoutes=[{"routeDetails": None}]),
-        live_incident(),
-    ]
+    upstream.incidents["FNH"] = [faulty, live_incident()]
 
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream)
@@ -970,8 +977,11 @@ def test_planned_works_days_are_london_days_in_summer() -> None:
     assert (disruption["from"], disruption["to"]) == ("2026-06-21", "2026-06-21")
 
 
-def tfl_with_delays_at_fernhill(request: httpx.Request) -> httpx.Response:
-    """TfL, with Fernhill on its Heron line, which has had delays since this morning."""
+def tfl_with_delays_at_fernhill(
+    request: httpx.Request, start: str = "2026-12-14T07:00:00Z"
+) -> httpx.Response:
+    """TfL, with Fernhill on its Heron line, which has delays today from start, by
+    default this morning."""
     if request.url.path == "/StopPoint/Search":
         return httpx.Response(
             200, json={"matches": [{"id": "HUBFNH", "name": "Fernhill"}]}
@@ -998,9 +1008,7 @@ def tfl_with_delays_at_fernhill(request: httpx.Request) -> httpx.Response:
             "statusSeverity": 9,
             "statusSeverityDescription": "Minor Delays",
             "reason": "HERON LINE: Minor delays.",
-            "validityPeriods": [
-                {"fromDate": "2026-12-14T07:00:00Z", "toDate": "2026-12-14T12:00:00Z"}
-            ],
+            "validityPeriods": [{"fromDate": start, "toDate": "2026-12-14T23:59:00Z"}],
         }
         return httpx.Response(
             200, json=[{"id": "heron", "name": "Heron", "lineStatuses": [delays]}]
@@ -1127,15 +1135,26 @@ def test_planned_work_is_matched_as_soon_as_a_new_train_is_seen() -> None:
     assert len(upstream.knowledgebase_requests) == 1
 
 
-def test_a_train_with_an_unnamed_stop_is_not_learned_from(
-    caplog: pytest.LogCaptureFixture,
+NAMELESS_STOP = {"callingPoint": [{"locationName": None, "crs": "ASB"}]}
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        pytest.param({"subsequentCallingPoints": [NAMELESS_STOP]}, id="unnamed stop"),
+        pytest.param({"origin": None}, id="no origin"),
+        pytest.param({"origin": [{}]}, id="unnamed origin"),
+    ],
+)
+def test_a_train_with_a_name_missing_is_not_learned_from(
+    fault: dict[str, Any], caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Given a train at Fernhill with a stop the board does not name, among others
+    # Given a train at Fernhill with a name missing on the board, among others
     upstream = Upstream()
-    unnamed = train("Harbour Town", "Thornwick", "Ashby")
-    (portion,) = unnamed["subsequentCallingPoints"]
-    portion["callingPoint"][0]["locationName"] = None
-    upstream.trains["FNH"] = [unnamed, *FERNHILL_TRAINS]
+    upstream.trains["FNH"] = [
+        {**train("Harbour Town", "Thornwick", "Ashby"), **fault},
+        *FERNHILL_TRAINS,
+    ]
     upstream.planned = [
         planned_work("Buses replace trains between Ashby and Larkfield")
     ]
@@ -1143,7 +1162,9 @@ def test_a_train_with_an_unnamed_stop_is_not_learned_from(
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream)
 
-    # Then the other trains still place the work at Fernhill, and the log counts it
+    # Then every departure shows, the other trains still place the work at Fernhill,
+    # and the log counts the one
+    assert document["rail"][0]["status"] == "available"
     assert len(document["disruptions"]) == 1
     assert "FNH: trains not learned from: 1" in caplog.text
 
@@ -1188,3 +1209,25 @@ def test_a_station_is_found_by_its_name_with_or_without_what_the_board_brackets(
 
     # Then only work at the station itself is shown
     assert bool(document["disruptions"]) == is_shown
+
+
+def test_an_incident_now_is_listed_before_tfls_disruption_later_the_same_day() -> None:
+    # Given Fernhill, served by London Overground too, with an unplanned incident
+    # since this morning and TfL's delays not until 23:00
+    upstream = Upstream()
+    upstream.trains["FNH"] = [
+        *FERNHILL_TRAINS,
+        train("Kingsport", "Ashby", operator="LO"),
+    ]
+    upstream.tfl = lambda request: tfl_with_delays_at_fernhill(
+        request, start="2026-12-14T23:00:00Z"
+    )
+    upstream.incidents["FNH"] = [live_incident()]
+
+    # When Terminus GETs /dashboard.json at 08:00
+    document = dashboard(upstream)
+
+    # Then the incident is listed, as the one the title is about
+    assert document["rail"][0]["line_status"] == "Disruption"
+    (disruption,) = document["disruptions"]
+    assert disruption["summary"] == "Reduced Heron line service today"

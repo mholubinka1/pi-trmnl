@@ -51,7 +51,8 @@ A board gives some names a qualifier in brackets, such as a county, that inciden
 matches too. Where one company serves two places of that name, work at either is taken for both.
 
 The feed must see a station's trains before it can match by stretch. Until it has, only incidents naming the station
-apply.
+apply. Once it has seen any, a company none of whose trains it has seen is taken not to serve the station. If the feed
+restarts while all of one company's trains there are replaced, that company's work is not shown until one runs again.
 
 The feed learns that a station is on the London Overground from a departure on its card run by it, so other stations
 cost no TfL calls. If the feed restarts while no such train is listed, such as during a full closure, that station shows
