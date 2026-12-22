@@ -46,7 +46,7 @@ def _moment(value: str) -> datetime.datetime:
 
 def _summary(reason: str, line: str) -> str:
     """TfL's reason without the line name it opens with."""
-    prefix = rf"^\s*(?:{re.escape(line)}(?: line)?|london trams):"
+    prefix = rf"^\s*(?:{re.escape(line)}(?: line)?|london tram(?:s|link)):"
     return re.sub(prefix, "", reason, flags=re.IGNORECASE).strip()
 
 

@@ -687,7 +687,7 @@ def test_a_station_tfl_gave_no_overground_lines_for_is_looked_up_again() -> None
     assert station["line_status"] == "Minor delays"
 
 
-@pytest.mark.parametrize("prefix", ["HERON LINE: ", "Heron: ", ""])
+@pytest.mark.parametrize("prefix", ["HERON LINE: ", "Heron: ", "London Tramlink: ", ""])
 def test_a_summary_is_tfls_reason_without_the_line_name_it_opens_with(
     prefix: str,
 ) -> None:
