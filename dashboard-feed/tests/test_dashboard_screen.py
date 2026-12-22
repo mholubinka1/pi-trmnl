@@ -1,14 +1,12 @@
 """The dashboard screen: the Liquid template rendered from the contract fixtures."""
 
 import json
-from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any
 
 import jsonschema
 import pytest
 from conftest import DASHBOARD_FIXTURES as FIXTURES
-from conftest import fixture
+from conftest import fixture, screen_text
 from liquid.exceptions import LiquidError
 from screen import main, render
 
@@ -27,34 +25,6 @@ def test_every_screen_fixture_meets_the_dashboard_contract(path: Path) -> None:
     # When it is checked against the dashboard schema
     # Then it is valid, so the fixtures cannot drift from the contract
     jsonschema.validate(document, SCHEMA)
-
-
-class _Text(HTMLParser):
-    """Collects the text a reader sees, leaving out styles and scripts."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.parts: list[str] = []
-        self._hidden = 0
-
-    def handle_starttag(self, tag: str, attrs: Any) -> None:
-        if tag in ("style", "script"):
-            self._hidden += 1
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag in ("style", "script"):
-            self._hidden -= 1
-
-    def handle_data(self, data: str) -> None:
-        if not self._hidden and data.strip():
-            self.parts.append(" ".join(data.split()))
-
-
-def screen_text(html: str) -> str:
-    """The rendered screen's visible text, as one line."""
-    parser = _Text()
-    parser.feed(html)
-    return " ".join(parser.parts)
 
 
 def test_every_board_appears_in_the_configured_order() -> None:

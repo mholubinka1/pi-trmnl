@@ -33,7 +33,12 @@ from dashboard_feed.tfl import (
     fetch_stop,
     render_stop,
 )
-from dashboard_feed.weather import fetch_forecast, render_weather
+from dashboard_feed.weather import (
+    AirQuality,
+    fetch_air_quality,
+    fetch_forecast,
+    render_weather,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -119,8 +124,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._coordinates: Coordinates | None = None
         self._forecast: dict[str, Any] | None = None
         self._forecast_success: datetime.datetime | None = None
-        self._forecast_started: datetime.datetime | None = None
+        self._weather_started: datetime.datetime | None = None
         self._forecast_stale = False
+        self._air = AirQuality()
         self._stations: list[Station | None] = [None] * len(settings.boards)
         self._statuses: list[Status] = []
         self._line_status_started: datetime.datetime | None = None
@@ -201,19 +207,31 @@ class Feed:  # pylint: disable=too-many-instance-attributes
 
     async def _refresh_weather_if_due(self, now: datetime.datetime) -> None:
         weather = self._settings.weather
-        started = self._forecast_started
+        started = self._weather_started
         if started and _within(started, now, WEATHER_TTL):
             return
-        self._forecast_started = now
+        self._weather_started = now
         await self._locate_home_if_unknown()
-        forecast = None
+        # The lookup takes time, in which the quiet window can begin; the TTL runs from
+        # the calls below.
+        now = self._clock.now()
+        if self._is_quiet(now):
+            return
+        self._weather_started = now
+        forecast, air = None, AirQuality()
         if self._coordinates is not None:
-            forecast = await fetch_forecast(
-                self._client,
-                self._coordinates,
-                weather.days,
-                self._settings.timezone,
+            forecast, air = await asyncio.gather(
+                fetch_forecast(
+                    self._client,
+                    self._coordinates,
+                    weather.days,
+                    self._settings.timezone,
+                ),
+                fetch_air_quality(
+                    self._client, self._coordinates, self._settings.timezone
+                ),
             )
+        self._air = air
         if forecast is not None:
             self._forecast, self._forecast_success = forecast, now
         # Stale when this fetch failed but an earlier one left a forecast to show.
@@ -387,6 +405,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 self._forecast_success,
                 self._forecast_stale,
                 now,
+                self._air,
             ),
             "calendar": None,
         }

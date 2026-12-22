@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 import httpx
 import jsonschema
 import pytest
+from conftest import screen_text
+from screen import render
 
 from dashboard_feed import postcode
 from dashboard_feed.config import Settings
@@ -63,13 +65,23 @@ def settings(
     )
 
 
+def asked_for(
+    request: httpx.Request, block: str, recorded: dict[str, Any]
+) -> dict[str, Any]:
+    """A block of Open-Meteo's answer: its times, and only the values the request
+    names, as Open-Meteo gives."""
+    names = ["time", "interval", *request.url.params.get(block, "").split(",")]
+    return {name: values for name, values in recorded.items() if name in names}
+
+
 def forecast(
     current: dict[str, Any] | None = None,
     daily: dict[str, list[Any]] | None = None,
     hourly: dict[str, list[Any]] | None = None,
 ) -> Reply:
     """Open-Meteo's recorded forecast, with any current, daily or hourly values
-    replaced, cut to the forecast_days the request asks for, as Open-Meteo does."""
+    replaced, cut to the values and forecast_days the request asks for, as Open-Meteo
+    does."""
     recorded = json.loads((FIXTURES / "open-meteo/forecast.json").read_text())
     recorded["current"].update(current or {})
     recorded["daily"].update(daily or {})
@@ -79,16 +91,37 @@ def forecast(
         days = int(request.url.params.get("forecast_days", 7))
         body = {
             **recorded,
+            "current": asked_for(request, "current", recorded["current"]),
             "daily": {
-                name: values[:days] for name, values in recorded["daily"].items()
+                name: values[:days]
+                for name, values in asked_for(
+                    request, "daily", recorded["daily"]
+                ).items()
             },
             "hourly": {
-                name: values[: days * 24] for name, values in recorded["hourly"].items()
+                name: values[: days * 24]
+                for name, values in asked_for(
+                    request, "hourly", recorded["hourly"]
+                ).items()
             },
         }
         return httpx.Response(200, content=json.dumps(body).encode())
 
     return reply
+
+
+def air(**current: float | None) -> Reply:
+    """Open-Meteo's recorded air quality, with any current values replaced, cut to the
+    values the request asks for."""
+    recorded = json.loads((FIXTURES / "open-meteo/air-quality.json").read_text())
+    recorded["current"].update(current)
+    return lambda request: httpx.Response(
+        200,
+        json={
+            **recorded,
+            "current": asked_for(request, "current", recorded["current"]),
+        },
+    )
 
 
 def fails(_: httpx.Request) -> httpx.Response:
@@ -103,9 +136,9 @@ def located(_: httpx.Request) -> httpx.Response:
 
 
 class Upstream:
-    """postcodes.io, Open-Meteo and TfL as the feed sees them: a recorded reply from
-    each, any of which a scenario can swap, and the postcodes.io and Open-Meteo
-    requests made."""
+    """postcodes.io, Open-Meteo's forecast and air quality, and TfL as the feed sees
+    them: a recorded reply from each, any of which a scenario can swap, and the
+    postcodes.io and Open-Meteo requests made."""
 
     def __init__(self) -> None:
         self.postcode: Reply = located
@@ -115,6 +148,8 @@ class Upstream:
             200, content=(FIXTURES / f"tfl/arrivals-{BUS_STOP}.json").read_bytes()
         )
         self.weather_requests: list[httpx.Request] = []
+        self.air: Reply = air()
+        self.air_requests: list[httpx.Request] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         if request.url.host == "api.postcodes.io":
@@ -123,6 +158,9 @@ class Upstream:
         if request.url.host == "api.open-meteo.com":
             self.weather_requests.append(request)
             return self.weather(request)
+        if request.url.host == "air-quality-api.open-meteo.com":
+            self.air_requests.append(request)
+            return self.air(request)
         if request.url.host == "api.tfl.gov.uk":
             return self.tfl(request)
         return httpx.Response(404)
@@ -201,6 +239,9 @@ def test_the_dashboard_shows_the_forecast_for_the_home_postcode() -> None:
             part("Evening", "18:00", "2026-12-15T00:00", 9, 10, "cloudy", "Cloudy"),
         ],
         "rain_stops_at": "2026-12-14T12:00:00+00:00",
+        "uv_index": 1,
+        "air_quality": "Fair",
+        "pollen": None,
     }
     # And postcodes.io was asked where the postcode is
     (lookup,) = upstream.postcode_requests
@@ -455,6 +496,274 @@ def test_a_forecast_kept_past_midnight_starts_its_days_with_today() -> None:
     assert [day["date"] for day in weather["days"]] == fetched_days[1:]
 
 
+def test_the_header_shows_todays_highest_uv_index() -> None:
+    # Given highest UV indexes of 3.4 today and 4.5 tomorrow, in British Summer Time,
+    # and Open-Meteo failing every fetch after the first
+    upstream = Upstream()
+    upstream.weather = forecast(
+        daily={
+            "time": [f"2026-07-{day}" for day in range(14, 21)],
+            "uv_index_max": [3.4, 4.5, 0, 0, 0, 0, 0],
+        }
+    )
+    clock = SettableClock(datetime.datetime(2026, 7, 14, 8, 0, tzinfo=LONDON))
+    with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json today, and again just after midnight,
+        # while it is still today in UTC
+        today = get()
+        upstream.weather = fails
+        clock.moment = datetime.datetime(2026, 7, 15, 0, 5, tzinfo=LONDON)
+        tomorrow = get()
+
+    # Then each day has its own UV index, in whole numbers with a half rounded up, and
+    # the header shows it
+    assert (today["weather"]["uv_index"], tomorrow["weather"]["uv_index"]) == (3, 5)
+    assert "UV 3" in screen_text(render(today))
+
+
+def test_a_day_with_no_uv_index_reported_shows_none_beside_its_forecast() -> None:
+    # Given a forecast with no highest UV index for today
+    upstream = Upstream()
+    upstream.weather = forecast(daily={"uv_index_max": [None, 1, 1, 1, 1, 1, 1]})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        document = get()
+
+    # Then the forecast shows without a UV index
+    weather = document["weather"]
+    assert (weather["status"], weather["uv_index"]) == ("available", None)
+    assert "UV" not in screen_text(render(document))
+
+
+@pytest.mark.parametrize(
+    ("aqi", "band"),
+    [
+        (20, "Good"),
+        (21, "Fair"),
+        (40, "Fair"),
+        (45, "Moderate"),
+        (60, "Moderate"),
+        (61, "Poor"),
+        (80, "Poor"),
+        (81, "Very poor"),
+        (100, "Very poor"),
+        (101, "Extremely poor"),
+    ],
+)
+def test_the_header_shows_the_air_quality_band(aqi: int, band: str) -> None:
+    # Given Open-Meteo reporting a European AQI
+    upstream = Upstream()
+    upstream.air = air(european_aqi=aqi)
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        document = get()
+
+    # Then the air quality is its band, the better one where two meet, and the header
+    # shows it
+    assert document["weather"]["air_quality"] == band
+    assert f"Air {band}" in screen_text(render(document))
+
+
+def test_pollen_still_shows_when_no_air_quality_index_is_reported() -> None:
+    # Given an air-quality answer with pollen but no European AQI
+    upstream = Upstream()
+    upstream.air = air(european_aqi=None, grass_pollen=60.0)
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then only the air quality is missing
+    assert weather["air_quality"] is None
+    assert weather["pollen"] == {"type": "grass", "level": "High"}
+
+
+@pytest.mark.parametrize("measure", ["european_aqi", "grass_pollen"])
+def test_an_impossible_air_reading_is_not_shown_as_good_air(measure: str) -> None:
+    # Given an air-quality answer with a reading below zero
+    upstream = Upstream()
+    upstream.air = air(**{measure: -1})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then the answer is not trusted: neither air quality nor pollen shows
+    assert (weather["air_quality"], weather["pollen"]) == (None, None)
+
+
+def test_the_header_names_the_pollen_type_at_the_highest_level() -> None:
+    # Given 60 grains of grass pollen, a High level, and 70 of birch, only Moderate
+    upstream = Upstream()
+    upstream.air = air(grass_pollen=60.0, birch_pollen=70.0)
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        document = get()
+
+    # Then the pollen is grass at High, and the header shows it
+    assert document["weather"]["pollen"] == {"type": "grass", "level": "High"}
+    assert "Pollen High (grass)" in screen_text(render(document))
+
+
+def test_of_two_pollen_types_at_the_same_level_the_one_with_more_grains_is_named() -> (
+    None
+):
+    # Given 90.1 grains of grass pollen and 90.4 of birch, both at a High level
+    upstream = Upstream()
+    upstream.air = air(grass_pollen=90.1, birch_pollen=90.4)
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then the pollen is birch
+    assert weather["pollen"] == {"type": "birch", "level": "High"}
+
+
+@pytest.mark.parametrize(
+    ("kind", "moderate", "high", "very_high"),
+    [
+        ("grass", 30, 50, 150),
+        ("birch", 40, 80, 200),
+        ("alder", 11, 70, 250),
+        ("olive", 11, 70, 250),
+        ("mugwort", 6, 15, 50),
+        ("ragweed", 6, 11, 40),
+    ],
+)
+def test_each_pollen_type_has_its_own_levels(
+    kind: str, moderate: int, high: int, very_high: int
+) -> None:
+    # Given one pollen type in the air, from 1 grain up to and past each level's start
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+    levels = {}
+    with running_feed(upstream, clock) as get:
+        for grains in (
+            1, moderate - 1, moderate, high - 1, high, very_high - 1, very_high,
+        ):  # fmt: skip
+            upstream.air = air(**{f"{kind}_pollen": float(grains)})
+            # When Terminus GETs /dashboard.json after each fetch
+            levels[grains] = get()["weather"]["pollen"]
+            clock.advance(600)
+
+    # Then the level rises exactly where that type's next one starts
+    assert levels == {
+        grains: {"type": kind, "level": level}
+        for grains, level in (
+            (1, "Low"),
+            (moderate - 1, "Low"),
+            (moderate, "Moderate"),
+            (high - 1, "Moderate"),
+            (high, "High"),
+            (very_high - 1, "High"),
+            (very_high, "Very high"),
+        )
+    }
+
+
+@pytest.mark.parametrize(
+    "grains",
+    [
+        pytest.param(0.0, id="none"),
+        pytest.param(None, id="not reported"),
+        pytest.param(0.4, id="rounds to none"),
+    ],
+)
+def test_no_pollen_is_shown_out_of_season(grains: float | None) -> None:
+    # Given every pollen type at zero, absent or under half a grain
+    upstream = Upstream()
+    kinds = ("alder", "birch", "grass", "mugwort", "olive", "ragweed")
+    upstream.air = air(**{f"{kind}_pollen": grains for kind in kinds})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        document = get()
+
+    # Then there is no pollen, and the header still shows the UV and air quality
+    assert document["weather"]["pollen"] is None
+    text = screen_text(render(document))
+    assert "UV 1 · Air Fair" in text
+    assert "Pollen" not in text
+
+
+def test_a_failed_air_quality_call_leaves_the_forecast_and_uv_showing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given air quality and pollen fetched at 08:00
+    upstream = Upstream()
+    upstream.air = air(grass_pollen=60.0)
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        first = get()["weather"]
+
+        # When only the air-quality call fails at the next fetch, at 08:10
+        upstream.air = fails
+        clock.advance(600)
+        document = get()
+
+    # Then air quality and pollen are gone rather than old, and the rest is fresh
+    assert first["pollen"] is not None
+    assert document["weather"] == {
+        **first,
+        "fetched_at": "2026-12-14T08:10:00+00:00",
+        "air_quality": None,
+        "pollen": None,
+    }
+    text = screen_text(render(document))
+    assert "UV 1" in text
+    assert "Air" not in text
+    # And the log says why, without the request's URL, which holds the home location
+    assert "Air quality and pollen unavailable: HTTPStatusError 503" in caplog.messages
+
+
+def test_an_air_quality_answer_without_readings_leaves_the_forecast_showing() -> None:
+    # Given Open-Meteo's air quality answering with no current readings
+    upstream = Upstream()
+    upstream.air = lambda _: httpx.Response(200, json={})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then only air quality and pollen are missing
+    assert weather["status"] == "available"
+    assert (weather["air_quality"], weather["pollen"]) == (None, None)
+
+
+def test_an_air_quality_reply_that_never_finishes_leaves_the_forecast_showing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given an air-quality reply that never completes, and a short deadline
+    monkeypatch.setattr("dashboard_feed.weather.OPEN_METEO_DEADLINE_SECONDS", 0.5)
+    upstream = Upstream()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "air-quality-api.open-meteo.com":
+            await asyncio.sleep(3600)
+        return upstream.handle(request)
+
+    # When Terminus GETs /dashboard.json
+    with Feed(
+        settings(), SettableClock(EIGHT_AM), httpx.MockTransport(handler)
+    ) as feed:
+        document = json.loads(feed.get("/dashboard.json").body)
+
+    # Then only air quality and pollen are missing
+    weather = document["weather"]
+    assert weather["status"] == "available"
+    assert (weather["air_quality"], weather["pollen"]) == (None, None)
+
+
+def test_air_quality_and_pollen_show_when_the_forecast_fails() -> None:
+    # Given Open-Meteo's forecast failing and its air quality answering
+    upstream = Upstream()
+    upstream.weather = fails
+    upstream.air = air(grass_pollen=60.0)
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        document = get()
+
+    # Then the header shows both beside the unavailable forecast
+    assert document["weather"]["status"] == "unavailable"
+    assert "Air Fair · Pollen High (grass)" in screen_text(render(document))
+
+
 def test_open_meteo_is_told_the_home_location_to_two_decimals_only() -> None:
     # Given postcodes.io placing the postcode at 52.345678, -1.234567
     upstream = Upstream()
@@ -462,10 +771,12 @@ def test_open_meteo_is_told_the_home_location_to_two_decimals_only() -> None:
         # When the feed fetches the forecast
         get()
 
-    # Then Open-Meteo is asked for those coordinates rounded to 2 decimals
-    (request,) = upstream.weather_requests
-    params = request.url.params
-    assert (params["latitude"], params["longitude"]) == ("52.35", "-1.23")
+    # Then both its calls ask for those coordinates rounded to 2 decimals
+    requests = upstream.weather_requests + upstream.air_requests
+    assert len(requests) == 2
+    for request in requests:
+        params = request.url.params
+        assert (params["latitude"], params["longitude"]) == ("52.35", "-1.23")
 
 
 def test_the_postcode_is_looked_up_once_and_kept() -> None:
@@ -569,6 +880,32 @@ def test_neither_postcodes_io_nor_open_meteo_is_called_in_the_quiet_window() -> 
     # Then neither postcodes.io nor Open-Meteo is called
     assert upstream.postcode_requests == []
     assert upstream.weather_requests == []
+
+
+def test_open_meteo_is_not_called_when_the_quiet_window_starts_during_the_lookup() -> (
+    None
+):
+    # Given a postcode lookup at 00:29 that takes until 00:31, past the 00:30 sleep start
+    upstream = Upstream()
+    clock = SettableClock(datetime.datetime(2026, 12, 14, 0, 29, tzinfo=LONDON))
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.advance(120)
+        return located(request)
+
+    upstream.postcode = slow
+    with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json at 00:29
+        get()
+        calls_asleep = upstream.weather_requests + upstream.air_requests
+
+        # And again once the feed is awake
+        clock.moment = datetime.datetime(2026, 12, 14, 6, 20, tzinfo=LONDON)
+        weather = get()["weather"]
+
+    # Then neither forecast nor air quality is asked for until the feed is awake
+    assert calls_asleep == []
+    assert (weather["status"], weather["air_quality"]) == ("available", "Fair")
 
 
 def test_a_postcode_written_in_lower_case_without_a_space_is_looked_up_normally() -> (
@@ -805,13 +1142,43 @@ def test_open_meteo_is_called_at_most_once_every_ten_minutes() -> None:
         for _ in range(10):
             get()
             clock.advance(60)
-        calls_in_the_first_ten_minutes = len(upstream.weather_requests)
+        calls_in_the_first_ten_minutes = (
+            len(upstream.weather_requests),
+            len(upstream.air_requests),
+        )
         document = get()
 
-    # Then one forecast served the first ten minutes, and 08:10 fetched the next
-    assert calls_in_the_first_ten_minutes == 1
+    # Then one forecast and one air quality served the first ten minutes, and 08:10
+    # fetched the next
+    assert calls_in_the_first_ten_minutes == (1, 1)
     assert len(upstream.weather_requests) == 2
+    assert len(upstream.air_requests) == 2
     assert document["weather"]["fetched_at"] == "2026-12-14T08:10:00+00:00"
+
+
+def test_the_ten_minutes_run_from_the_calls_not_from_a_slow_postcode_lookup() -> None:
+    # Given a first request at 08:00:00 whose postcode lookup takes 14 s
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.advance(14)
+        return located(request)
+
+    upstream.postcode = slow
+    with running_feed(upstream, clock) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json at 08:10:00, then at 08:10:14
+        clock.advance(586)
+        get()
+        calls_at_ten_past = (len(upstream.weather_requests), len(upstream.air_requests))
+        clock.advance(14)
+        get()
+
+    # Then the forecast and air quality are only fetched again at 08:10:14
+    assert calls_at_ten_past == (1, 1)
+    assert (len(upstream.weather_requests), len(upstream.air_requests)) == (2, 2)
 
 
 def test_a_failed_fetch_keeps_the_last_forecast_marked_stale() -> None:
@@ -863,7 +1230,7 @@ def test_a_forecast_is_fresh_again_once_open_meteo_answers_again() -> None:
 def test_weather_is_unavailable_until_open_meteo_first_answers() -> None:
     # Given Open-Meteo failing from the start
     upstream = Upstream()
-    upstream.weather = fails
+    upstream.weather = upstream.air = fails
     with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
         # When Terminus GETs /dashboard.json
         document = get()
@@ -877,6 +1244,9 @@ def test_weather_is_unavailable_until_open_meteo_first_answers() -> None:
         "days": [],
         "parts": [],
         "rain_stops_at": None,
+        "uv_index": None,
+        "air_quality": None,
+        "pollen": None,
     }
     # And the bus stop still shows its arrivals
     (bus,) = document["buses"]
@@ -938,6 +1308,7 @@ def test_a_failed_fetch_in_the_repeated_october_hour_is_still_stale() -> None:
         pytest.param("time", [None] * 7, id="no date"),
         pytest.param("precipitation_probability_max", [140] * 7, id="rain over 100"),
         pytest.param("precipitation_probability_max", [-5] * 7, id="rain under 0"),
+        pytest.param("uv_index_max", [-1] * 7, id="UV under 0"),
     ],
 )
 def test_a_forecast_that_breaks_the_contract_is_unavailable(

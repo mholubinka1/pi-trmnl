@@ -1,6 +1,7 @@
 import json
 import sys
 from collections.abc import Callable
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
@@ -105,3 +106,31 @@ def fixture(name: str) -> dict[str, Any]:
         (DASHBOARD_FIXTURES / f"{name}.json").read_text(encoding="utf-8")
     )
     return document
+
+
+class _Text(HTMLParser):
+    """Collects the text a reader sees, leaving out styles and scripts."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self._hidden = 0
+
+    def handle_starttag(self, tag: str, attrs: Any) -> None:
+        if tag in ("style", "script"):
+            self._hidden += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in ("style", "script"):
+            self._hidden -= 1
+
+    def handle_data(self, data: str) -> None:
+        if not self._hidden and data.strip():
+            self.parts.append(" ".join(data.split()))
+
+
+def screen_text(html: str) -> str:
+    """The rendered screen's visible text, as one line."""
+    parser = _Text()
+    parser.feed(html)
+    return " ".join(parser.parts)

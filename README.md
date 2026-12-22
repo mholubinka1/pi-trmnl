@@ -416,10 +416,12 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
 - `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.
 - `weather`: your home `postcode` and `days` (1 to 7) of forecast to show. The block is required. The postcode is
   stored upper case with one space, and is never logged. The feed looks it up on postcodes.io (no key) at its first
-  weather refresh, retrying every 10 minutes until it succeeds, and sends Open-Meteo (no key) the location to 2
-  decimal places only. The forecast is fetched at most every 10 minutes. A `weather` block that still gives
-  `latitude` and `longitude` is refused: replace them with `postcode` **before** pulling a new image, or the
-  container will keep restarting.
+  weather refresh, retrying every 10 minutes until it succeeds, and sends Open-Meteo's forecast and air-quality APIs
+  (no key) the location to 2 decimal places only. Both are fetched at most every 10 minutes. Under the current
+  weather, the screen's header shows today's highest UV index, the European air quality band and the pollen type at
+  the highest level (no pollen when there is none). Air quality and pollen are left out while their call fails; the
+  forecast is not affected. A `weather` block that still gives `latitude` and `longitude` is refused: replace them
+  with `postcode` **before** pulling a new image, or the container will keep restarting.
 - `terminus`: optional, and read only by `provision`. It holds `url` (default `http://web:2300`, Terminus inside the
   stack), the `email` and `password` you log in to Terminus with, and `device`, the Kindle's label in Terminus. Setup
   keeps the block as it finds it, and refuses to run if a field is wrong.
