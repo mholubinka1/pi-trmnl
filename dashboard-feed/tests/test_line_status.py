@@ -193,6 +193,8 @@ FERNHILL_ONLY: dict[str, Any] = {
     "bus_stops": [],
 }
 
+FERNHILL_AND_TRAM = {**TRAM_ONLY, "boards": FERNHILL_ONLY["boards"]}
+
 
 def settings(cards: dict[str, Any]) -> Settings:
     return Settings.model_validate(
@@ -348,6 +350,13 @@ def test_the_disruptions_section_has_a_cards_earliest_planned_disruption() -> No
             id="in summer time",
         ),
         pytest.param(
+            datetime.datetime(2026, 6, 15, 8, 0, tzinfo=LONDON),
+            "2026-06-19T23:30:00Z",  # 00:30 on the 20th in London
+            "2026-06-20T22:00:00Z",
+            ("2026-06-20", "2026-06-20"),
+            id="from after midnight in summer time",
+        ),
+        pytest.param(
             EIGHT_AM,
             "2026-12-26T00:00:00Z",
             "2026-12-26T23:59:00Z",
@@ -390,6 +399,14 @@ def test_a_disruptions_days_are_the_days_service_runs_not_calendar_days(
             ),
             ("2026-12-19", "2026-12-20"),
             id="two weekends",
+        ),
+        pytest.param(
+            (
+                ("2026-12-17T04:30:00Z", "2026-12-20T01:29:00Z"),
+                ("2026-12-18T10:00:00Z", "2026-12-18T16:00:00Z"),
+            ),
+            ("2026-12-17", "2026-12-19"),
+            id="one period inside another",
         ),
     ],
 )
@@ -495,6 +512,7 @@ def test_statuses_are_ranked_by_how_bad_they_are_not_by_tfls_number(
     [
         pytest.param("Service Closed", 20, id="closed for the night"),
         pytest.param("No Issues", 18, id="no issues"),
+        pytest.param("Good Service", 10, id="good service"),
     ],
 )
 def test_a_status_that_is_no_disruption_is_not_shown(
@@ -570,6 +588,11 @@ def test_a_london_overground_station_carries_its_lines_status_and_disruption() -
         }
     ]
 
+    # And TfL was asked only about its London Overground line
+    (search,), (status,) = upstream.search_requests, upstream.line_status_requests
+    assert search.url.params["modes"] == "overground"
+    assert status.url.path.startswith("/Line/heron/Status/")
+
 
 @pytest.mark.parametrize(
     "name",
@@ -587,6 +610,60 @@ def test_a_station_tfl_spells_differently_from_the_board_is_still_found(
 
     # Then the station has its line's status
     assert station["line_status"] == "Minor delays"
+
+
+def test_a_disruption_of_one_line_leaves_the_cards_on_another_alone() -> None:
+    # Given the whole Heron line disrupted, and Good Service on the trams
+    upstream = Upstream(line("heron", "Heron", disruption()), line("tram", "Tram"))
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, cards=FERNHILL_AND_TRAM)
+
+    # Then only Fernhill has a status and a disruption
+    assert document["rail"][0]["line_status"] == "Minor delays"
+    assert document["trams"][0]["line_status"] is None
+    assert [entry["station"] for entry in document["disruptions"]] == ["Fernhill"]
+
+
+def test_a_disruption_tfl_gives_no_detail_of_is_the_whole_lines() -> None:
+    # Given a disruption under way without a reason or affected stops
+    bare = disruption()
+    del bare["reason"], bare["disruption"]
+    upstream = Upstream(line("tram", "Tram", bare))
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then the tram stop has it, described by its status
+    assert document["trams"][0]["line_status"] == "Minor delays"
+    assert document["disruptions"][0]["summary"] == "Minor delays"
+
+
+def test_bus_stops_make_no_line_status_call() -> None:
+    # Given a bus stop and nothing else
+    upstream = Upstream(line("tram", "Tram", disruption()))
+    buses_only = {"boards": [], "bus_stops": [{"naptan_id": "490000000002B"}]}
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, cards=buses_only)
+
+    # Then TfL is not asked how the trams are running
+    assert len(document["buses"]) == 1
+    assert upstream.line_status_requests == []
+
+
+@pytest.mark.parametrize("name", [None, 5])
+def test_a_board_without_its_stations_name_is_shown_without_a_status(name: Any) -> None:
+    # Given a departure board that does not name its station
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = answers({**board(), "locationName": name})
+
+    # When Terminus GETs /dashboard.json
+    (station,) = dashboard(upstream, cards=FERNHILL_ONLY)["rail"]
+
+    # Then its departures show, and TfL is not searched
+    assert (station["status"], station["line_status"]) == ("available", None)
+    assert upstream.search_requests == []
 
 
 def test_a_station_without_london_overground_makes_no_tfl_calls() -> None:
@@ -627,9 +704,6 @@ def test_another_directions_london_overground_train_does_not_give_a_card_a_statu
 
 def fails(_: httpx.Request) -> httpx.Response:
     return httpx.Response(503)
-
-
-FERNHILL_AND_TRAM = {**TRAM_ONLY, "boards": FERNHILL_ONLY["boards"]}
 
 
 async def never(_: httpx.Request) -> httpx.Response:
@@ -928,8 +1002,8 @@ def test_the_listed_one_of_two_lines_equal_disruptions_does_not_hang_on_tfls_ord
     # When Terminus GETs /dashboard.json
     (entry,) = dashboard(upstream, cards=FERNHILL_ONLY)["disruptions"]
 
-    # Then the same line is listed
-    assert entry["line"] == "Heron"
+    # Then the same line is listed, with its status for want of a reason
+    assert (entry["line"], entry["summary"]) == ("Heron", "Minor delays")
 
 
 @pytest.mark.parametrize("order", [1, -1])
