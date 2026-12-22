@@ -830,42 +830,33 @@
         "conditions": "Thunder, hail"
       }
     ],
-    "hours": [
+    "parts": [
       {
-        "time": "2026-12-11T18:00:00+00:00",
-        "temp_c": 7,
+        "name": "Afternoon",
+        "start": "2026-12-11T12:00:00+00:00",
+        "end": "2026-12-11T18:00:00+00:00",
+        "high_c": 8,
         "rain_pct": 60,
+        "icon": "rain",
         "conditions": "Light rain"
       },
       {
-        "time": "2026-12-11T19:00:00+00:00",
-        "temp_c": 7,
-        "rain_pct": 40,
+        "name": "Evening",
+        "start": "2026-12-11T18:00:00+00:00",
+        "end": "2026-12-12T00:00:00+00:00",
+        "high_c": 7,
+        "rain_pct": 60,
+        "icon": "rain",
         "conditions": "Light rain"
       },
       {
-        "time": "2026-12-11T20:00:00+00:00",
-        "temp_c": 6,
-        "rain_pct": 10,
-        "conditions": "Cloudy"
-      },
-      {
-        "time": "2026-12-11T21:00:00+00:00",
-        "temp_c": 6,
-        "rain_pct": 5,
-        "conditions": "Cloudy"
-      },
-      {
-        "time": "2026-12-11T22:00:00+00:00",
-        "temp_c": 5,
-        "rain_pct": 5,
-        "conditions": "Partly cloudy"
-      },
-      {
-        "time": "2026-12-11T23:00:00+00:00",
-        "temp_c": 5,
+        "name": "Overnight",
+        "start": "2026-12-12T00:00:00+00:00",
+        "end": "2026-12-12T06:00:00+00:00",
+        "high_c": 5,
         "rain_pct": null,
-        "conditions": "Clear"
+        "icon": "partly_cloudy",
+        "conditions": "Partly cloudy"
       }
     ],
     "rain_stops_at": "2026-12-11T20:00:00+00:00"

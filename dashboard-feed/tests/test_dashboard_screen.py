@@ -145,8 +145,8 @@ def test_the_header_gives_no_rain_stops_time_when_there_is_none() -> None:
     assert "rain stops" not in text
 
 
-def test_the_next_hours_are_listed_above_the_days_in_finer_words() -> None:
-    # Given a forecast with hourly slots from 18:00
+def test_today_shows_one_row_per_part_of_the_day_above_the_days() -> None:
+    # Given a forecast at 17:05 with the Afternoon, Evening and Overnight
     document = fixture("normal")
 
     # When the screen is rendered
@@ -154,10 +154,12 @@ def test_the_next_hours_are_listed_above_the_days_in_finer_words() -> None:
 
     # Then the header words the conditions finely
     assert "8° Light rain" in text
-    # And the hours come before the following days, each with its conditions in words
-    first_hour = text.index("18:00 7° 60% Light rain")
-    assert "23:00 5° Clear" in text
-    assert first_hour < text.index("Sat 9° / 3° 50% Clear")
+    # And each part of the day has a row with its name, high, rain chance and
+    # conditions, before the following days
+    afternoon = text.index("Afternoon 8° 60% Light rain")
+    assert afternoon < text.index("Evening 7° 60% Light rain")
+    overnight = text.index("Overnight 5° Partly cloudy")
+    assert overnight < text.index("Sat 9° / 3° 50% Clear")
 
 
 def test_stale_weather_is_marked_with_when_it_last_answered() -> None:
@@ -272,13 +274,13 @@ def test_the_weather_is_split_into_today_and_upcoming() -> None:
     # When the screen is rendered
     text = screen_text(render(document))
 
-    # Then Today carries today's high, low and rain chance, then the coming hours,
+    # Then Today carries today's high, low and rain chance, then the parts of the day,
     # and Upcoming lists the following days without today
     today_section = text[text.index("Today") : text.index("Upcoming")]
     upcoming = text[text.index("Upcoming") :]
     assert f"{today['high_c']}° / {today['low_c']}°" in today_section
     assert f"{today['rain_pct']}%" in today_section
-    assert today_section.index("°") < today_section.index("18:00")
+    assert today_section.index("°") < today_section.index("Afternoon")
     assert "Sat" in upcoming
     assert f"{tomorrow['high_c']}° / {tomorrow['low_c']}°" in upcoming
     assert "Fri " not in upcoming

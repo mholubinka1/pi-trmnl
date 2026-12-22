@@ -195,13 +195,10 @@ def test_the_dashboard_shows_the_forecast_for_the_home_postcode() -> None:
                 "conditions": "Clear",
             },
         ],
-        "hours": [
-            hour("09:00", 5, 80, "Light rain"),
-            hour("10:00", 6, 80, "Light rain"),
-            hour("11:00", 6, 80, "Light rain"),
-            hour("12:00", 6, 10, "Cloudy"),
-            hour("13:00", 6, 10, "Cloudy"),
-            hour("14:00", 7, 10, "Cloudy"),
+        "parts": [
+            part("Morning", "06:00", "12:00", 6, 80, "rain", "Light rain"),
+            part("Afternoon", "12:00", "18:00", 7, 10, "cloudy", "Cloudy"),
+            part("Evening", "18:00", "2026-12-15T00:00", 9, 10, "cloudy", "Cloudy"),
         ],
         "rain_stops_at": "2026-12-14T12:00:00+00:00",
     }
@@ -214,41 +211,167 @@ def test_the_dashboard_shows_the_forecast_for_the_home_postcode() -> None:
     assert request.url.params["timezone"] == "Europe/London"
 
 
-def hour(time: str, temp_c: int, rain_pct: int | None, conditions: str) -> Any:
-    """An hourly slot on 14 December 2026, as /dashboard.json gives it."""
+def part(
+    name: str,
+    start: str,
+    end: str,
+    high_c: int,
+    rain_pct: int | None,
+    icon: str,
+    conditions: str,
+) -> Any:
+    """A part of the day, as /dashboard.json gives it; a bare HH:MM is on 14 December
+    2026, in GMT."""
+
+    def local(time: str) -> str:
+        return f"{time if 'T' in time else '2026-12-14T' + time}:00+00:00"
+
     return {
-        "time": f"2026-12-14T{time}:00+00:00",
-        "temp_c": temp_c,
+        "name": name,
+        "start": local(start),
+        "end": local(end),
+        "high_c": high_c,
         "rain_pct": rain_pct,
+        "icon": icon,
         "conditions": conditions,
     }
 
 
-def test_the_next_six_hours_start_at_the_next_whole_hour() -> None:
-    # Given an Open-Meteo forecast with hourly data, fetched at 17:05
+def awake_all_night() -> Settings:
+    """Settings whose quiet window is a quarter of an hour at 03:30, so the feed
+    fetches at any other time of night."""
+    return settings(sleep_start="03:30", sleep_end="03:45")
+
+
+@pytest.mark.parametrize(
+    ("time", "names"),
+    [
+        pytest.param("08:00", ["Morning", "Afternoon", "Evening"], id="08:00"),
+        pytest.param("13:00", ["Afternoon", "Evening", "Overnight"], id="13:00"),
+        pytest.param("19:00", ["Evening", "Overnight"], id="19:00"),
+        pytest.param("02:00", ["Overnight"], id="02:00"),
+        pytest.param("06:00", ["Morning", "Afternoon", "Evening"], id="06:00"),
+        pytest.param("12:00", ["Afternoon", "Evening", "Overnight"], id="12:00"),
+        pytest.param("18:00", ["Evening", "Overnight"], id="18:00"),
+        pytest.param("00:00", ["Overnight"], id="00:00"),
+    ],
+)
+def test_today_runs_from_the_part_of_the_day_now_to_the_night_that_ends_it(
+    time: str, names: list[str]
+) -> None:
+    # Given an Open-Meteo forecast with hourly data, and the feed awake all night
     upstream = Upstream()
-    clock = SettableClock(datetime.datetime(2026, 12, 14, 17, 5, tzinfo=LONDON))
+    hours, minutes = map(int, time.split(":"))
+    clock = SettableClock(
+        datetime.datetime(2026, 12, 15, hours, minutes, tzinfo=LONDON)
+    )
+    with running_feed(upstream, clock, awake_all_night()) as get:
+        # When Terminus GETs /dashboard.json at that time
+        weather = get()["weather"]
+
+    # Then Today lists the part of the day now and up to the next two, stopping at
+    # the Overnight that ends today
+    assert [p["name"] for p in weather["parts"]] == names
+
+
+def hourly_on_the_14th(**hours: tuple[float, int | None, int]) -> dict[str, list[Any]]:
+    """Open-Meteo's recorded hourly values, with the 14 December slots named by
+    their hour, such as h21, given as (temperature, chance of rain, WMO code)."""
+    recorded = json.loads((FIXTURES / "open-meteo/forecast.json").read_text())
+    hourly = {
+        name: list(recorded["hourly"][name])
+        for name in ("temperature_2m", "precipitation_probability", "weather_code")
+    }
+    for slot, (temp, rain, code) in hours.items():
+        index = int(slot.removeprefix("h"))
+        hourly["temperature_2m"][index] = temp
+        hourly["precipitation_probability"][index] = rain
+        hourly["weather_code"][index] = code
+    return hourly
+
+
+def test_a_part_shows_its_highest_temperature_and_rain_chance_and_worst_conditions() -> (
+    None
+):
+    # Given the Evening's hours forecasting 12°, 15° and 14°, rain chances of 10%,
+    # 60% and 40%, and cloudy then showers
+    upstream = Upstream()
+    upstream.weather = forecast(
+        hourly=hourly_on_the_14th(
+            h21=(12.0, 10, 3), h22=(15.0, 60, 81), h23=(14.0, 40, 80)
+        )
+    )
+    clock = SettableClock(datetime.datetime(2026, 12, 14, 21, 0, tzinfo=LONDON))
     with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json at 21:00
+        weather = get()["weather"]
+
+    # Then the Evening shows a high of 15°, 60% and Showers
+    assert weather["parts"][0] == part(
+        "Evening", "18:00", "2026-12-15T00:00", 15, 60, "rain", "Showers"
+    )
+
+
+def test_a_part_under_way_counts_only_its_hours_from_now_on() -> None:
+    # Given a Morning forecast at 20° and 100% rain until 08:00, then 9° and 30%
+    upstream = Upstream()
+    upstream.weather = forecast(
+        hourly=hourly_on_the_14th(
+            h06=(20.0, 100, 3), h07=(20.0, 100, 3), h08=(9.0, 30, 3)
+        )
+    )
+    clock = SettableClock(datetime.datetime(2026, 12, 14, 8, 30, tzinfo=LONDON))
+    with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json at 08:30
+        weather = get()["weather"]
+
+    # Then the Morning's figures cover the hour under way and the hours after it,
+    # not the hours already over
+    morning = weather["parts"][0]
+    assert (morning["name"], morning["high_c"], morning["rain_pct"]) == (
+        "Morning",
+        9,
+        80,
+    )
+
+
+def test_overnight_in_summer_time_runs_to_six_on_the_next_local_date() -> None:
+    # Given an hourly forecast for 14 and 15 July 2026, in British Summer Time
+    local_times = [f"2026-07-14T{hour:02d}:00" for hour in range(24)]
+    local_times += [f"2026-07-15T{hour:02d}:00" for hour in range(24)]
+    local_times += ["2026-07-16T00:00"] * (168 - len(local_times))
+    upstream = Upstream()
+    upstream.weather = forecast(hourly={"time": local_times})
+    # And the feed rendering at 23:30 BST, which is 22:30 on the 14th in UTC
+    clock = SettableClock(datetime.datetime(2026, 7, 14, 22, 30, tzinfo=datetime.UTC))
+    with running_feed(upstream, clock, awake_all_night()) as get:
         # When Terminus GETs /dashboard.json
         weather = get()["weather"]
 
-    # Then it lists the 6 hourly slots from 18:00, with temperature, chance of rain
-    # and conditions (the document is checked against the schema as it is read)
-    assert weather["hours"] == [
-        hour("18:00", 8, 10, "Cloudy"),
-        hour("19:00", 8, 10, "Cloudy"),
-        hour("20:00", 8, 10, "Cloudy"),
-        hour("21:00", 8, 10, "Cloudy"),
-        hour("22:00", 9, 10, "Cloudy"),
-        hour("23:00", 9, 10, "Cloudy"),
+    # Then the Overnight after the Evening runs from midnight to 06:00 on the 15th
+    assert [(p["name"], p["start"], p["end"]) for p in weather["parts"]] == [
+        ("Evening", "2026-07-14T18:00:00+01:00", "2026-07-15T00:00:00+01:00"),
+        ("Overnight", "2026-07-15T00:00:00+01:00", "2026-07-15T06:00:00+01:00"),
     ]
-    # And Open-Meteo was asked for hourly temperature, chance of rain and code
-    (request,) = upstream.weather_requests
-    assert set(request.url.params["hourly"].split(",")) == {
-        "temperature_2m",
-        "precipitation_probability",
-        "weather_code",
-    }
+
+
+def test_a_stale_forecast_leaves_out_a_part_with_no_hours_left() -> None:
+    # Given a one-day weather block, so a forecast fetched on the 14th at 08:00
+    # holds hours to 23:00 on the 15th, and Open-Meteo failing every fetch after it
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, settings(days=1)) as get:
+        get()
+        upstream.weather = fails
+
+        # When Terminus GETs /dashboard.json at 19:00 on the 15th
+        clock.moment = datetime.datetime(2026, 12, 15, 19, 0, tzinfo=LONDON)
+        weather = get()["weather"]
+
+    # Then the stale forecast shows the Evening, and leaves out the Overnight it
+    # holds no hours for
+    assert weather["stale"] is True
+    assert [p["name"] for p in weather["parts"]] == ["Evening"]
 
 
 TODAY_WET_UNTIL_19 = [61] * 19 + [3] * 5
@@ -295,7 +418,7 @@ def test_no_rain_stops_time_unless_it_is_wet_now_and_dry_later_today(
     assert weather["rain_stops_at"] is None
 
 
-def test_a_stale_forecast_leaves_out_the_hours_and_the_rain_stop_already_past() -> None:
+def test_a_stale_forecast_leaves_out_the_rain_stop_already_past() -> None:
     # Given a forecast fetched at 08:00, raining until 12:00, and Open-Meteo
     # failing every fetch after it
     upstream = Upstream()
@@ -308,17 +431,8 @@ def test_a_stale_forecast_leaves_out_the_hours_and_the_rain_stop_already_past() 
         clock.moment = datetime.datetime(2026, 12, 14, 12, 30, tzinfo=LONDON)
         weather = get()["weather"]
 
-    # Then the stale forecast lists only the hours from 13:00
+    # Then the stale forecast says nothing of the rain stopping, since 12:00 has passed
     assert weather["stale"] is True
-    assert [hour["time"][11:16] for hour in weather["hours"]] == [
-        "13:00",
-        "14:00",
-        "15:00",
-        "16:00",
-        "17:00",
-        "18:00",
-    ]
-    # And says nothing of the rain stopping, since 12:00 has passed
     assert weather["rain_stops_at"] is None
 
 
@@ -641,11 +755,12 @@ def test_each_wmo_weather_code_is_worded_as_its_conditions(
         # When Terminus GETs /dashboard.json
         weather = get()["weather"]
 
-    # Then now, today and the next hour are all worded as the code's conditions
+    # Then now, today and the part of the day now are all worded as the code's
+    # conditions
     assert (
         weather["current"]["conditions"],
         weather["days"][0]["conditions"],
-        weather["hours"][0]["conditions"],
+        weather["parts"][0]["conditions"],
     ) == (words, words, words)
 
 
@@ -760,7 +875,7 @@ def test_weather_is_unavailable_until_open_meteo_first_answers() -> None:
         "stale": False,
         "current": None,
         "days": [],
-        "hours": [],
+        "parts": [],
         "rain_stops_at": None,
     }
     # And the bus stop still shows its arrivals
@@ -849,32 +964,13 @@ def test_a_forecast_without_hourly_data_is_unavailable() -> None:
         # When Terminus GETs /dashboard.json
         weather = get()["weather"]
 
-    # Then weather is unavailable, with no hours and no time for the rain to stop
-    assert (weather["status"], weather["hours"], weather["rain_stops_at"]) == (
+    # Then weather is unavailable, with no parts of the day and no time for the rain
+    # to stop
+    assert (weather["status"], weather["parts"], weather["rain_stops_at"]) == (
         "unavailable",
         [],
         None,
     )
-
-
-def test_a_one_day_forecast_still_lists_six_hours_into_tomorrow() -> None:
-    # Given a weather block showing 1 day, and the feed rendering at 21:00
-    upstream = Upstream()
-    clock = SettableClock(datetime.datetime(2026, 12, 14, 21, 0, tzinfo=LONDON))
-    with running_feed(upstream, clock, settings(days=1)) as get:
-        # When Terminus GETs /dashboard.json
-        weather = get()["weather"]
-
-    # Then the hours run on past midnight, and the days are still just today
-    assert [hour["time"][:16] for hour in weather["hours"]] == [
-        "2026-12-14T22:00",
-        "2026-12-14T23:00",
-        "2026-12-15T00:00",
-        "2026-12-15T01:00",
-        "2026-12-15T02:00",
-        "2026-12-15T03:00",
-    ]
-    assert [day["date"] for day in weather["days"]] == ["2026-12-14"]
 
 
 def october_clock_change(codes: list[int]) -> Reply:
@@ -905,19 +1001,39 @@ def awake_through_the_repeated_hour(upstream: Upstream) -> Iterator[Get]:
         yield get
 
 
-def test_the_repeated_october_hour_is_still_listed_on_its_second_pass() -> None:
-    # Given Open-Meteo listing 01:00 twice on 25 October, once in BST and once in GMT
+def test_the_overnight_through_the_repeated_october_hour_counts_only_its_second_pass() -> (
+    None
+):
+    # Given 01:00 listed twice on 25 October, the BST pass at 20° with thunder and
+    # the GMT pass at 9° and cloudy, every other hour 5° and cloudy
+    local_times = ["2026-10-25T00:00", "2026-10-25T01:00", "2026-10-25T01:00"]
+    local_times += [f"2026-10-25T{hour:02d}:00" for hour in range(2, 24)]
+    local_times += ["2026-10-26T00:00"] * (168 - len(local_times))
     upstream = Upstream()
-    upstream.weather = october_clock_change([3])
-    with awake_through_the_repeated_hour(upstream) as get:
-        # When Terminus GETs /dashboard.json at 01:30 BST, the first pass
+    upstream.weather = forecast(
+        current={"weather_code": 3},
+        hourly={
+            "time": local_times,
+            "temperature_2m": [5.0, 20.0, 9.0] + [5.0] * 165,
+            "precipitation_probability": [10] * 168,
+            "weather_code": [3, 95, 3] + [3] * 165,
+        },
+    )
+    # And the feed rendering at 01:30 GMT, after the BST pass is over
+    clock = SettableClock(datetime.datetime(2026, 10, 25, 1, 30, tzinfo=datetime.UTC))
+    with running_feed(upstream, clock, awake_all_night()) as get:
+        # When Terminus GETs /dashboard.json
         weather = get()["weather"]
 
-    # Then the next hour is 01:00 GMT, the second pass, not 02:00
-    assert [hour["time"] for hour in weather["hours"][:2]] == [
-        "2026-10-25T01:00:00+00:00",
-        "2026-10-25T02:00:00+00:00",
-    ]
+    # Then the Overnight counts the GMT pass, not the BST pass already over, and
+    # ends at 06:00 GMT
+    (overnight,) = weather["parts"]
+    assert (
+        overnight["start"],
+        overnight["end"],
+        overnight["high_c"],
+        overnight["conditions"],
+    ) == ("2026-10-25T00:00:00+01:00", "2026-10-25T06:00:00+00:00", 9, "Cloudy")
 
 
 def test_rain_stopping_in_the_repeated_october_hour_says_so() -> None:

@@ -22,7 +22,7 @@
     "weather": {
       "description": "The Open-Meteo forecast, fetched at most every 10 minutes and never in the quiet window. Unavailable, with no current conditions or days, until the first fetch succeeds.",
       "type": "object",
-      "required": ["status", "fetched_at", "stale", "current", "days", "hours", "rain_stops_at"],
+      "required": ["status", "fetched_at", "stale", "current", "days", "parts", "rain_stops_at"],
       "additionalProperties": false,
       "properties": {
         "status": { "enum": ["available", "unavailable"] },
@@ -46,18 +46,21 @@
             }
           ]
         },
-        "hours": {
-          "description": "The next 6 hourly slots after the render time, so fewer when the forecast is stale. Empty when unavailable.",
+        "parts": {
+          "description": "Today by part of the day: the part now and up to the next two, never past the Overnight that follows today's Evening (between 00:00 and 06:00, only that night's Overnight). Each part's figures cover only its hours not yet over: high_c is the highest temperature, rain_pct the highest chance of rain (null when no hour has one), icon and conditions those of the worst weather code. A part with no hourly data left is left out. Empty when unavailable.",
           "type": "array",
-          "maxItems": 6,
+          "maxItems": 3,
           "items": {
             "type": "object",
-            "required": ["time", "temp_c", "rain_pct", "conditions"],
+            "required": ["name", "start", "end", "high_c", "rain_pct", "icon", "conditions"],
             "additionalProperties": false,
             "properties": {
-              "time": { "$ref": "#/$defs/timestamp" },
-              "temp_c": { "type": "integer" },
+              "name": { "enum": ["Overnight", "Morning", "Afternoon", "Evening"] },
+              "start": { "$ref": "#/$defs/timestamp" },
+              "end": { "$ref": "#/$defs/timestamp" },
+              "high_c": { "type": "integer" },
               "rain_pct": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+              "icon": { "$ref": "#/$defs/weather_icon" },
               "conditions": { "type": "string" }
             }
           }

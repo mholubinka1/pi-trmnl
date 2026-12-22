@@ -40,6 +40,22 @@ _Avoid_: poll, sync, update
 A bus stop's name, letter and towards, or a tram stop's name: from its last arrivals that had any or, before those, from a one-off TfL StopPoint lookup. It stays shown while nothing is due or the stop's call fails.
 _Avoid_: stop info, stop metadata
 
+**Part of the day**:
+One of the four windows the Today section shows the weather by: Morning 06–12, Afternoon 12–18, Evening 18–24 and Overnight 00–06, the night that ends today's day. Today shows the current part and up to the next two, never tomorrow's Morning.
+_Avoid_: window, block, period
+
+**Line status**:
+A card's current disruption, shown in its title only when the service is not running normally: TfL's status for a tram stop's or a TfL rail line's stop, or a National Rail Knowledgebase incident naming the station.
+_Avoid_: service status, health
+
+**Next disruption**:
+The earliest known disruption, current or planned, that affects a card's station or stop, shown in the Disruptions section with its days and its route text.
+_Avoid_: planned works, alert
+
+**Bin day**:
+The next council waste collection and the bins it takes, published by the bin reminder on pi-media and shown in the header.
+_Avoid_: bin collection, waste day
+
 ### Configuration
 
 **Setup**:
