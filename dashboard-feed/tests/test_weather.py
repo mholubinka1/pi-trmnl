@@ -473,13 +473,13 @@ def test_a_forecast_kept_past_midnight_starts_its_days_with_today() -> None:
 
 
 def test_the_header_shows_todays_highest_uv_index() -> None:
-    # Given highest UV indexes of 3.4 today and 5.6 tomorrow, in British Summer Time,
+    # Given highest UV indexes of 3.4 today and 4.5 tomorrow, in British Summer Time,
     # and Open-Meteo failing every fetch after the first
     upstream = Upstream()
     upstream.weather = forecast(
         daily={
             "time": [f"2026-07-{day}" for day in range(14, 21)],
-            "uv_index_max": [3.4, 5.6, 0, 0, 0, 0, 0],
+            "uv_index_max": [3.4, 4.5, 0, 0, 0, 0, 0],
         }
     )
     clock = SettableClock(datetime.datetime(2026, 7, 14, 8, 0, tzinfo=LONDON))
@@ -491,8 +491,9 @@ def test_the_header_shows_todays_highest_uv_index() -> None:
         clock.moment = datetime.datetime(2026, 7, 15, 0, 5, tzinfo=LONDON)
         tomorrow = get()
 
-    # Then each day has its own UV index, in whole numbers, and the header shows it
-    assert (today["weather"]["uv_index"], tomorrow["weather"]["uv_index"]) == (3, 6)
+    # Then each day has its own UV index, in whole numbers with a half rounded up, and
+    # the header shows it
+    assert (today["weather"]["uv_index"], tomorrow["weather"]["uv_index"]) == (3, 5)
     assert "UV 3" in screen_text(render(today))
 
 
@@ -685,7 +686,7 @@ def test_a_failed_air_quality_call_leaves_the_forecast_and_uv_showing(
     assert "UV 1" in text
     assert "Air" not in text
     # And the log says why, without the request's URL, which holds the home location
-    assert "Air quality unavailable: HTTPStatusError 503" in caplog.messages
+    assert "Air quality and pollen unavailable: HTTPStatusError 503" in caplog.messages
 
 
 def test_an_air_quality_answer_without_readings_leaves_the_forecast_showing() -> None:
@@ -697,6 +698,30 @@ def test_an_air_quality_answer_without_readings_leaves_the_forecast_showing() ->
         weather = get()["weather"]
 
     # Then only air quality and pollen are missing
+    assert weather["status"] == "available"
+    assert (weather["air_quality"], weather["pollen"]) == (None, None)
+
+
+def test_an_air_quality_reply_that_never_finishes_leaves_the_forecast_showing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given an air-quality reply that never completes, and a short deadline
+    monkeypatch.setattr("dashboard_feed.weather.OPEN_METEO_DEADLINE_SECONDS", 0.5)
+    upstream = Upstream()
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "air-quality-api.open-meteo.com":
+            await asyncio.sleep(3600)
+        return upstream.handle(request)
+
+    # When Terminus GETs /dashboard.json
+    with Feed(
+        settings(), SettableClock(EIGHT_AM), httpx.MockTransport(handler)
+    ) as feed:
+        document = json.loads(feed.get("/dashboard.json").body)
+
+    # Then only air quality and pollen are missing
+    weather = document["weather"]
     assert weather["status"] == "available"
     assert (weather["air_quality"], weather["pollen"]) == (None, None)
 

@@ -3,6 +3,7 @@
 import asyncio
 import datetime
 import logging
+import math
 from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
@@ -116,13 +117,14 @@ def _rain_pct(rain: float | None) -> int | None:
 
 
 def _whole(reading: float | None) -> int | None:
-    """An index or a pollen count in whole numbers, or None when Open-Meteo has none.
-    Raises ValueError below 0, which no real reading is."""
+    """An index or a pollen count in whole numbers, a half rounded up as readers expect,
+    or None when Open-Meteo has none. Raises ValueError below 0, which no real reading is.
+    """
     if reading is None:
         return None
     if reading < 0:
         raise ValueError("reading is below zero")
-    return round(reading)
+    return math.floor(reading + 0.5)
 
 
 def _local_times(times: list[str], timezone: ZoneInfo) -> list[datetime.datetime]:
@@ -259,7 +261,7 @@ async def fetch_air_quality(
             )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: an air-quality failure must not 500 the whole document.
-        logger.warning("Air quality unavailable: %s", _failure(error))
+        logger.warning("Air quality and pollen unavailable: %s", _failure(error))
         return AirQuality()
 
 
