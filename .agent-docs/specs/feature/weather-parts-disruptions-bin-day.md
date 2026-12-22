@@ -208,8 +208,8 @@ Delivered as five slices, one PR each, cheapest first.
   - The earliest of several applies, except that an unplanned National Rail incident comes before its planned work.
   - Each source fails without affecting the other.
 - **National Rail.** Name matching on whole words, so a station whose name is part of another is not matched. Work
-  between two stops is matched only when one train through the station links them. Planned
-  and unplanned incidents give different titles. A missing key makes no call.
+  between two stops is matched only when one train through the station links them, having started at or beyond one of
+  them. Planned and unplanned incidents give different titles. A missing key makes no call.
 - **Bins.**
   - An unreachable bin reminder leaves bin day out.
   - A past date is dropped.

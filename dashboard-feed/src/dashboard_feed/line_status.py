@@ -38,10 +38,13 @@ Period = tuple[datetime.datetime, datetime.datetime]
 
 
 def parse_moment(value: str) -> datetime.datetime:
-    """An ISO 8601 moment; raises on one without a zone."""
+    """An ISO 8601 moment; raises on one without a zone, or so early that it stands for
+    no date and may have no equivalent in another zone."""
     moment = datetime.datetime.fromisoformat(value)
     if moment.tzinfo is None:
         raise ValueError("time has no zone")
+    if moment.year < 2000:
+        raise ValueError("time is not a real one")
     return moment
 
 

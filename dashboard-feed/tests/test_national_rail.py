@@ -932,6 +932,13 @@ BARE = """<PtIncident><Planned>true</Planned>
             id="another incident with no usable date",
         ),
         pytest.param(
+            knowledgebase(
+                planned_work("Bad at Fernhill", start="0001-01-01T00:00:00Z"),
+                AT_FERNHILL,
+            ),
+            id="another incident with a blank date",
+        ),
+        pytest.param(
             knowledgebase(BARE, AT_FERNHILL), id="another incident that says nothing"
         ),
         pytest.param(
@@ -1052,6 +1059,9 @@ def test_neither_feed_is_called_once_the_quiet_window_begins_mid_refresh() -> No
             live_incident(affectedRoutes=[{"routeDetails": None}]), id="no route text"
         ),
         pytest.param(live_incident(startDateTime="soon"), id="no usable date"),
+        pytest.param(
+            live_incident(startDateTime="0001-01-01T00:00:00Z"), id="a blank date"
+        ),
         pytest.param({"summary": "Reduced service"}, id="most of it missing"),
     ],
 )

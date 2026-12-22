@@ -81,7 +81,7 @@ def _spellings(place: str) -> list[str]:
     return [place, f"{name} {qualifier}", name]
 
 
-def _names(text: str, place: str) -> bool:
+def _mentions(text: str, place: str) -> bool:
     """Whether text names place itself, not only a longer name that includes it."""
     written = "|".join(map(re.escape, _spellings(place)))
     # Not followed by a note that trains pass through, "Ash (not calling)", nor the month
@@ -176,20 +176,21 @@ def _links(
     one through train calling at both."""
     if (station in one and other - {station}) or (station in other and one - {station}):
         return True
-    return any(
+    if any(
         (one & train.origins and other & set(train.later_stops))
         or (other & train.origins and one & set(train.later_stops))
         for train in trains
-    ) or any(
+    ):
+        return True
+    to_one = [train for train in trains if one & set(train.later_stops)]
+    to_other = [train for train in trains if other & set(train.later_stops)]
+    return any(
         set(first.later_stops).isdisjoint(second.later_stops)
         and bool(
             first.origins & set(second.later_stops)
             or second.origins & set(first.later_stops)
         )
-        for first, second in itertools.product(
-            [train for train in trains if one & set(train.later_stops)],
-            [train for train in trains if other & set(train.later_stops)],
-        )
+        for first, second in itertools.product(to_one, to_other)
     )
 
 
@@ -199,8 +200,8 @@ def _is_on_the_way(
     """Whether via names station, or a stop that one of its trains makes before one of
     a stretch's ends and after neither. A stop after one is on a way between them that
     does not cross station."""
-    return _names(via, station) or any(
-        _names(via, stop)
+    return _mentions(via, station) or any(
+        _mentions(via, stop)
         and ends.isdisjoint(train.later_stops[:place])
         and not ends.isdisjoint(train.later_stops[place + 1 :])
         for train in trains
@@ -220,10 +221,10 @@ def _sides(
     for first, second, onward in _stretches(sentence, every):
         # A "via" after "diverted" is where trains go instead.
         via = _VIA.search(onward.partition("divert")[0])
-        if via and not any(_names(via[1], place) for place in places):
+        if via and not any(_mentions(via[1], place) for place in places):
             continue
         one, other = (
-            {place for place in places if _names(side, place)}
+            {place for place in places if _mentions(side, place)}
             for side in (first, second)
         )
         crosses = not via or _is_on_the_way(via[1], one | other, station, trains)
@@ -236,7 +237,7 @@ def _placed_later(summary: str, trains: Collection[Train]) -> bool:
         return False
     stops = set().union(*(train.later_stops for train in trains))
     return any(
-        _names(placed[1], stop)
+        _mentions(placed[1], stop)
         for placed in _PLACED.finditer(summary)
         for stop in stops
     )
@@ -291,7 +292,7 @@ def affects(  # pylint: disable=too-many-arguments,too-many-positional-arguments
     if trains and not run_by:
         return None
     sentences = (sentence for sentence, _ in _about_trains(description))
-    if any(_names(text, station) for text in (summary, *sentences)):
+    if any(_mentions(text, station) for text in (summary, *sentences)):
         return Reach.AT_STATION
     found = {
         _reach_by(summary, description, route, station, run) for run in run_by.values()
