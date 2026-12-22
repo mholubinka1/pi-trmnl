@@ -136,12 +136,12 @@ Settings
 
 Current disruption
 
-- [x] Given an active unplanned incident listed for Fernhill, when the dashboard is requested, then Fernhill's title shows "Disruption" and the Disruptions section shows it with its route text.
+- [x] Given an active unplanned incident listed for Fernhill, when the dashboard is requested, then Fernhill's title shows "Disruption" and the Disruptions section shows it with its days and summary, and `dashboard.json` has its route text.
 - [x] Given an incident that affects only London Overground, when the dashboard is requested, then neither National Rail source adds it.
 
 Planned work at the station
 
-- [x] Given planned work next week that names Fernhill, when the dashboard is requested, then the Disruptions section shows it with its route text and dates.
+- [x] Given planned work next week that names Fernhill, when the dashboard is requested, then the Disruptions section shows it with its days and summary, and `dashboard.json` has its route text.
 - [x] Given planned work between two stops linked by one train through Fernhill, when Fernhill is not named, then it is shown for Fernhill.
 - [x] Given planned work between two stops that Fernhill's trains reach only on separate trains, when the dashboard is requested, then it is not shown for Fernhill.
 - [x] Given planned work that names Fernhill only in bus directions, when the dashboard is requested, then it is not shown for Fernhill.

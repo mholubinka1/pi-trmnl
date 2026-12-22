@@ -16,7 +16,7 @@ Bin day, UV, air quality and pollen all have to be looked up somewhere else.
 - **Header bin day:** the next collection and its bins, from the bin reminder on pi-media.
 - **Card titles:** each rail and tram card shows its **Line status** only when its service is disrupted.
 - **Disruptions section:** a new section below Upcoming lists each rail and tram card's **Next disruption**, with
-  its days and route text.
+  its days and summary.
 
 Delivered as five slices, one PR each, cheapest first.
 
@@ -47,11 +47,11 @@ Delivered as five slices, one PR each, cheapest first.
 12. As the owner, I want normal service to show nothing in the title, so that titles stay clean.
 13. As the owner, I want the bus card left out of line status, so that the bus panel stays as it is.
 14. As the owner, I want a Disruptions section below Upcoming that lists each rail and tram card's next disruption,
-    current or planned, with its days and route text, so that I know about closures before I travel.
+    current or planned, with its days and summary, so that I know about closures before I travel.
 15. As the owner, I want tram and London Overground disruptions from TfL, kept only when they list my stop or close
     the whole line, so that a closure elsewhere on the line is not shown as mine.
-16. As the owner, I want National Rail disruptions from National Rail's own feeds, named by route rather than by
-    train company, so that I know which line is affected.
+16. As the owner, I want National Rail disruptions from National Rail's own feeds, about my station's own routes
+    rather than a whole train company, so that I know what affects my trains.
 17. As the owner, I want a National Rail card's title to say "Disruption" or "Engineering works" while a
     National Rail incident at its station is under way, so that unplanned and planned problems read
     differently.
@@ -139,7 +139,8 @@ Delivered as five slices, one PR each, cheapest first.
     destination.
   - The tram title shows the stop name, then the same badge.
   - The Disruptions section sits below Upcoming and shows a title, then one row per entry: station, days and summary,
-    with the summary cut to the row.
+    with the summary cut to the row. `line` is not shown: most route texts are too long to fit beside the station,
+    and most summaries say where the work is.
   - With no entries, the section says "No known disruptions".
 
 ### Slice 4: National Rail status and disruptions
