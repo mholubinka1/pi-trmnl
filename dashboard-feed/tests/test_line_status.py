@@ -571,6 +571,24 @@ def test_a_london_overground_station_carries_its_lines_status_and_disruption() -
     ]
 
 
+@pytest.mark.parametrize(
+    "name",
+    ["Fernhill Rail Station", "Fern-hill", "FERNHILL"],
+)
+def test_a_station_tfl_spells_differently_from_the_board_is_still_found(
+    name: str,
+) -> None:
+    # Given a whole-line disruption, and TfL's own spelling of Fernhill
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.search = answers({"matches": [{"id": "HUBFNH", "name": name}]})
+
+    # When Terminus GETs /dashboard.json
+    (station,) = dashboard(upstream, cards=FERNHILL_ONLY)["rail"]
+
+    # Then the station has its line's status
+    assert station["line_status"] == "Minor delays"
+
+
 def test_a_station_without_london_overground_makes_no_tfl_calls() -> None:
     # Given Fernhill, where only another company's trains call
     upstream = Upstream(line("heron", "Heron", disruption()), operator_code="XX")
