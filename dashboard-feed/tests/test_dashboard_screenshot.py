@@ -63,6 +63,7 @@ def test_the_fullest_header_shows_the_whole_date_and_all_its_weather() -> None:
     document["generated_at"] = "2026-09-30T20:05:00+01:00"  # Wednesday 30 September
     weather = document["weather"]
     assert weather["rain_stops_at"] and weather["uv_index"] and weather["pollen"]
+    weather["current"]["conditions"] = "Heavy showers"  # the widest in DejaVu Sans
     weather["current"]["temp_c"] = weather["days"][0]["high_c"] = -10
     weather["days"][0]["low_c"] = -10
 

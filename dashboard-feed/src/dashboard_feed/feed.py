@@ -212,6 +212,8 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             return
         self._weather_started = now
         await self._locate_home_if_unknown()
+        if self._is_quiet(self._clock.now()):  # it can begin during the lookup
+            return
         forecast, air = None, AirQuality()
         if self._coordinates is not None:
             forecast, air = await asyncio.gather(

@@ -827,6 +827,32 @@ def test_neither_postcodes_io_nor_open_meteo_is_called_in_the_quiet_window() -> 
     assert upstream.weather_requests == []
 
 
+def test_open_meteo_is_not_called_when_the_quiet_window_starts_during_the_lookup() -> (
+    None
+):
+    # Given a postcode lookup at 00:29 that takes until 00:31, past the 00:30 sleep start
+    upstream = Upstream()
+    clock = SettableClock(datetime.datetime(2026, 12, 14, 0, 29, tzinfo=LONDON))
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.advance(120)
+        return located(request)
+
+    upstream.postcode = slow
+    with running_feed(upstream, clock) as get:
+        # When Terminus GETs /dashboard.json at 00:29
+        get()
+        calls_asleep = upstream.weather_requests + upstream.air_requests
+
+        # And again once the feed is awake
+        clock.moment = datetime.datetime(2026, 12, 14, 6, 20, tzinfo=LONDON)
+        weather = get()["weather"]
+
+    # Then neither forecast nor air quality is asked for until the feed is awake
+    assert calls_asleep == []
+    assert (weather["status"], weather["air_quality"]) == ("available", "Fair")
+
+
 def test_a_postcode_written_in_lower_case_without_a_space_is_looked_up_normally() -> (
     None
 ):
