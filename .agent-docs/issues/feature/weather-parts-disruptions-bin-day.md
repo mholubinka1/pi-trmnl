@@ -1,4 +1,4 @@
-> Work complete — PR ready to merge.
+> #73 done in #78. #74–#77 still to do, one PR each.
 
 # Issues: feature/weather-parts-disruptions-bin-day
 
