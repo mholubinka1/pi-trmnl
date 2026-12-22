@@ -31,7 +31,7 @@ WORST_FIRST = (1, 16, 2, 4, 3, 11, 5, 6, 8, 7, 9)
 GOOD_SERVICE = 10
 NO_ISSUES = 18
 CLOSED_FOR_THE_NIGHT = 20  # "Service Closed"
-FIRST_TRAMS = datetime.time(4, 30)  # a period ending by then is the day before's
+SERVICE_DAY_ENDS = datetime.time(4, 30)  # a period ending by then is the day before's
 DAY = datetime.timedelta(days=1)
 
 Period = tuple[datetime.datetime, datetime.datetime]
@@ -54,8 +54,8 @@ def _service_days(
     start: datetime.datetime, end: datetime.datetime
 ) -> tuple[datetime.date, datetime.date]:
     """The first and last days whose service a local period affects: a period
-    that ends by FIRST_TRAMS belongs to the day before."""
-    last = end.date() - DAY if end.time() <= FIRST_TRAMS else end.date()
+    that ends by SERVICE_DAY_ENDS belongs to the day before."""
+    last = end.date() - DAY if end.time() <= SERVICE_DAY_ENDS else end.date()
     return min(start.date(), last), last
 
 
@@ -116,7 +116,11 @@ async def find_station(
                 None,
             )
             if match is None:
-                raise LookupError("no station of that name")
+                logger.warning(
+                    "Station %s: TfL has no London Overground station of that name",
+                    name,
+                )
+                return None
             url = stoppoints.STOPPOINT_URL.format(naptan_id=quote(match, safe=""))
             nodes = list(_tree(await get_json(client, url, app_key)))
             lines = frozenset(
@@ -127,7 +131,10 @@ async def find_station(
                 for line in group["lineIdentifier"]
             )
             if not lines:
-                raise LookupError("no London Overground lines")
+                logger.warning(
+                    "Station %s: TfL lists no London Overground lines there", name
+                )
+                return None
             return Station(
                 frozenset(node["naptanId"] for node in nodes if "naptanId" in node),
                 lines,

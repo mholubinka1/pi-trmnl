@@ -148,6 +148,9 @@ class Upstream:
         self.board: Reply = answers(board(operator_code))
         self.search: Reply = answers(FERNHILL_MATCHES)
         self.interchange: Reply = answers(FERNHILL_HUB)
+        self.arrivals: Reply = lambda _: httpx.Response(
+            200, content=(FIXTURES / f"tfl/arrivals-{TRAM_STOP}.json").read_bytes()
+        )
         self.line_status_requests: list[httpx.Request] = []
         self.search_requests: list[httpx.Request] = []
 
@@ -166,9 +169,7 @@ class Upstream:
             self.line_status_requests.append(request)
             return self.line_status(request)
         if request.url.path.endswith("/Arrivals"):
-            return httpx.Response(
-                200, content=(FIXTURES / f"tfl/arrivals-{TRAM_STOP}.json").read_bytes()
-            )
+            return self.arrivals(request)
         if request.url.path == "/StopPoint/Search":
             self.search_requests.append(request)
             return self.search(request)
@@ -687,6 +688,41 @@ def test_a_station_tfl_gave_no_overground_lines_for_is_looked_up_again() -> None
     assert station["line_status"] == "Minor delays"
 
 
+@pytest.mark.parametrize(
+    ("search", "interchange", "warning"),
+    [
+        pytest.param(
+            {"matches": [{"id": "HUBASB", "name": "Ashby"}]},
+            FERNHILL_HUB,
+            "Station Fernhill: TfL has no London Overground station of that name",
+            id="no match of that name",
+        ),
+        pytest.param(
+            FERNHILL_MATCHES,
+            {"naptanId": "HUBFNH", "children": []},
+            "Station Fernhill: TfL lists no London Overground lines there",
+            id="no overground lines",
+        ),
+    ],
+)
+def test_a_station_tfl_cannot_place_is_logged_with_why(
+    search: dict[str, Any],
+    interchange: dict[str, Any],
+    warning: str,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given a TfL search or StopPoint answer that does not place Fernhill
+    upstream = Upstream()
+    upstream.search = answers(search)
+    upstream.interchange = answers(interchange)
+
+    # When Terminus GETs /dashboard.json
+    dashboard(upstream, cards=FERNHILL_ONLY)
+
+    # Then the log says which it was
+    assert warning in caplog.messages
+
+
 @pytest.mark.parametrize("prefix", ["HERON LINE: ", "Heron: ", "London Tramlink: ", ""])
 def test_a_summary_is_tfls_reason_without_the_line_name_it_opens_with(
     prefix: str,
@@ -790,3 +826,16 @@ def test_the_listed_one_of_two_equal_disruptions_does_not_hang_on_tfls_order(
 
     # Then the same one is listed
     assert entry["summary"] == "Delays towards Ashby."
+
+
+def test_a_tram_stop_tfl_gave_no_name_for_is_listed_as_a_tram_stop() -> None:
+    # Given a whole-line disruption under way, and a tram stop whose arrivals and
+    # StopPoint lookup both fail
+    upstream = Upstream(line("tram", "Tram", disruption()))
+    upstream.arrivals = fails
+
+    # When Terminus GETs /dashboard.json
+    (entry,) = dashboard(upstream)["disruptions"]
+
+    # Then the disruption is listed against "Tram stop"
+    assert entry["station"] == "Tram stop"

@@ -109,6 +109,28 @@ def test_a_long_status_leaves_room_to_read_which_station_it_is() -> None:
     assert min(widths[:8]) >= 110
 
 
+_FIRST_DIRECTION_FITS = """() => {
+  const to = document.querySelector('#dash .card .title .to');
+  return to.scrollWidth <= to.clientWidth;
+}"""
+
+
+def test_a_direction_beside_a_status_is_not_cut_while_there_is_room() -> None:
+    # Given a disrupted station with a short name and a longish direction
+    document = fixture("maximum")
+    station = document["rail"][0]
+    station["station"] = "Fernhill"
+    station["line_status"] = "Part closure"
+    station["directions"][0]["label"] = "to Ashby and Westerton"
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        fits = page.evaluate(_FIRST_DIRECTION_FITS)
+
+    # Then the whole direction shows
+    assert fits
+
+
 def test_a_screen_with_more_boards_than_fit_is_reported_as_overflowing(
     tmp_path: Path,
 ) -> None:

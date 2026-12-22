@@ -31,7 +31,8 @@
   #dash .title .to { font-size: 18px; flex: none; max-width: 45%; }
   #dash .title .head { display: flex; gap: 8px; min-width: 0; }
   #dash .title .status { flex: none; white-space: nowrap; font-size: 18px; }
-  #dash .title .to.short { max-width: 30%; }
+  /* Beside a status, the direction gives way before the station's name. */
+  #dash .title .to.short { flex: 0 1000 auto; max-width: none; min-width: 110px; text-align: right; }
   #dash .row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; font-size: 20px; }
   #dash .row .dest { flex: 1; }
   #dash .row .st { flex: none; }
