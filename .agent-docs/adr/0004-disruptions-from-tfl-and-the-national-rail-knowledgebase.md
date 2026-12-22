@@ -20,7 +20,8 @@ uses the station's own trains. The departure board gives where each train starte
 adds these up over time for each train company. A planned incident for the same company applies in one of two ways:
 
 - **At the station:** it names the station outside bus and ticket directions, or it affects a stretch "between A and
-  B" that one train through the station links.
+  B" that one train through the station links. If the stretch is "via" somewhere, the station or one of its trains must
+  come to that place before A or B, or the work is on the other side of a loop.
 - **Further along:** the stretch or place it affects is among the later stops of one train from the station, however
   far away, or only its route text fits a train through the station.
 

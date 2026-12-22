@@ -481,6 +481,12 @@ def test_planned_work_is_found_however_the_incident_words_it(
             id="another way named later",
         ),
         pytest.param(
+            "Buses replace trains between Ashby and Larkfield via Denby Vale",
+            "",
+            ("XA",),
+            id="a stretch by way of another branch",
+        ),
+        pytest.param(
             "Buses replace trains between Ashby and Larkfield and at Fernhill",
             "",
             ("XB",),
@@ -585,7 +591,17 @@ TODAY = {
             id="at one of its later stops",
         ),
         pytest.param(
+            "Buses replace trains between Thornwick and Kingsport via Ashby",
+            "",
+            id="between two of them by way of a third",
+        ),
+        pytest.param(
             "No trains via Ashby on Monday", "", id="through one of its later stops"
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Between Ashby and Harbour Town via Fernhill</p>",
+            id="its route alone names the station",
         ),
         pytest.param(
             "Amended Example Rail service on Monday",
@@ -1236,3 +1252,34 @@ def test_an_incident_now_is_listed_before_tfls_disruption_later_the_same_day() -
     assert document["rail"][0]["line_status"] == "Disruption"
     (disruption,) = document["disruptions"]
     assert disruption["summary"] == "Reduced Heron line service today"
+
+
+@pytest.mark.parametrize(
+    "beyond",
+    [
+        pytest.param(["Moorside"], id="as far as the other side"),
+        pytest.param(["Moorside", "Ashby"], id="all the way round"),
+    ],
+)
+def test_a_train_by_the_other_side_of_a_loop_is_not_work_at_the_station(
+    beyond: list[str],
+) -> None:
+    # Given Fernhill on one side of a loop from Ashby to Harbour Town, whose trains go
+    # on to Moorside on the other side, and a train by that side that will not run
+    upstream = Upstream()
+    upstream.trains["FNH"] = [
+        train("Harbour Town", "Thornwick", "Ashby"),
+        train("Ashby", "Larkfield", "Harbour Town"),
+        train("Ashby", "Larkfield", "Harbour Town", *beyond),
+    ]
+    upstream.planned = [
+        planned_work(
+            "The 23:20 Ashby to Harbour Town (via Moorside) will not run", **TODAY
+        )
+    ]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then Fernhill's title does not change
+    assert document["rail"][0]["line_status"] is None

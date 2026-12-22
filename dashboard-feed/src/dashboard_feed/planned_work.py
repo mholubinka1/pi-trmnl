@@ -185,11 +185,27 @@ def _links(
     )
 
 
+def _is_on_the_way(
+    via: str, ends: set[str], station: str, trains: Collection[Train]
+) -> bool:
+    """Whether via names station, or a stop that one of its trains makes before one of
+    a stretch's ends and after neither. A stop after one is on a way between them that
+    does not cross station."""
+    return _names(via, station) or any(
+        _names(via, stop)
+        and ends.isdisjoint(train.later_stops[:place])
+        and not ends.isdisjoint(train.later_stops[place + 1 :])
+        for train in trains
+        for place, stop in enumerate(train.later_stops)
+    )
+
+
 def _sides(
     sentence: str, every: bool, station: str, trains: Collection[Train]
-) -> Iterator[tuple[set[str], set[str]]]:
+) -> Iterator[tuple[set[str], set[str], bool]]:
     """The places on each side of the sentence's stretches, going by one operator's
-    trains; a stretch going another way is left out."""
+    trains, and whether the stretch may cross station; one by a place that none of the
+    trains serves is left out."""
     places = {station}.union(*(train.later_stops for train in trains))
     known = places.union(*(train.origins for train in trains))
     for first, second, onward in _stretches(sentence, every):
@@ -200,7 +216,8 @@ def _sides(
             {place for place in places if _names(side, place)}
             for side in (first, second)
         )
-        yield one, other
+        crosses = not via or _is_on_the_way(via[1], one | other, station, trains)
+        yield one, other, crosses
 
 
 def _placed_later(summary: str, trains: Collection[Train]) -> bool:
@@ -226,8 +243,8 @@ def _reach_by(
     """How near planned work comes to station, going by one operator's trains."""
     further = False
     for sentence, every in _judged(summary, description):
-        for one, other in _sides(sentence, every, station, trains):
-            if _links(one, other, station, trains):
+        for one, other, crosses in _sides(sentence, every, station, trains):
+            if crosses and _links(one, other, station, trains):
                 return Reach.AT_STATION
             further = further or any(
                 one & set(train.later_stops) and other & set(train.later_stops)
@@ -238,8 +255,8 @@ def _reach_by(
         further
         or _placed_later(summary, trains)
         or any(
-            _links(one, other, station, trains)
-            for one, other in _sides(route, True, station, trains)
+            crosses and _links(one, other, station, trains)
+            for one, other, crosses in _sides(route, True, station, trains)
         )
     )
     return Reach.FURTHER_ALONG if further else None
