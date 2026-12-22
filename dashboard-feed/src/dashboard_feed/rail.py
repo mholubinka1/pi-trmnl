@@ -4,6 +4,7 @@ import asyncio
 import datetime
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -19,6 +20,15 @@ BOARD_URL = (
 BOARD_ROWS = 25  # RDM's maximum; its default of 10 can leave one direction empty
 BOARD_DEADLINE_SECONDS = 15
 _CLOCK = re.compile(r"\d{2}:\d{2}")
+
+
+@dataclass(frozen=True)
+class BoardAnswer:
+    """What one station's board said."""
+
+    directions: list[dict[str, Any]]  # in the schema's shape
+    location_name: str | None  # the station's name, as the board gives it
+    has_overground: bool  # whether London Overground runs any of its services
 
 
 def _status(service: dict[str, Any]) -> tuple[str, str | None]:
@@ -87,7 +97,7 @@ def _split(board: Board, services: list[dict[str, Any]]) -> list[dict[str, Any]]
 
 async def fetch_board(
     client: httpx.AsyncClient, api_key: str, board: Board
-) -> list[dict[str, Any]] | None:
+) -> BoardAnswer | None:
     """One station's departures split by direction, or None on any failure."""
     try:
         async with asyncio.timeout(BOARD_DEADLINE_SECONDS):
@@ -97,12 +107,18 @@ async def fetch_board(
                 headers={"x-apikey": api_key},
             )
             response.raise_for_status()
-            services = response.json().get("trainServices")
+            answer = response.json()
+            services = answer.get("trainServices")
             if services is None:  # LDBWS leaves the key out when nothing departs
                 services = []
             elif not isinstance(services, list):
                 raise ValueError("trainServices is not a list")
-            return _split(board, services)
+            name = answer.get("locationName")
+            return BoardAnswer(
+                _split(board, services),
+                name if isinstance(name, str) else None,
+                any(service.get("operatorCode") == "LO" for service in services),
+            )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.
         reason = type(error).__name__

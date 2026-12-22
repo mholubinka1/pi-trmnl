@@ -221,6 +221,7 @@ def test_each_stop_shows_its_next_arrivals_in_config_order() -> None:
                 arrival("Tram", "Eastbury", 6),
                 arrival("Tram", "Westerton", 15),
             ],
+            "line_status": None,
         },
     ]
 
@@ -375,9 +376,9 @@ def test_the_tfl_key_never_reaches_the_logs(caplog: pytest.LogCaptureFixture) ->
     # When Terminus GETs /dashboard.json
     dashboard(recorded_stops())
 
-    # Then every stop's Arrivals call and StopPoint lookup was logged, and none of
-    # them with the TfL key
-    assert caplog.text.count("api.tfl.gov.uk") == 12
+    # Then every stop's Arrivals call and StopPoint lookup and the line status call
+    # were logged, and none of them with the TfL key
+    assert caplog.text.count("api.tfl.gov.uk") == 13
     assert TFL_KEY not in caplog.text
 
 

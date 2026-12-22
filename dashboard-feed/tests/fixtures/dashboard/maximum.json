@@ -5,6 +5,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 1",
       "crs": "ZZE",
+      "line_status": "Change of frequency",
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -117,6 +118,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 2",
       "crs": "ZZF",
+      "line_status": "Change of frequency",
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -229,6 +231,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 3",
       "crs": "ZZG",
+      "line_status": "Change of frequency",
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -341,6 +344,7 @@
     {
       "station": "Westcombe Heath and Fernhill Common 1",
       "crs": "ZZM",
+      "line_status": "Change of frequency",
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "directions": [
@@ -605,6 +609,7 @@
     {
       "naptan_id": "940GZZLONGST",
       "stop": "Wellington Crescent Tram Stop",
+      "line_status": "Change of frequency",
       "status": "available",
       "fetched_at": "2026-12-11T17:05:02+00:00",
       "arrivals": [
@@ -669,6 +674,64 @@
           "time": "55 min"
         }
       ]
+    }
+  ],
+  "disruptions": [
+    {
+      "station": "Westcombe Heath and Fernhill Common 1",
+      "line": "Heron",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Westcombe Heath and Fernhill Common and Upper Northgate Riverside. Replacement buses operate."
+    },
+    {
+      "station": "Westcombe Heath and Fernhill Common 2",
+      "line": "Heron",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Westcombe Heath and Fernhill Common and Upper Northgate Riverside. Replacement buses operate."
+    },
+    {
+      "station": "Westcombe Heath and Fernhill Common 3",
+      "line": "Heron",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Westcombe Heath and Fernhill Common and Upper Northgate Riverside. Replacement buses operate."
+    },
+    {
+      "station": "Westcombe Heath and Fernhill Common 4",
+      "line": "Heron",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Westcombe Heath and Fernhill Common and Upper Northgate Riverside. Replacement buses operate."
+    },
+    {
+      "station": "Westcombe Heath and Fernhill Common 5",
+      "line": "Heron",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Westcombe Heath and Fernhill Common and Upper Northgate Riverside. Replacement buses operate."
+    },
+    {
+      "station": "Westcombe Heath and Fernhill Common 6",
+      "line": "Heron",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Westcombe Heath and Fernhill Common and Upper Northgate Riverside. Replacement buses operate."
+    },
+    {
+      "station": "Westcombe Heath and Fernhill Common 7",
+      "line": "Heron",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Westcombe Heath and Fernhill Common and Upper Northgate Riverside. Replacement buses operate."
+    },
+    {
+      "station": "Wellington Crescent Tram Stop",
+      "line": "Tram",
+      "from": "2026-12-28",
+      "to": "2027-01-10",
+      "summary": "Monday 28 December until Sunday 10 January, no service between Wellington Crescent Tram Stop and Upper Northgate Riverside."
     }
   ],
   "weather": {

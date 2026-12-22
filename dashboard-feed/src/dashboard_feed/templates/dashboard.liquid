@@ -29,6 +29,9 @@
   #dash .title { display: flex; justify-content: space-between; gap: 8px; height: 38px; padding: 0 10px;
     align-items: center; border-bottom: 2px solid #000; background: #ddd; }
   #dash .title .to { font-size: 18px; flex: none; max-width: 45%; }
+  #dash .title .head { display: flex; gap: 8px; min-width: 0; }
+  #dash .title .status { flex: none; white-space: nowrap; font-size: 18px; }
+  #dash .title .to.short { max-width: 30%; }
   #dash .row { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; font-size: 20px; }
   #dash .row .dest { flex: 1; }
   #dash .row .st { flex: none; }
@@ -49,6 +52,11 @@
   #dash .part .t { flex: none; width: 130px; }
   #dash .part .deg { flex: none; width: 50px; }
   #dash .part .pct { flex: none; width: 60px; }
+  #dash .disruption { height: 48px; padding: 2px 10px; overflow: hidden; border-bottom: 1px solid #888;
+    font-size: 18px; line-height: 21px; }
+  #dash .disruption .top { display: flex; justify-content: space-between; gap: 10px; }
+  #dash .disruption .when { flex: none; white-space: nowrap; }
+  #dash .disruption .what { display: block; }
   #dash .updated { position: absolute; left: 10px; bottom: 8px; font-size: 18px; color: #444; }
 </style>
 <div id="dash" class="dash">
@@ -66,7 +74,7 @@
     <div class="grid">
       {% for board in source_1.rail %}{% for direction in board.directions %}
       <div class="card rail">
-        <div class="title"><span class="b nw">{{ board.station | escape }}</span><span class="to nw">{{ direction.label | escape }}</span></div>
+        <div class="title"><span class="head"><span class="b nw">{{ board.station | escape }}</span>{% if board.line_status %}<span class="inv status">{{ board.line_status | escape }}</span>{% endif %}</span><span class="to nw{% if board.line_status %} short{% endif %}">{{ direction.label | escape }}</span></div>
         {% if board.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if board.fetched_at %}<span class="dest nw">last updated {{ board.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for d in direction.departures limit: 3 %}
         <div class="row"><span class="b">{{ d.scheduled }}</span><span class="dest nw">{{ d.destinations | join: " & " | escape }}</span>
@@ -76,7 +84,7 @@
       {% endfor %}{% endfor %}
       {% for tram in source_1.trams %}
       <div class="card tfl">
-        <div class="title"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span></div>
+        <div class="title"><span class="head"><span class="b nw">{% if tram.stop %}{{ tram.stop | escape }}{% else %}Tram stop{% endif %}</span>{% if tram.line_status %}<span class="inv status">{{ tram.line_status | escape }}</span>{% endif %}</span></div>
         {% if tram.status == "unavailable" %}<div class="row"><span class="b">Unavailable</span>{% if tram.fetched_at %}<span class="dest nw">last updated {{ tram.fetched_at | slice: 11, 5 }}</span>{% endif %}</div>{% else %}
         {% for a in tram.arrivals limit: 3 %}
         <div class="row"><span class="b">{{ a.time }}</span><span class="dest nw">{{ a.destination | escape }}</span></div>
@@ -104,6 +112,14 @@
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
       <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
     {% endfor %}{% endif %}
+    <div class="title"><span class="b">Disruptions</span></div>
+    {% for d in source_1.disruptions %}
+    {% assign first_month = d.from | slice: 0, 7 %}{% assign last_month = d.to | slice: 0, 7 %}
+    <div class="disruption">
+      <div class="top"><span class="b nw">{{ d.station | escape }}</span><span class="when">{% if d.from == d.to %}{{ d.from | date: "%a %-d %b" }}{% elsif first_month == last_month %}{{ d.from | date: "%-d" }}&ndash;{{ d.to | date: "%-d %b" }}{% else %}{{ d.from | date: "%-d %b" }}&ndash;{{ d.to | date: "%-d %b" }}{% endif %}</span></div>
+      <span class="what nw">{{ d.summary | escape }}</span>
+    </div>
+    {% else %}<div class="day">No known disruptions</div>{% endfor %}
     <div class="updated">Updated {{ source_1.generated_at | slice: 11, 8 }}</div>
   </div>
 </div>

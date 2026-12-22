@@ -73,6 +73,42 @@ def test_upcoming_has_a_rule_above_it_and_shorter_rows() -> None:
     assert 39 <= pitch <= 41
 
 
+_COLOURS = """text => {
+  const style = getComputedStyle([...document.querySelectorAll('#dash *')]
+    .filter(e => e.textContent.trim() === text).pop());
+  return style.color + ' on ' + style.backgroundColor;
+}"""
+
+
+def test_a_line_status_is_inverted_like_a_delayed_train() -> None:
+    # Given a station whose line is disrupted
+    document = fixture("normal")
+    document["rail"][0]["line_status"] = "Part closure"
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        colours = page.evaluate(_COLOURS, "Part closure")
+
+    # Then its status stands out, white on black
+    assert colours == "rgb(255, 255, 255) on rgb(0, 0, 0)"
+
+
+_NAME_WIDTHS = """() => [...document.querySelectorAll('#dash .card .title .b')]
+  .map(e => e.getBoundingClientRect().width)"""
+
+
+def test_a_long_status_leaves_room_to_read_which_station_it_is() -> None:
+    # Given cards whose name, status and direction are all as long as they come
+    document = fixture("maximum")
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        widths = page.evaluate(_NAME_WIDTHS)
+
+    # Then every card still shows about a dozen letters of its name
+    assert min(widths[:8]) >= 110
+
+
 def test_a_screen_with_more_boards_than_fit_is_reported_as_overflowing(
     tmp_path: Path,
 ) -> None:

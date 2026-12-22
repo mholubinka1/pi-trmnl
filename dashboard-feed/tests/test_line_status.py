@@ -1,0 +1,558 @@
+import datetime
+import json
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import httpx
+import jsonschema
+import pytest
+
+from dashboard_feed.config import Settings
+from dashboard_feed.feed import Feed
+
+FIXTURES = Path(__file__).parent / "fixtures"
+SCHEMA = json.loads(
+    (Path(__file__).parents[1] / "schema" / "dashboard.schema.json").read_text()
+)
+LONDON = ZoneInfo("Europe/London")
+EIGHT_AM = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=LONDON)
+TFL_KEY = "test-tfl-key"
+TRAM_STOP = "940GZZPLHALT"
+OTHER_STOP = "940GZZPLOTHR"
+
+Reply = Callable[[httpx.Request], httpx.Response]
+
+
+class SettableClock:
+    """A clock that stays where it is put."""
+
+    def __init__(self, moment: datetime.datetime) -> None:
+        self.moment = moment
+
+    def now(self) -> datetime.datetime:
+        return self.moment
+
+    def advance(self, seconds: float) -> None:
+        self.moment += datetime.timedelta(seconds=seconds)
+
+
+def answers(body: Any) -> Reply:
+    return lambda _: httpx.Response(200, content=json.dumps(body).encode())
+
+
+def disruption(
+    description: str = "Minor Delays",
+    severity: int = 9,
+    periods: tuple[tuple[str, str], ...] = (
+        ("2026-12-14T07:00:00Z", "2026-12-14T12:00:00Z"),
+    ),
+    stops: tuple[str, ...] = (),
+    reason: str = "LONDON TRAMS: Minor delays between Placeholder Halt and Eastfield.",
+) -> dict[str, Any]:
+    """One entry of a TfL line's lineStatuses. TfL lists no stops when the whole line
+    is affected, and leaves isNow false on planned work even while it is under way."""
+    return {
+        "statusSeverity": severity,
+        "statusSeverityDescription": description,
+        "reason": reason,
+        "validityPeriods": [
+            {"fromDate": start, "toDate": end, "isNow": False} for start, end in periods
+        ],
+        "disruption": {
+            "category": "PlannedWork",
+            "description": reason,
+            "affectedRoutes": [],
+            "affectedStops": [{"naptanId": stop} for stop in stops],
+        },
+    }
+
+
+GOOD_SERVICE = {
+    "statusSeverity": 10,
+    "statusSeverityDescription": "Good Service",
+    "validityPeriods": [],
+}
+
+
+def line(line_id: str, name: str, *statuses: dict[str, Any]) -> dict[str, Any]:
+    """One line of TfL's /Line/{ids}/Status answer; Good Service unless told otherwise."""
+    return {"id": line_id, "name": name, "lineStatuses": statuses or [GOOD_SERVICE]}
+
+
+# TfL's search answers with an interchange, or with the rail station itself outside one.
+FERNHILL_MATCHES = {
+    "matches": [
+        {"id": "910GFRNHCMN", "name": "Fernhill Common Rail Station"},
+        {"id": "HUBFNH", "name": "Fernhill"},
+    ]
+}
+FERNHILL_HUB = {
+    "naptanId": "HUBFNH",
+    "stopType": "TransportInterchange",
+    "modes": ["bus", "national-rail", "overground"],
+    "children": [
+        {
+            "naptanId": "490G0000FNH",
+            "stopType": "NaptanOnstreetBusCoachStopPair",
+            "modes": ["bus"],
+            "lineModeGroups": [{"modeName": "bus", "lineIdentifier": ["901"]}],
+            "children": [],
+        },
+        {
+            "naptanId": "910GFRNHILL",
+            "stopType": "NaptanRailStation",
+            "modes": ["national-rail", "overground"],
+            "lineModeGroups": [
+                {"modeName": "national-rail", "lineIdentifier": ["example-rail"]},
+                {"modeName": "overground", "lineIdentifier": ["heron"]},
+            ],
+            "children": [],
+        },
+    ],
+}
+
+
+def board(operator_code: str = "LO") -> dict[str, Any]:
+    """Fernhill's departure board: one train each way, run by operator_code."""
+    return {
+        "locationName": "Fernhill",
+        "crs": "FNH",
+        "trainServices": [
+            {
+                "std": "08:10",
+                "etd": "On time",
+                "operatorCode": operator_code,
+                "destination": [{"locationName": name}],
+                "subsequentCallingPoints": [{"callingPoint": [{"crs": crs}]}],
+            }
+            for name, crs in (("Ashby", "ASB"), ("Westerton", "WTN"))
+        ],
+    }
+
+
+class Upstream:
+    """TfL and the departure boards as the feed sees them: the status of whichever of
+    the given lines the feed asks about, the tram stop's recorded arrivals, and
+    Fernhill's board, search and interchange. A scenario can swap a reply; the TfL
+    calls other than arrivals are kept."""
+
+    def __init__(self, *lines: dict[str, Any], operator_code: str = "LO") -> None:
+        self.lines = lines
+        self.line_status: Reply = self._asked_lines
+        self.board: Reply = answers(board(operator_code))
+        self.search: Reply = answers(FERNHILL_MATCHES)
+        self.line_status_requests: list[httpx.Request] = []
+        self.search_requests: list[httpx.Request] = []
+
+    def _asked_lines(self, request: httpx.Request) -> httpx.Response:
+        asked = request.url.path.split("/")[2].split(",")
+        return answers([line for line in self.lines if line["id"] in asked])(request)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api1.raildata.org.uk":
+            return self.board(request)
+        if request.url.host != "api.tfl.gov.uk":
+            return httpx.Response(404)
+        if request.headers.get("app_key") != TFL_KEY or "app_key" in request.url.params:
+            return httpx.Response(403)
+        if request.url.path.startswith("/Line/"):
+            self.line_status_requests.append(request)
+            return self.line_status(request)
+        if request.url.path.endswith("/Arrivals"):
+            return httpx.Response(
+                200, content=(FIXTURES / f"tfl/arrivals-{TRAM_STOP}.json").read_bytes()
+            )
+        if request.url.path == "/StopPoint/Search":
+            self.search_requests.append(request)
+            return self.search(request)
+        if request.url.path == "/StopPoint/HUBFNH":
+            return answers(FERNHILL_HUB)(request)
+        return httpx.Response(404)
+
+
+TRAM_ONLY: dict[str, Any] = {"boards": [], "bus_stops": [{"naptan_id": TRAM_STOP}]}
+FERNHILL_ONLY: dict[str, Any] = {
+    "boards": [
+        {
+            "name": "Fernhill",
+            "crs": "FNH",
+            "directions": [
+                {"label": "to Ashby", "destinations": ["ASB"]},
+                {"label": "to Westerton", "destinations": ["WTN"]},
+            ],
+        }
+    ],
+    "bus_stops": [],
+}
+
+
+def settings(cards: dict[str, Any]) -> Settings:
+    return Settings.model_validate(
+        {
+            "tfl": {"app_key": TFL_KEY},
+            "rail": {"api_key": "test-rail-key"},
+            "schedule": {
+                "sleep_start": "00:30",
+                "sleep_end": "06:30",
+                "refresh_seconds": 60,
+            },
+            "weather": {"postcode": "ZZ1 1ZZ", "days": 7},
+            **cards,
+        }
+    )
+
+
+Get = Callable[[], dict[str, Any]]
+
+
+@contextmanager
+def running_feed(
+    upstream: Upstream, clock: SettableClock, cards: dict[str, Any] | None = None
+) -> Iterator[Get]:
+    """A started feed; yields a function that GETs /dashboard.json from it."""
+    transport = httpx.MockTransport(upstream.handle)
+    with Feed(settings(cards or TRAM_ONLY), clock, transport) as feed:
+
+        def get() -> dict[str, Any]:
+            response = feed.get("/dashboard.json")
+            assert response.status == 200
+            document: dict[str, Any] = json.loads(response.body)
+            jsonschema.validate(document, SCHEMA)
+            return document
+
+        yield get
+
+
+def dashboard(
+    upstream: Upstream,
+    moment: datetime.datetime = EIGHT_AM,
+    cards: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """One GET of /dashboard.json at moment."""
+    with running_feed(upstream, SettableClock(moment), cards) as get:
+        return get()
+
+
+def test_a_tram_stop_in_a_current_disruption_carries_tfls_status() -> None:
+    # Given a disruption under way that lists the tram stop
+    upstream = Upstream(line("tram", "Tram", disruption(stops=(TRAM_STOP,))))
+
+    # When Terminus GETs /dashboard.json
+    (tram,) = dashboard(upstream)["trams"]
+
+    # Then the tram stop has TfL's status, in sentence case
+    assert tram["line_status"] == "Minor delays"
+
+
+def test_a_tram_stop_with_good_service_carries_no_status() -> None:
+    # Given only Good Service on the tram line
+    upstream = Upstream(line("tram", "Tram"))
+
+    # When Terminus GETs /dashboard.json
+    (tram,) = dashboard(upstream)["trams"]
+
+    # Then the tram stop has no status
+    assert tram["line_status"] is None
+
+
+@pytest.mark.parametrize(
+    ("stops", "status"),
+    [
+        pytest.param((OTHER_STOP,), None, id="other stops only"),
+        pytest.param((), "Minor delays", id="the whole line"),
+    ],
+)
+def test_a_disruption_applies_to_the_stops_it_lists_or_else_the_whole_line(
+    stops: tuple[str, ...], status: str | None
+) -> None:
+    # Given a disruption under way that lists only another stop, or lists none
+    upstream = Upstream(line("tram", "Tram", disruption(stops=stops)))
+
+    # When Terminus GETs /dashboard.json
+    (tram,) = dashboard(upstream)["trams"]
+
+    # Then it is the tram stop's status only when it affects the whole line
+    assert tram["line_status"] == status
+
+
+def test_the_disruptions_section_has_a_cards_earliest_planned_disruption() -> None:
+    # Given two planned disruptions at the tram stop, the later one listed first
+    later = disruption(
+        "Part Closure",
+        severity=5,
+        periods=(("2026-12-20T04:30:00Z", "2026-12-20T22:00:00Z"),),
+        reason="LONDON TRAMS: Sunday 20 December, no service.",
+    )
+    earlier = disruption(
+        "Reduced Service",
+        severity=7,
+        periods=(("2026-12-17T10:00:00Z", "2026-12-17T16:00:00Z"),),
+        reason="LONDON TRAMS: Thursday 17 December, a reduced service: use buses.",
+    )
+    upstream = Upstream(line("tram", "Tram", later, earlier))
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then only the earlier one is listed, without TfL's line name prefix, and the
+    # tram stop has no status, since neither is under way
+    assert document["disruptions"] == [
+        {
+            "station": "Placeholder Halt",
+            "line": "Tram",
+            "from": "2026-12-17",
+            "to": "2026-12-17",
+            "summary": "Thursday 17 December, a reduced service: use buses.",
+        }
+    ]
+    assert document["trams"][0]["line_status"] is None
+
+
+@pytest.mark.parametrize(
+    ("moment", "start", "end", "days"),
+    [
+        pytest.param(
+            EIGHT_AM,
+            "2026-12-25T01:30:00Z",
+            "2026-12-26T01:29:00Z",
+            ("2026-12-25", "2026-12-25"),
+            id="until the last trams of one day",
+        ),
+        pytest.param(
+            EIGHT_AM,
+            "2026-12-25T01:30:00Z",
+            "2026-12-27T04:30:00Z",
+            ("2026-12-25", "2026-12-26"),
+            id="until the first trams of the day service resumes",
+        ),
+        pytest.param(
+            EIGHT_AM,
+            "2026-12-23T00:00:00Z",
+            "2026-12-23T01:29:00Z",
+            ("2026-12-22", "2026-12-22"),
+            id="only after midnight",
+        ),
+        pytest.param(
+            datetime.datetime(2026, 6, 15, 8, 0, tzinfo=LONDON),
+            "2026-06-20T00:30:00Z",  # 01:30 in London
+            "2026-06-21T00:29:00Z",
+            ("2026-06-20", "2026-06-20"),
+            id="in summer time",
+        ),
+    ],
+)
+def test_a_disruptions_days_are_the_days_service_runs_not_calendar_days(
+    moment: datetime.datetime, start: str, end: str, days: tuple[str, str]
+) -> None:
+    # Given a closure whose times fall in the small hours, when the day's last trams
+    # still run or before the next day's first
+    upstream = Upstream(line("tram", "Tram", disruption(periods=((start, end),))))
+
+    # When Terminus GETs /dashboard.json
+    (entry,) = dashboard(upstream, moment)["disruptions"]
+
+    # Then its days are those whose service it stops
+    assert (entry["from"], entry["to"]) == days
+
+
+@pytest.mark.parametrize(
+    ("periods", "days"),
+    [
+        pytest.param(
+            (
+                ("2026-12-16T22:25:00Z", "2026-12-16T23:59:00Z"),
+                ("2026-12-17T00:00:00Z", "2026-12-17T01:29:00Z"),
+                ("2026-12-17T22:25:00Z", "2026-12-17T23:30:00Z"),
+                ("2026-12-18T22:25:00Z", "2026-12-18T23:30:00Z"),
+            ),
+            ("2026-12-16", "2026-12-18"),
+            id="three evenings running",
+        ),
+        pytest.param(
+            (
+                ("2026-12-19T04:30:00Z", "2026-12-21T01:29:00Z"),
+                ("2026-12-26T04:30:00Z", "2026-12-28T01:29:00Z"),
+            ),
+            ("2026-12-19", "2026-12-20"),
+            id="two weekends",
+        ),
+    ],
+)
+def test_a_disruption_lists_its_next_run_of_consecutive_days(
+    periods: tuple[tuple[str, str], ...], days: tuple[str, str]
+) -> None:
+    # Given one planned disruption that comes and goes
+    upstream = Upstream(line("tram", "Tram", disruption(periods=periods)))
+
+    # When Terminus GETs /dashboard.json
+    (entry,) = dashboard(upstream)["disruptions"]
+
+    # Then it is one entry, from its first day to the last before a day without it
+    assert (entry["from"], entry["to"]) == days
+
+
+def test_the_most_severe_disruption_under_way_is_the_status() -> None:
+    # Given a reduced service since yesterday and severe delays since this morning
+    reduced = disruption(
+        "Reduced Service",
+        severity=7,
+        periods=(("2026-12-13T04:30:00Z", "2026-12-15T01:29:00Z"),),
+        reason="LONDON TRAMS: A reduced service.",
+    )
+    severe = disruption("Severe Delays", severity=6)
+    upstream = Upstream(line("tram", "Tram", reduced, severe))
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then the tram stop's status is the worse one, and the earlier one is listed
+    assert document["trams"][0]["line_status"] == "Severe delays"
+    assert [entry["summary"] for entry in document["disruptions"]] == [
+        "A reduced service."
+    ]
+
+
+def test_a_line_closed_for_the_night_is_not_disrupted() -> None:
+    # Given 00:20, when TfL says the line's service has closed until the morning
+    closed = disruption(
+        "Service Closed",
+        severity=20,
+        periods=(("2026-12-14T00:10:00Z", "2026-12-14T04:00:00Z"),),
+        reason="London Trams: Service will resume later this morning.",
+    )
+    upstream = Upstream(line("tram", "Tram", closed))
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(
+        upstream, datetime.datetime(2026, 12, 14, 0, 20, tzinfo=LONDON)
+    )
+
+    # Then the tram stop has no status and nothing is listed
+    assert document["trams"][0]["line_status"] is None
+    assert document["disruptions"] == []
+
+
+def test_line_status_is_asked_for_at_most_every_15_minutes() -> None:
+    # Given a disruption under way, shown at 08:00
+    upstream = Upstream(line("tram", "Tram", disruption()))
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json a second short of 15 minutes later
+        clock.advance(15 * 60 - 1)
+        (tram,) = get()["trams"]
+
+        # Then the first answer still stands, from one call for the next 14 days
+        assert tram["line_status"] == "Minor delays"
+        (request,) = upstream.line_status_requests
+        assert request.url.path == "/Line/tram/Status/2026-12-14/to/2026-12-28"
+        assert request.url.params["detail"] == "true"
+
+        # And a second later the feed asks again
+        clock.advance(1)
+        get()
+        assert len(upstream.line_status_requests) == 2
+
+
+def test_a_london_overground_station_carries_its_lines_status_and_disruption() -> None:
+    # Given Fernhill, served by London Overground, with a part closure under way
+    closure = disruption(
+        "Part Closure",
+        severity=5,
+        stops=("910GFRNHILL",),
+        reason="HERON LINE: No service between Fernhill and Ashby.",
+    )
+    upstream = Upstream(line("heron", "Heron", closure))
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, cards=FERNHILL_ONLY)
+
+    # Then the station has the status, shared by both its directions, and the closure
+    # is listed
+    (station,) = document["rail"]
+    assert station["line_status"] == "Part closure"
+    assert document["disruptions"] == [
+        {
+            "station": "Fernhill",
+            "line": "Heron",
+            "from": "2026-12-14",
+            "to": "2026-12-14",
+            "summary": "No service between Fernhill and Ashby.",
+        }
+    ]
+
+
+def test_a_station_without_london_overground_makes_no_tfl_calls() -> None:
+    # Given Fernhill, where only another company's trains call
+    upstream = Upstream(line("heron", "Heron", disruption()), operator_code="XX")
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, cards=FERNHILL_ONLY)
+
+    # Then TfL is asked neither where it is nor how its lines are running
+    assert upstream.search_requests == []
+    assert upstream.line_status_requests == []
+    assert document["rail"][0]["line_status"] is None
+    assert document["disruptions"] == []
+
+
+def fails(_: httpx.Request) -> httpx.Response:
+    return httpx.Response(503)
+
+
+FERNHILL_AND_TRAM = {**TRAM_ONLY, "boards": FERNHILL_ONLY["boards"]}
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(fails, id="an error"),
+        pytest.param(answers({"message": "unexpected"}), id="an unexpected answer"),
+    ],
+)
+def test_a_failed_line_status_call_leaves_the_departures_alone(reply: Reply) -> None:
+    # Given both cards disrupted at 08:00
+    whole_line = disruption()
+    upstream = Upstream(
+        line("heron", "Heron", whole_line), line("tram", "Tram", whole_line)
+    )
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_AND_TRAM) as get:
+        before = get()
+        assert len(before["disruptions"]) == 2
+
+        # When the line status call fails 15 minutes later
+        upstream.line_status = reply
+        clock.advance(15 * 60)
+        document = get()
+
+    # Then neither card has a status or a disruption, and both keep their departures
+    (station,), (tram,) = document["rail"], document["trams"]
+    assert (station["line_status"], tram["line_status"]) == (None, None)
+    assert document["disruptions"] == []
+    assert (station["status"], tram["status"]) == ("available", "available")
+    assert station["directions"] == before["rail"][0]["directions"]
+
+
+def test_a_station_tfl_could_not_find_is_looked_up_again_and_then_remembered() -> None:
+    # Given a whole-line disruption, and a station search that fails at 08:00
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.search = fails
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        assert get()["rail"][0]["line_status"] is None
+
+        # When the search answers 15 minutes later
+        upstream.search = answers(FERNHILL_MATCHES)
+        clock.advance(15 * 60)
+        found = get()
+        clock.advance(15 * 60)
+        get()
+
+    # Then the station has its status, and is not searched for a third time
+    assert found["rail"][0]["line_status"] == "Minor delays"
+    assert len(upstream.search_requests) == 2

@@ -284,3 +284,72 @@ def test_the_weather_is_split_into_today_and_upcoming() -> None:
     assert "Sat" in upcoming
     assert f"{tomorrow['high_c']}° / {tomorrow['low_c']}°" in upcoming
     assert "Fri " not in upcoming
+
+
+def test_a_disrupted_cards_title_shows_its_status_after_its_name() -> None:
+    # Given a station and a tram stop whose lines are disrupted, and others whose are
+    # not
+    document = fixture("normal")
+    document["rail"][0]["line_status"] = "Part closure"
+    document["rail"][0]["directions"][0]["label"] = "to Ashby"
+    document["trams"][0]["line_status"] = "Minor delays"
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then each of the station's directions and the tram stop shows its status, and
+    # the undisrupted station's title is as before
+    assert "Alder Park Part closure to Ashby" in text
+    assert "Alder Park Part closure Southbound" in text
+    assert "Placeholder Halt Minor delays" in text
+    assert "Cedar Vale Northbound" in text
+
+
+@pytest.mark.parametrize(
+    ("first", "last", "days"),
+    [
+        pytest.param("2026-12-17", "2026-12-17", "Thu 17 Dec", id="one day"),
+        pytest.param("2026-12-29", "2026-12-31", "29\u201331 Dec", id="one month"),
+        pytest.param(
+            "2026-12-31", "2027-01-01", "31 Dec\u20131 Jan", id="across two months"
+        ),
+    ],
+)
+def test_disruptions_are_listed_below_upcoming_with_their_days(
+    first: str, last: str, days: str
+) -> None:
+    # Given a station with a planned closure
+    document = fixture("normal")
+    document["disruptions"] = [
+        {
+            "station": "Alder Park",
+            "line": "Heron",
+            "from": first,
+            "to": last,
+            "summary": "No service between Alder Park & Ashby.",
+        }
+    ]
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the section follows Upcoming, with the station, the days and the summary
+    section = text[text.index("Upcoming") :]
+    assert (
+        f"Disruptions Alder Park {days} No service between Alder Park & Ashby."
+        in section
+    )
+    assert "No known disruptions" not in text
+
+
+@pytest.mark.parametrize("name", ["normal", "all-failed"])
+def test_the_disruptions_section_says_when_none_are_known(name: str) -> None:
+    # Given no known disruptions, with a forecast or without one
+    document = fixture(name)
+    document["disruptions"] = []
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then the section is there and says so
+    assert "Disruptions No known disruptions" in text

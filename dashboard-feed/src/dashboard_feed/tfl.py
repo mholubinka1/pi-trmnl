@@ -14,7 +14,6 @@ from dashboard_feed.config import BusStop
 logger = logging.getLogger(__name__)
 
 ARRIVALS_URL = stoppoints.TFL_API + "/StopPoint/{naptan_id}/Arrivals"
-STOPPOINT_URL = stoppoints.TFL_API + "/StopPoint/{naptan_id}"
 STOP_DEADLINE_SECONDS = 15
 STRING_FIELDS = (
     "lineName",
@@ -131,15 +130,20 @@ def render_stop(  # pylint: disable=too-many-arguments,too-many-positional-argum
     }
 
 
-async def _get(client: httpx.AsyncClient, url: str, app_key: str) -> Any:
+async def get_json(
+    client: httpx.AsyncClient,
+    url: str,
+    app_key: str,
+    params: dict[str, str] | None = None,
+) -> Any:
     """The JSON at url within the stop deadline; raises on any failure."""
     async with asyncio.timeout(STOP_DEADLINE_SECONDS):
-        response = await client.get(url, headers={"app_key": app_key})
+        response = await client.get(url, params=params, headers={"app_key": app_key})
         response.raise_for_status()
         return response.json()
 
 
-def _reason(error: Exception) -> str:
+def failure_reason(error: Exception) -> str:
     """The error's type name, with the status of an HTTP one; never its message,
     which can carry the app key."""
     if isinstance(error, httpx.HTTPStatusError):
@@ -152,7 +156,7 @@ async def fetch_stop(
 ) -> list[Prediction] | None:
     """One stop's parsed predictions, or None on any failure."""
     try:
-        predictions = await _get(
+        predictions = await get_json(
             client, ARRIVALS_URL.format(naptan_id=stop.naptan_id), app_key
         )
         if not isinstance(predictions, list):
@@ -160,7 +164,7 @@ async def fetch_stop(
         return [Prediction.parse(raw) for raw in predictions]
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one stop hits must not 500 the whole document.
-        logger.warning("Stop %s unavailable: %s", stop.naptan_id, _reason(error))
+        logger.warning("Stop %s unavailable: %s", stop.naptan_id, failure_reason(error))
         return None
 
 
@@ -169,8 +173,8 @@ async def fetch_identity(
 ) -> StopIdentity | None:
     """One stop's identity from its StopPoint lookup, or None on any failure."""
     try:
-        tree = await _get(
-            client, STOPPOINT_URL.format(naptan_id=stop.naptan_id), app_key
+        tree = await get_json(
+            client, stoppoints.STOPPOINT_URL.format(naptan_id=stop.naptan_id), app_key
         )
         node = next(
             (
@@ -189,5 +193,7 @@ async def fetch_identity(
         return StopIdentity(name or None, letter or None, heading)
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a failed lookup leaves the stop as it was, to retry.
-        logger.warning("Stop %s lookup failed: %s", stop.naptan_id, _reason(error))
+        logger.warning(
+            "Stop %s lookup failed: %s", stop.naptan_id, failure_reason(error)
+        )
         return None
