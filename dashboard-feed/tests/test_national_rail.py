@@ -518,6 +518,7 @@ def test_planned_work_that_does_not_affect_the_stations_trains_is_not_shown(
         pytest.param("at Ash (Kent)", False, id="another county's"),
         pytest.param("at Ash on Sunday", True, id="its own name"),
         pytest.param("at Ash (most buses)", True, id="a note after"),
+        pytest.param("at Ash (Sunday only)", True, id="its days after"),
         pytest.param("via Ash (not calling)", False, id="passed through"),
         pytest.param(
             "via Ash (via Moorside - not calling)", False, id="passed through, by a way"
@@ -1283,3 +1284,48 @@ def test_a_train_by_the_other_side_of_a_loop_is_not_work_at_the_station(
 
     # Then Fernhill's title does not change
     assert document["rail"][0]["line_status"] is None
+
+
+@pytest.mark.parametrize(
+    "faulty",
+    [
+        pytest.param({"crsCode": "ASH", "disruptions": None}, id="no list"),
+        pytest.param({"disruptions": []}, id="no station"),
+    ],
+)
+def test_a_station_the_disruptions_api_garbles_leaves_the_others_shown(
+    faulty: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given an answer whose entry for one station cannot be read, before Fernhill's
+    upstream = Upstream()
+    fernhill = {"crsCode": "FNH", "disruptions": [live_incident()]}
+    upstream.disruptions = lambda _: httpx.Response(200, json=[faulty, fernhill])
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then Fernhill's incident is shown, and the log counts the other
+    assert document["rail"][0]["line_status"] == "Disruption"
+    assert "faulty stations skipped: 1" in caplog.text
+
+
+def test_a_new_train_at_one_station_leaves_the_others_work_shown() -> None:
+    # Given planned work at Ash, and across Fernhill, seen so far with trains one way
+    upstream = Upstream()
+    upstream.trains["FNH"] = FERNHILL_TRAINS[:1]
+    upstream.trains["ASH"] = [train("Kingsport", "Moorside")]
+    upstream.planned = [
+        planned_work("Buses replace trains at Ash"),
+        planned_work("Buses replace trains between Ashby and Larkfield"),
+    ]
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, boards=(FERNHILL, station("ASH", "Ash"))) as get:
+        assert [d["station"] for d in get()["disruptions"]] == ["Ash"]
+
+        # When a train the other way is on Fernhill's board a minute later
+        upstream.trains["FNH"] = FERNHILL_TRAINS
+        clock.advance(60)
+        document = get()
+
+    # Then both stations' work is shown
+    assert [d["station"] for d in document["disruptions"]] == ["Fernhill", "Ash"]

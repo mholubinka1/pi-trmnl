@@ -5,7 +5,7 @@ import asyncio
 import datetime
 import gzip
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Self
 
@@ -242,25 +242,28 @@ class NationalRail:
             self._live.refresh_if_due(now), self._planned.refresh_if_due(now)
         )
         if learned or self._planned.latest is not planned:
-            self._matches = await asyncio.to_thread(self._match)
+            stale = learned if self._planned.latest is planned else self._names
+            self._matches |= await asyncio.to_thread(self._match, stale)
 
-    def _learn(self, boards: Sequence[BoardAnswer | None]) -> bool:
-        """Whether the boards gave a station a new name or train."""
-        learned = False
+    def _learn(self, boards: Sequence[BoardAnswer | None]) -> set[str]:
+        """The stations that the boards gave a new name or train."""
+        learned = set()
         for crs, board in zip(self._stations, boards):
             if not board:
                 continue
             if board.location_name and board.location_name != self._names.get(crs):
                 self._names[crs] = board.location_name
-                learned = True
+                learned.add(crs)
             trains = self._trains.setdefault(crs, set())
             if not board.trains <= trains:
                 trains |= board.trains
-                learned = True
+                learned.add(crs)
         return learned
 
-    def _match(self) -> dict[str, list[tuple[_Incident, planned_work.Reach]]]:
-        """Each named station's planned work."""
+    def _match(
+        self, stations: Collection[str]
+    ) -> dict[str, list[tuple[_Incident, planned_work.Reach]]]:
+        """The planned work of each of the stations whose name is known."""
         return {
             crs: [
                 (incident, reach)
@@ -277,6 +280,7 @@ class NationalRail:
                 )
             ]
             for crs, name in self._names.items()
+            if crs in stations
         }
 
     async def _get(
@@ -294,10 +298,15 @@ class NationalRail:
         response = await self._get(
             DISRUPTIONS_URL, api_key, {"crsCode": ",".join(self._stations)}
         )
-        return {
-            station["crsCode"]: _parse_live(station["disruptions"])
-            for station in response.json()
-        }
+        incidents, faulty = {}, 0
+        for station in response.json():
+            try:
+                incidents[station["crsCode"]] = _parse_live(station["disruptions"])
+            except KeyError, TypeError:
+                faulty += 1
+        if faulty:
+            logger.warning("Disruptions API: faulty stations skipped: %d", faulty)
+        return incidents
 
     async def _fetch_planned(self, api_key: str) -> list[_Incident]:
         """All planned work, parsed off the event loop: the answer is megabytes."""
