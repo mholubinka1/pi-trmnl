@@ -297,8 +297,11 @@ class NationalRail:
         response = await self._get(
             DISRUPTIONS_URL, api_key, {"crsCode": ",".join(self._stations)}
         )
+        stations = response.json()
+        if not isinstance(stations, list):
+            raise TypeError("not a list of stations")
         incidents, faulty = {}, 0
-        for station in response.json():
+        for station in stations:
             try:
                 incidents[station["crsCode"]] = _parse_live(station["disruptions"])
             except KeyError, TypeError:

@@ -212,7 +212,8 @@ def _sides(
     places = {station}.union(*(train.later_stops for train in trains))
     known = places.union(*(train.origins for train in trains))
     for first, second, onward in _stretches(sentence, every):
-        via = _VIA.search(onward)
+        # A "via" after "diverted" is where trains go instead.
+        via = _VIA.search(onward.partition("divert")[0])
         if via and not any(_names(via[1], place) for place in known):
             continue
         one, other = (

@@ -430,6 +430,11 @@ NOTHING_SAID = "Amended Example Rail service on Sunday 20 December"
         ),
         pytest.param(
             NOTHING_SAID,
+            "<p>Trains between Ashby and Larkfield will be diverted via Moorside.</p>",
+            id="trains diverted by a way the station is not on",
+        ),
+        pytest.param(
+            NOTHING_SAID,
             "<p>No trains between Eastfield and Moorside, and between Ashby and"
             " Larkfield.</p>",
             id="the second of two stretches",
@@ -856,6 +861,9 @@ def fails(_: httpx.Request) -> httpx.Response:
         pytest.param(
             lambda _: httpx.Response(200, content=b"<Error>Over quota</Error>"),
             id="an error said to be a success",
+        ),
+        pytest.param(
+            lambda _: httpx.Response(200, content=b"{}"), id="an empty object"
         ),
     ],
 )
