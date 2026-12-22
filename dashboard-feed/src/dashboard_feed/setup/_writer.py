@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from dashboard_feed.config import Settings
+from dashboard_feed.config import Rail, Settings
 
 _HEADER = "# Written by `dashboard-feed setup`.\n"
 
@@ -40,7 +40,12 @@ def write_config(
     the previous file beside it with .bak appended; return the backup's path."""
     settings = {
         "tfl": {"app_key": keys["tfl"]["app_key"]},
-        "rail": {"api_key": keys["rail"]["api_key"]},
+        "rail": {
+            name: keys["rail"][name]
+            # pylint: disable-next=not-an-iterable  # pydantic's class property
+            for name in Rail.model_fields
+            if keys["rail"].get(name) is not None
+        },
         "schedule": {
             "sleep_start": _Clock("00:30"),
             "sleep_end": _Clock("06:30"),

@@ -12,6 +12,13 @@ tfl:
 # National Rail Data Marketplace consumer key, for train boards.
 rail:
     api_key: <your-rail-data-marketplace-consumer-key>
+    # Optional, each its own Rail Data Marketplace subscription and consumer key. Each is
+    # called at most every 15 minutes and never in the quiet window. An older image refuses
+    # these keys, so pull the new image before adding them.
+    # National Rail Disruptions, for unplanned disruption at your stations:
+    # disruptions_api_key: <your-national-rail-disruptions-consumer-key>
+    # Knowledgebase Incidents data feed, for planned work:
+    # kb_api_key: <your-knowledgebase-incidents-consumer-key>
 
 # Terminus login, for `dashboard-feed provision` only (the feed itself never uses it).
 # device is the Kindle's label in Terminus's Devices page. Leave url as it is when

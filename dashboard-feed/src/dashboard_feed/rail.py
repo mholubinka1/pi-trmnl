@@ -4,8 +4,9 @@ import asyncio
 import datetime
 import logging
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, NamedTuple
 
 import httpx
 
@@ -23,6 +24,14 @@ BOARD_DEADLINE_SECONDS = 15
 _CLOCK = re.compile(r"\d{2}:\d{2}")
 
 
+class Train(NamedTuple):
+    """Where a service on a board started and where it calls next, by name."""
+
+    operator: str  # its code
+    origins: frozenset[str]
+    later_stops: tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class BoardAnswer:
     """What one station's board said."""
@@ -30,6 +39,7 @@ class BoardAnswer:
     directions: list[dict[str, Any]]  # in the schema's shape
     location_name: str | None  # the station's name, as the board gives it
     has_overground: bool  # whether London Overground runs any departure on the card
+    trains: frozenset[Train]  # every service on the board, whichever way it goes
 
 
 def _status(service: dict[str, Any]) -> tuple[str, str | None]:
@@ -71,12 +81,32 @@ def _departure(service: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _calling_points(service: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    """Where a service calls next, every portion's."""
+    for portion in service.get("subsequentCallingPoints") or []:
+        yield from portion["callingPoint"]
+
+
 def _calling_crs(service: dict[str, Any]) -> set[str]:
-    return {
-        point["crs"]
-        for portion in service.get("subsequentCallingPoints") or []
-        for point in portion["callingPoint"]
-    }
+    return {point["crs"] for point in _calling_points(service)}
+
+
+def _trains(services: list[dict[str, Any]]) -> frozenset[Train]:
+    """The services' trains; one with a missing or malformed name is left out."""
+    trains = set()
+    for service in services:
+        try:
+            train = Train(
+                service["operatorCode"],
+                frozenset(place["locationName"] for place in service["origin"]),
+                tuple(point["locationName"] for point in _calling_points(service)),
+            )
+        except KeyError, TypeError:
+            continue
+        names = (train.operator, *train.origins, *train.later_stops)
+        if all(isinstance(name, str) for name in names):
+            trains.add(train)
+    return frozenset(trains)
 
 
 def _empty_directions(board: Board) -> list[dict[str, Any]]:
@@ -122,7 +152,10 @@ async def fetch_board(
             name = answer.get("locationName")
             directions, has_overground = _split(board, services)
             return BoardAnswer(
-                directions, name if isinstance(name, str) else None, has_overground
+                directions,
+                name if isinstance(name, str) else None,
+                has_overground,
+                _trains(services),
             )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.

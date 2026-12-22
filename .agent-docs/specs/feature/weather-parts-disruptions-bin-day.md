@@ -50,10 +50,10 @@ Delivered as five slices, one PR each, cheapest first.
     current or planned, with its days and route text, so that I know about closures before I travel.
 15. As the owner, I want tram and London Overground disruptions from TfL, kept only when they list my stop or close
     the whole line, so that a closure elsewhere on the line is not shown as mine.
-16. As the owner, I want National Rail disruptions from the National Rail Knowledgebase, named by route rather than
-    by train company, so that I know which line is affected.
+16. As the owner, I want National Rail disruptions from National Rail's own feeds, named by route rather than by
+    train company, so that I know which line is affected.
 17. As the owner, I want a National Rail card's title to say "Disruption" or "Engineering works" while a
-    Knowledgebase incident naming its station is under way, so that unplanned and planned problems read
+    National Rail incident at its station is under way, so that unplanned and planned problems read
     differently.
 18. As the owner, I want the header to show bin day as "Bins Thu: Recycling · Food", so that I put the right bins out.
 19. As the owner, I want bin day left out of the header when the bin reminder cannot be reached, so that a failure
@@ -142,22 +142,24 @@ Delivered as five slices, one PR each, cheapest first.
     with the summary cut to the row.
   - With no entries, the section says "No known disruptions".
 
-### Slice 4: National Rail Knowledgebase status and disruptions
+### Slice 4: National Rail status and disruptions
 
-- **Config.** `rail` gains `kb_api_key` (a SecretStr, optional). Without it, National Rail cards show no line status
-  and no disruptions, and nothing is called.
-- **A new rail incidents module** fetches the Knowledgebase Incidents product from Rail Data Marketplace and parses
-  its XML with the hardened parser the repo already uses for NaPTAN.
-- **Which incidents apply.**
-  - An incident applies to a National Rail card when its affected-routes text or its summary names the card's
-    station. The match is on whole words, ignoring case, using the station's name from the departure board.
-  - Its `line` is the incident's routes-affected text, cleaned of HTML.
-- **Line status.** An incident valid now gives "Engineering works" when the Knowledgebase marks it planned, and
-  "Disruption" otherwise.
-- **Disruptions.** The card's entry is the earliest one that applies, from either source. When the station is also on
-  a TfL line, as with London Overground, TfL and the Knowledgebase both feed the same card, and the title shows the
-  first status found.
-- **When the call runs.** The incidents call uses the same 15-minute TTL as slice 3.
+- **Config.** `rail` gains two optional SecretStr keys, `disruptions_api_key` and `kb_api_key`. Each unlocks its own
+  source, and nothing is called without its key.
+- **Current disruption.** One call to the Disruptions API's `/stations/disruptions/incidents`, with every National Rail
+  card's station code in `crsCode`, separated by commas. Unplanned, active incidents apply to the stations listed.
+- **Planned work.** Knowledgebase Incidents is XML, parsed with the hardened parser the repo already uses for NaPTAN.
+  The answer can arrive as gzip even when it was not asked for. Cleared incidents, and those whose summary starts
+  "CANCELLED", are dropped. The rest are matched as ADR 0004 describes, at the station or further along.
+- **What the feed learns.** Each departure board adds its trains' origins and later stops, by train company, to what is
+  known about the station.
+- **Line.** `line` is the incident's routes-affected text, cleaned of HTML.
+- **Line status.** An unplanned incident gives "Disruption", and planned work at the station under way now gives
+  "Engineering works". Planned work further along does not change the title.
+- **Disruptions.** The card's entry is its earliest incident at the station, from either source or TfL. Work further
+  along is shown only when there is none at the station.
+- **London Overground.** Incidents that affect only London Overground are skipped, because TfL covers them.
+- **When the calls run.** Both use the same 15-minute TTL as slice 3, and one failing does not affect the other.
 
 ### Slice 5: bin day
 
@@ -187,7 +189,7 @@ Delivered as five slices, one PR each, cheapest first.
 
 - **What a test checks.** Tests check what the owner sees, never helpers. There are two seams:
   - **The feed's `/dashboard.json`.** A `Feed` with a settable clock and a fake transport that answers Open-Meteo, the
-    air-quality API, TfL line status, the Knowledgebase and the bin reminder. Every document is validated against the
+    air-quality API, TfL line status, the two National Rail feeds and the bin reminder. Every document is validated against the
     dashboard schema. Prior art: `test_weather.py`, `test_stop_arrivals.py`, `test_call_budget.py`.
   - **The screen.** The template is rendered from a dashboard document (prior art: `test_dashboard_screen.py`). The
     browser overflow and screenshot checks in `test_dashboard_screenshot.py` cover the header and the right column at
@@ -200,7 +202,8 @@ Delivered as five slices, one PR each, cheapest first.
   - A disruption elsewhere on the line is not shown; a whole-line closure is.
   - The earliest of several applies.
   - Each source fails without affecting the other.
-- **Knowledgebase.** Name matching on whole words, so a station whose name is part of another is not matched. Planned
+- **National Rail.** Name matching on whole words, so a station whose name is part of another is not matched. Work
+  between two stops is matched only when one train through the station links them. Planned
   and unplanned incidents give different titles. A missing key makes no call.
 - **Bins.**
   - An unreachable bin reminder leaves bin day out.
@@ -214,7 +217,8 @@ Delivered as five slices, one PR each, cheapest first.
 - The bin reminder's JSON endpoint, built in the bromley-bin-reminder repo.
 - Line status or disruptions for bus routes.
 - The calendar (#19, #20) and the Kindle's fetch time (#18).
-- Subscribing to Knowledgebase Incidents on Rail Data Marketplace and putting its key on the Pi: the owner does this.
+- Subscribing to both National Rail feeds on Rail Data Marketplace and putting their keys on the Pi: the owner does
+  this.
 - Real-time Knowledgebase push feeds. The feed polls.
 
 ## Further Notes
@@ -223,10 +227,9 @@ Delivered as five slices, one PR each, cheapest first.
   in ADR 0005.
 - TfL's line status for National Rail covers only whole train companies, and it showed "Good Service" across
   Christmas closures. That is why slice 4 exists.
-- The Knowledgebase Incidents response format (XML) and its fields were not confirmed against a live answer. Slice 4
-  starts by fetching one with the owner's new key and trimming it into a fixture. The endpoint and header come from
-  the subscription's API specification on Rail Data Marketplace. #76 records the research from 2026-12-21.
-- Today's image refuses an unknown `rail.kb_api_key`, and today's Setup drops it. Slice 4 makes the config accept the
-  key and Setup keep it. The owner adds the key on the Pi only after slice 4 is deployed.
+- Both National Rail feeds were checked against live answers on 2026-12-22. #76 records their addresses and formats,
+  and ADR 0004 records how well the matching did. Slice 4's fixtures are trimmed from those answers, with made-up names.
+- Today's image refuses unknown `rail` keys, and today's Setup drops them. Slice 4 makes the config accept both new
+  keys and Setup keep them. The owner adds them on the Pi only after slice 4 is deployed.
 - The Today heading still shows `days[0]`. Between 00:00 and 06:00 that is the new calendar day, while the Overnight
   row belongs to the previous one. This is accepted.

@@ -37,10 +37,11 @@ DAY = datetime.timedelta(days=1)
 Period = tuple[datetime.datetime, datetime.datetime]
 
 
-def _moment(value: str) -> datetime.datetime:
+def parse_moment(value: str) -> datetime.datetime:
+    """An ISO 8601 moment; raises on one without a zone."""
     moment = datetime.datetime.fromisoformat(value)
     if moment.tzinfo is None:
-        raise ValueError("validity period has no zone")
+        raise ValueError("time has no zone")
     return moment
 
 
@@ -50,7 +51,7 @@ def _summary(reason: str, line: str) -> str:
     return re.sub(prefix, "", reason, flags=re.IGNORECASE).strip()
 
 
-def _service_days(
+def service_days(
     start: datetime.datetime, end: datetime.datetime
 ) -> tuple[datetime.date, datetime.date]:
     """The first and last days whose service a local period affects: a period
@@ -64,7 +65,7 @@ def _next_run(
 ) -> tuple[datetime.date, datetime.date]:
     """The first and last days of the earliest run of consecutive service days
     among periods sorted by start."""
-    spans = [_service_days(s.astimezone(zone), e.astimezone(zone)) for s, e in periods]
+    spans = [service_days(s.astimezone(zone), e.astimezone(zone)) for s, e in periods]
     first, last = spans[0]
     for start, end in spans[1:]:
         if start > last + DAY:
@@ -176,7 +177,7 @@ class Status:
             _summary(reason, line) or description,
             frozenset(s["naptanId"] for s in disruption.get("affectedStops") or []),
             tuple(
-                (_moment(period["fromDate"]), _moment(period["toDate"]))
+                (parse_moment(period["fromDate"]), parse_moment(period["toDate"]))
                 for period in raw["validityPeriods"]
             ),
         )

@@ -1918,3 +1918,25 @@ def test_setup_refuses_a_bad_terminus_login_before_asking_anything(
     assert console.questions == []
     assert config_file.read_text(encoding="utf-8") == config_text
     assert "test-terminus-password" not in console.output
+
+
+def test_setup_keeps_the_national_rail_feeds_keys(tmp_path: Path) -> None:
+    # Given a config.yml that also holds National Rail's two optional keys
+    config_file = tmp_path / "config.yml"
+    rail = {
+        "api_key": "test-rail-key",
+        "disruptions_api_key": "test-live-key",
+        "kb_api_key": "test-kb-key",
+    }
+    config_file.write_text(
+        yaml.safe_dump({"tfl": {"app_key": "test-tfl-key"}, "rail": rail}),
+        encoding="utf-8",
+    )
+
+    # When the user runs setup and enters a known postcode
+    exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then the rewritten config.yml still holds both
+    assert exit_code == 0
+    written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert written["rail"] == rail

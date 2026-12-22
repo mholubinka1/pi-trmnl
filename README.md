@@ -26,7 +26,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 | `terminus-renderer` | Runs Terminus's background jobs with Sidekiq, mainly turning screens into e-ink images with headless Chromium and saving them to the uploads folder on pi-media for the server to hand out. |
 | `terminus-postgres` | PostgreSQL database holding all Terminus state (accounts, devices, screens and playlists), with its data in an ext4 disk image loop-mounted from pi-media and reachable only from inside the stack. |
 | `terminus-queue` | Valkey (an open-source Redis fork) holding the job queue that the server fills and the renderer works through, plus a short-term cache, saved to a snapshot on pi-media and reachable only from inside the stack. |
-| `terminus-dashboard-feed` | Collects trains, trams, buses, TfL line status and the weather for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
+| `terminus-dashboard-feed` | Collects trains, trams, buses, line status, disruptions and the weather for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
 
 ## Files
 
@@ -360,8 +360,14 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 
 For tram stops and London Overground stations it also asks TfL for line status, today and the next 14 days, at most
 every 15 minutes and never in the quiet window. An Overground station's TfL stop and lines are looked up by its name.
+For National Rail stations, two optional keys (see [Set up config.yml](#set-up-configyml)) add the railway's own
+disruption news. `rail.disruptions_api_key` adds unplanned disruption at each station now, shown as "Disruption".
+`rail.kb_api_key` adds planned work in the next 14 days, matched to each station by name and by where its trains go,
+and shown as "Engineering works" while it is under way at the station. Planned work is matched from free text, so some
+is missed and some is wrong. Each feed is called at most every 15 minutes and never in the quiet window.
+
 In `dashboard.json`, each rail and tram entry's `line_status` is the status under way (or null), and `disruptions`
-lists each one's next disruption with its first and last days and TfL's summary.
+lists each one's next disruption with its first and last days and a summary from TfL or National Rail.
 
 ### Set up config.yml
 
@@ -411,6 +417,10 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
 
 - `tfl.app_key`: your TfL Unified API key.
 - `rail.api_key`: the Rail Data Marketplace Live Departure Board *consumer key*. The consumer secret is not used.
+- `rail.disruptions_api_key` and `rail.kb_api_key`: both optional. Each is the *consumer key* of its own Rail Data
+  Marketplace subscription: **National Rail Disruptions** for the first, which adds unplanned disruption, and
+  **Knowledgebase Incidents data feed** for the second, which adds planned work. Setup keeps them. An older image
+  refuses these keys, so pull the new image before adding them.
 - `schedule`: times must be quoted, for example `"06:30"`.
 - `boards`: rail stations in screen order, each with one or two directions and the destination CRS codes for each.
 - `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.

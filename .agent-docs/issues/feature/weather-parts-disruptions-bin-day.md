@@ -95,7 +95,7 @@ next 14 days. It learns each station's TfL stop and lines once.
 
 ---
 
-## National Rail line status and disruptions from the Knowledgebase
+## National Rail status and disruptions, matched to each station's own trains
 
 **GitHub issue**: #76
 
@@ -105,46 +105,61 @@ next 14 days. It learns each station's TfL stop and lines once.
 
 ### What to build
 
-`rail.kb_api_key` (optional) unlocks the Knowledgebase Incidents call on Rail Data Marketplace, every 15 minutes.
+Two optional keys unlock two National Rail sources, each called every 15 minutes: `rail.disruptions_api_key` for
+current disruption, looked up by station code, and `rail.kb_api_key` for planned work from the Knowledgebase. Planned
+work is matched to a station by its own trains, as ADR 0004 describes.
 
-- **Which incidents apply:** an incident naming a National Rail card's station, as whole words, applies to that card.
-- **Title:** while the incident is under way, the card's title says "Engineering works" if the incident is planned,
-  and "Disruption" otherwise.
-- **Disruptions section:** the card's next incident joins the section, with its route text as the line.
-- **Before building:** the owner subscribes on Rail Data Marketplace. The first step fetches one live answer to
-  trim, anonymised, into a fixture.
+- **Title:** "Disruption" for an unplanned incident, and "Engineering works" for planned work at the station under way.
+- **Disruptions section:** the card's next incident at the station, or the next one further along when there is none.
 
-### Research (2026-12-21)
+### Research (2026-12-22)
 
-- **The product.** Rail Data Marketplace lists it as "Knowledgebase Incidents data feed", by Rail Delivery Group, an
-  open API. The real-time STOMP incidents feed is not on Rail Data Marketplace, and is out of scope anyway. The feed
-  is specified in RSPS5050, the National Rail Enquiries Knowledgebase Data Feeds Specification, on ASSIST. National
-  Rail suggests polling every 5 minutes. The 15 minutes chosen here is within that.
-- **Endpoint and header.** Neither is documented publicly. Take both from the subscription's API specification on
-  Rail Data Marketplace. The header is expected to be `x-apikey`, as for the Live Departure Board.
-- **The fixture.** The owner fetches one live answer with the key read by `read -s`, so the key never passes through
-  the agent, and saves it to the scratchpad. The agent confirms the format (XML expected), then trims it and replaces
-  the names.
-- **The running image refuses the key.** `Rail` in `config.py` forbids unknown fields, so a `rail.kb_api_key` added
-  to the Pi's config before this slice ships stops the feed from starting. Setup copies only `tfl.app_key` and
-  `rail.api_key` (`setup/_keys.py`), so a rewrite would drop it. Rollout order: merge, deploy the image, then add the
-  key on the Pi.
-- **An alternative to check.** Rail Data Marketplace also offers a National Rail Disruptions API, which appears to be
-  organised by station. If its product page confirms that, raise it before building: it could replace matching
-  station names in free text, and ADR 0004 would need revisiting.
+- **Knowledgebase.** `GET https://api1.raildata.org.uk/1010-knowlegebase-incidents-xml-feed1_0/incidents.xml` (the
+  spelling is theirs), header `x-apikey`. It answers `text/xml` that arrived gzipped without being asked, about 3 MB
+  unpacked. Start and end times are in the `com:` namespace, and the end can be missing. `ClearedIncident` can be
+  `false`.
+- **Disruptions API.** `GET https://api1.raildata.org.uk/1010-disruptions-experience-api-12_1/stations/disruptions/incidents`
+  with `crsCode=AAA,BBB`, header `x-apikey`. It answers JSON, one entry per station, with `isPlanned`, `status`,
+  `affectedOperators`, `affectedRoutes` and `startDateTime`.
+- **Rollout.** The running image refuses unknown `rail` fields, and today's Setup drops them. Merge, deploy the image,
+  then add the keys on the Pi.
 
 ### Acceptance criteria
 
-- [ ] Given a `config.yml` with `rail.kb_api_key`, when the feed starts, then the config loads.
-- [ ] Given a `config.yml` with `rail.kb_api_key`, when Setup rewrites it, then the key is kept.
-- [ ] Given the README and `config.yml.template`, when the owner reads them, then `rail.kb_api_key` is documented as optional.
-- [ ] Given no `rail.kb_api_key`, when the dashboard is requested, then no Knowledgebase call is made and National Rail cards show no status.
-- [ ] Given an unplanned incident valid now that names Fernhill, when the dashboard is requested, then Fernhill's title shows "Disruption".
-- [ ] Given a planned incident valid now that names Fernhill, when the dashboard is requested, then Fernhill's title shows "Engineering works".
-- [ ] Given an incident that names only "Ashby", when the dashboard is requested, then the card for Ash is not matched.
-- [ ] Given a future planned incident naming Fernhill, when the dashboard is requested, then the Disruptions section shows it with its route text and dates.
-- [ ] Given the Knowledgebase call fails, when the dashboard is requested, then the other sources' status and disruptions are unaffected.
-- [ ] Given a `rail.kb_api_key`, when the feed runs, then the key never appears in its logs.
+Settings
+
+- [x] Given a `config.yml` with either or both new keys, when the feed starts, then the config loads.
+- [x] Given a `config.yml` with both new keys, when Setup rewrites it, then both are kept.
+- [x] Given the README and `config.yml.template`, when the owner reads them, then both keys are documented as optional.
+- [x] Given one key is missing, when the dashboard is requested, then its source is not called and the other still works.
+- [x] Given both keys, when the feed runs, then neither appears in its logs.
+
+Current disruption
+
+- [x] Given an active unplanned incident listed for Fernhill, when the dashboard is requested, then Fernhill's title shows "Disruption" and the Disruptions section shows it with its route text.
+- [x] Given an incident that affects only London Overground, when the dashboard is requested, then neither National Rail source adds it.
+
+Planned work at the station
+
+- [x] Given planned work next week that names Fernhill, when the dashboard is requested, then the Disruptions section shows it with its route text and dates.
+- [x] Given planned work between two stops linked by one train through Fernhill, when Fernhill is not named, then it is shown for Fernhill.
+- [x] Given planned work between two stops that Fernhill's trains reach only on separate trains, when the dashboard is requested, then it is not shown for Fernhill.
+- [x] Given planned work that names Fernhill only in bus directions, when the dashboard is requested, then it is not shown for Fernhill.
+- [x] Given planned work that names only Ashby, when the dashboard is requested, then the card for Ash does not show it.
+- [x] Given planned work by a train company that does not serve Fernhill, when the dashboard is requested, then it is not shown for Fernhill.
+- [x] Given planned work at Fernhill under way now, when the dashboard is requested, then Fernhill's title shows "Engineering works".
+- [x] Given a cleared or cancelled incident, when the dashboard is requested, then it is not shown.
+
+Planned work further along
+
+- [x] Given planned work between two later stops of one Fernhill train, however far away, when nothing affects Fernhill itself, then the Disruptions section shows it and the title does not change.
+- [x] Given earlier work further along and later work at Fernhill, when the dashboard is requested, then the work at Fernhill is shown.
+
+Failures
+
+- [x] Given a gzipped Knowledgebase answer with no encoding header, when the dashboard is requested, then it is read.
+- [x] Given either National Rail call fails, when the dashboard is requested, then every other source is unaffected.
+- [x] Given no trains are listed during a closure, when Fernhill's trains were seen earlier, then planned work is still matched.
 
 ---
 
