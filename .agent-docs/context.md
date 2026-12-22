@@ -11,7 +11,7 @@ The open-source "bring your own server" app for TRMNL e-ink displays, run here a
 _Avoid_: TRMNL server, BYOS, the server
 
 **dashboard-feed**:
-The Python service in this repo that collects trains, trams, buses, weather and calendar into one JSON document (`/dashboard.json`) for Terminus to render.
+The Python service in this repo that collects trains, trams, buses, weather, bin day and calendar into one JSON document (`/dashboard.json`) for Terminus to render.
 _Avoid_: the feed service, the API, the backend
 
 **pi-media**:

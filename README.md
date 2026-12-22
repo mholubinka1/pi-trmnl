@@ -26,7 +26,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 | `terminus-renderer` | Runs Terminus's background jobs with Sidekiq, mainly turning screens into e-ink images with headless Chromium and saving them to the uploads folder on pi-media for the server to hand out. |
 | `terminus-postgres` | PostgreSQL database holding all Terminus state (accounts, devices, screens and playlists), with its data in an ext4 disk image loop-mounted from pi-media and reachable only from inside the stack. |
 | `terminus-queue` | Valkey (an open-source Redis fork) holding the job queue that the server fills and the renderer works through, plus a short-term cache, saved to a snapshot on pi-media and reachable only from inside the stack. |
-| `terminus-dashboard-feed` | Collects trains, trams, buses, line status, disruptions and the weather for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
+| `terminus-dashboard-feed` | Collects trains, trams, buses, line status, disruptions, the weather and bin day for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
 
 ## Files
 
