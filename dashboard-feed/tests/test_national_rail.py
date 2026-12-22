@@ -1059,6 +1059,23 @@ def test_only_national_rails_planned_work_of_the_next_14_days_is_shown(
     assert bool(document["disruptions"]) == is_shown
 
 
+def test_planned_work_that_ends_at_the_end_of_time_is_shown() -> None:
+    # Given planned work whose end stands for none, and is past the last moment
+    # there is in London time
+    upstream = Upstream()
+    upstream.planned = [
+        planned_work(
+            "Buses replace trains at Fernhill", end="9999-12-31T23:59:59-01:00"
+        )
+    ]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then it is shown
+    assert len(document["disruptions"]) == 1
+
+
 def test_each_feed_is_called_at_most_every_15_minutes_and_never_overnight() -> None:
     # Given a feed that has called both National Rail feeds
     upstream = Upstream()

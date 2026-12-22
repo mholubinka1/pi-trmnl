@@ -285,6 +285,34 @@ def test_a_disruption_applies_to_the_stops_it_lists_or_else_the_whole_line(
     assert tram["line_status"] == status
 
 
+BLANK = "0001-01-01T00:00:00Z"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        pytest.param({"fromDate": BLANK, "toDate": BLANK}, id="blank"),
+        pytest.param({"fromDate": "soon", "toDate": "later"}, id="no dates"),
+        pytest.param({"fromDate": None, "toDate": None}, id="null"),
+        pytest.param({"fromDate": "2026-12-14T07:00:00Z"}, id="no end"),
+    ],
+)
+def test_a_period_that_cannot_be_read_leaves_the_others_shown(
+    bad: dict[str, Any], caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a disruption with one period that cannot be read and one under way
+    delays = disruption()
+    delays["validityPeriods"].insert(0, bad)
+    upstream = Upstream(line("tram", "Tram", delays))
+
+    # When Terminus GETs /dashboard.json
+    (tram,) = dashboard(upstream)["trams"]
+
+    # Then the tram stop still has its status, and the log says what was skipped
+    assert tram["line_status"] == "Minor delays"
+    assert "Line status: a period of tram skipped" in caplog.text
+
+
 def test_the_disruptions_section_has_a_cards_earliest_planned_disruption() -> None:
     # Given two planned disruptions at the tram stop, the later one listed first
     later = disruption(

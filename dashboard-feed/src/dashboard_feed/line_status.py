@@ -39,13 +39,29 @@ Period = tuple[datetime.datetime, datetime.datetime]
 
 def parse_moment(value: str) -> datetime.datetime:
     """An ISO 8601 moment; raises on one without a zone, or so early that it stands for
-    no date and may have no equivalent in another zone."""
+    no date and may have no equivalent in another zone. One so late is a year early."""
     moment = datetime.datetime.fromisoformat(value)
     if moment.tzinfo is None:
         raise ValueError("time has no zone")
     if moment.year < 2000:
         raise ValueError("time is not a real one")
+    if moment.year == datetime.MAXYEAR:
+        return moment.replace(year=moment.year - 1)
     return moment
+
+
+def _periods(line_id: str, raw: list[dict[str, str]]) -> Iterator[Period]:
+    """A status's validity periods, left out, with a warning, any with a date that
+    cannot be read."""
+    for period in raw:
+        try:
+            yield parse_moment(period["fromDate"]), parse_moment(period["toDate"])
+        except (KeyError, TypeError, ValueError) as error:
+            logger.warning(
+                "Line status: a period of %s skipped, %s",
+                line_id,
+                failure_reason(error),
+            )
 
 
 def _summary(reason: str, line: str) -> str:
@@ -179,10 +195,7 @@ class Status:
             description,
             _summary(reason, line) or description,
             frozenset(s["naptanId"] for s in disruption.get("affectedStops") or []),
-            tuple(
-                (parse_moment(period["fromDate"]), parse_moment(period["toDate"]))
-                for period in raw["validityPeriods"]
-            ),
+            tuple(_periods(line_id, raw["validityPeriods"])),
         )
 
 
