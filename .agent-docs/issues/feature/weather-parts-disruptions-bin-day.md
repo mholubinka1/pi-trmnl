@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/weather-parts-disruptions-bin-day
 
 ## Weather by part of the day, and a rule above Upcoming
