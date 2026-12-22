@@ -1107,6 +1107,31 @@ def test_open_meteo_is_called_at_most_once_every_ten_minutes() -> None:
     assert document["weather"]["fetched_at"] == "2026-12-14T08:10:00+00:00"
 
 
+def test_the_ten_minutes_run_from_the_calls_not_from_a_slow_postcode_lookup() -> None:
+    # Given a first request at 08:00:00 whose postcode lookup takes 14 s
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        clock.advance(14)
+        return located(request)
+
+    upstream.postcode = slow
+    with running_feed(upstream, clock) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json at 08:10:00, then at 08:10:14
+        clock.advance(586)
+        get()
+        calls_at_ten_past = (len(upstream.weather_requests), len(upstream.air_requests))
+        clock.advance(14)
+        get()
+
+    # Then the forecast and air quality are only fetched again at 08:10:14
+    assert calls_at_ten_past == (1, 1)
+    assert (len(upstream.weather_requests), len(upstream.air_requests)) == (2, 2)
+
+
 def test_a_failed_fetch_keeps_the_last_forecast_marked_stale() -> None:
     # Given a forecast fetched at 08:00
     upstream = Upstream()
