@@ -473,16 +473,22 @@ def test_a_forecast_kept_past_midnight_starts_its_days_with_today() -> None:
 
 
 def test_the_header_shows_todays_highest_uv_index() -> None:
-    # Given highest UV indexes of 3.4 today and 5.6 tomorrow, and Open-Meteo failing
-    # every fetch after the first
+    # Given highest UV indexes of 3.4 today and 5.6 tomorrow, in British Summer Time,
+    # and Open-Meteo failing every fetch after the first
     upstream = Upstream()
-    upstream.weather = forecast(daily={"uv_index_max": [3.4, 5.6, 0, 0, 0, 0, 0]})
-    clock = SettableClock(EIGHT_AM)
+    upstream.weather = forecast(
+        daily={
+            "time": [f"2026-07-{day}" for day in range(14, 21)],
+            "uv_index_max": [3.4, 5.6, 0, 0, 0, 0, 0],
+        }
+    )
+    clock = SettableClock(datetime.datetime(2026, 7, 14, 8, 0, tzinfo=LONDON))
     with running_feed(upstream, clock) as get:
-        # When Terminus GETs /dashboard.json today, and again just after midnight
+        # When Terminus GETs /dashboard.json today, and again just after midnight,
+        # while it is still today in UTC
         today = get()
         upstream.weather = fails
-        clock.moment = datetime.datetime(2026, 12, 15, 0, 5, tzinfo=LONDON)
+        clock.moment = datetime.datetime(2026, 7, 15, 0, 5, tzinfo=LONDON)
         tomorrow = get()
 
     # Then each day has its own UV index, in whole numbers, and the header shows it

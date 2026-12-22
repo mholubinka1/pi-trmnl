@@ -224,8 +224,8 @@ def _air_band(aqi: int | None) -> str | None:
 
 
 def _pollen(current: dict[str, Any]) -> dict[str, str] | None:
-    """The pollen type at the highest level, the one with more grains of two there,
-    or None when every type is absent or rounds to 0 grains."""
+    """The pollen type at the highest level (of two at that level, the one with more
+    grains), or None when every type is absent or rounds to 0 grains."""
     found = []
     for kind, starts in _POLLEN_STARTS.items():
         grains = _whole(current.get(f"{kind}_pollen")) or 0
