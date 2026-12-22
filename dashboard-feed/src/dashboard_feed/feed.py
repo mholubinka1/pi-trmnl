@@ -371,7 +371,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         tfl_status, tfl_disruption = (
             card_status(self._statuses, station, now) if station else (None, None)
         )
-        status, here, further = self._national_rail.card_status(crs, now)
+        status, here, further = self._national_rail.station_news(crs, now)
         # Whatever is at the station comes before anything further along. Of two that
         # start on one day, the one listed is from whichever gave the title.
         nearest = (tfl_disruption, here) if tfl_status else (here, tfl_disruption)

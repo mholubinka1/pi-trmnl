@@ -1138,25 +1138,51 @@ def test_the_listed_one_of_two_that_start_together_does_not_hang_on_their_order(
     assert listed[0] == listed[1]
 
 
-def test_planned_works_days_are_london_days_in_summer() -> None:
-    # Given planned work that starts half an hour after midnight in London, when it
-    # is still the day before in UTC
+@pytest.mark.parametrize(
+    ("start", "end", "days"),
+    [
+        pytest.param(
+            "2026-06-20T23:30:00+00:00",
+            "2026-06-21T22:59:00+00:00",
+            ("2026-06-21", "2026-06-21"),
+            id="starts after midnight",
+        ),
+        pytest.param(
+            "2026-06-20T23:30:00+00:00",
+            None,
+            ("2026-06-21", "2026-06-21"),
+            id="starts after midnight, with no end",
+        ),
+        pytest.param(
+            "2026-06-20T08:00:00+00:00",
+            "2026-06-21T04:00:00+00:00",
+            ("2026-06-20", "2026-06-21"),
+            id="ends at 05:00, past the end of the service day",
+        ),
+        pytest.param(
+            "2026-06-29T23:30:00+00:00",
+            "2026-06-30T22:59:00+00:00",
+            None,
+            id="starts after midnight on the 15th day",
+        ),
+    ],
+)
+def test_planned_works_days_are_london_days_in_summer(
+    start: str, end: str | None, days: tuple[str, str] | None
+) -> None:
+    # Given planned work whose London day is not its day in UTC
     upstream = Upstream()
     upstream.planned = [
-        planned_work(
-            "Buses replace trains at Fernhill",
-            start="2026-06-20T23:30:00.000+00:00",
-            end="2026-06-21T22:59:00.000+00:00",
-        )
+        planned_work("Buses replace trains at Fernhill", start=start, end=end)
     ]
     clock = SettableClock(datetime.datetime(2026, 6, 15, 8, 0, tzinfo=LONDON))
 
     # When Terminus GETs /dashboard.json
     with running_feed(upstream, clock) as get:
-        (disruption,) = get()["disruptions"]
+        listed = get()["disruptions"]
 
-    # Then its day is London's
-    assert (disruption["from"], disruption["to"]) == ("2026-06-21", "2026-06-21")
+    # Then its days are London's, and only the next 14 are looked at
+    assert [(d["from"], d["to"]) for d in listed] == ([days] if days else [])
 
 
 def tfl_with_delays_at_fernhill(
@@ -1583,6 +1609,35 @@ def test_a_place_named_after_a_stretch_does_not_lengthen_it(summary: str) -> Non
             id="a through train the other way",
         ),
         pytest.param(
+            [train("Ashby", "Larkfield", "Harbour Town")],
+            True,
+            id="a through train, none seen the other way",
+        ),
+        pytest.param(
+            [train("Harbour Town", "Thornwick", "Ashby")],
+            True,
+            id="a through train the other way, none seen this",
+        ),
+        pytest.param(
+            [
+                train("Eastfield", "Thornwick", "Ashby"),
+                train("Denby Vale", "Larkfield", "Harbour Town", "Eastfield"),
+            ],
+            True,
+            id="a through train from beyond one end",
+        ),
+        pytest.param(
+            [
+                train("Eastfield", "Thornwick", "Ashby", "Kingsport"),
+                train("Kingsport", "Larkfield", "Harbour Town"),
+            ],
+            True,
+            id="a through train from beyond the other end",
+        ),
+        pytest.param(
+            [train("Ashby", "Larkfield")], False, id="a train that serves one end only"
+        ),
+        pytest.param(
             [
                 train("Fernhill", "Thornwick", "Ashby"),
                 train("Fernhill", "Larkfield", "Harbour Town"),
@@ -1592,8 +1647,8 @@ def test_a_place_named_after_a_stretch_does_not_lengthen_it(summary: str) -> Non
         ),
         pytest.param(
             [
-                train("Harbour Town", "Thornwick", "Ashby"),
-                train("Ashby", "Thornwick", "Harbour Town"),
+                train("Kingsport", "Thornwick", "Ashby"),
+                train("Denby Vale", "Thornwick", "Harbour Town", "Kingsport"),
             ],
             False,
             id="both leave the same way",

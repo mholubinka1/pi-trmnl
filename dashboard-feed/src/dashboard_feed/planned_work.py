@@ -171,11 +171,16 @@ def _links(
     one: set[str], other: set[str], station: str, trains: Collection[Train]
 ) -> bool:
     """Whether a stretch from a place in one to a place in other takes in station:
-    it ends there, or its ends are on trains that leave station in opposite
-    directions, with one through train calling at both."""
+    it ends there; or one train links its ends, having started at one before calling
+    at the other; or they are on trains that leave station in opposite directions, with
+    one through train calling at both."""
     if (station in one and other - {station}) or (station in other and one - {station}):
         return True
     return any(
+        (one & train.origins and other & set(train.later_stops))
+        or (other & train.origins and one & set(train.later_stops))
+        for train in trains
+    ) or any(
         set(first.later_stops).isdisjoint(second.later_stops)
         and bool(
             first.origins & set(second.later_stops)
@@ -209,12 +214,13 @@ def _sides(
     """The places on each side of the sentence's stretches, going by one operator's
     trains, and whether the stretch may cross station; one by a place that none of the
     trains serves is left out."""
-    places = {station}.union(*(train.later_stops for train in trains))
-    known = places.union(*(train.origins for train in trains))
+    places = {station}.union(
+        *(train.origins.union(train.later_stops) for train in trains)
+    )
     for first, second, onward in _stretches(sentence, every):
         # A "via" after "diverted" is where trains go instead.
         via = _VIA.search(onward.partition("divert")[0])
-        if via and not any(_names(via[1], place) for place in known):
+        if via and not any(_names(via[1], place) for place in places):
             continue
         one, other = (
             {place for place in places if _names(side, place)}

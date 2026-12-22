@@ -29,7 +29,7 @@ The rule was frozen, then tried once on 12 stations around Great Britain that it
 incidents at the station, of which about 14 (9%) were wrong on reading them. At least two incidents that name the
 station and change its trains were missed. Further-along matches (347) were not checked one by one and are less exact.
 
-Those figures describe the prototype. The shipped rule corrects most of the wrong matches found, and puts 174 incidents
+Those figures describe the prototype. The shipped rule corrects most of the wrong matches found, and puts 181 incidents
 at the same 12 stations. As it was corrected using those stations, that is not a second blind test, and its error rate
 on other stations has not been measured.
 

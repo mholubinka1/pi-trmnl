@@ -92,8 +92,8 @@ class _Incident:
         )
 
     def ends(self, now: datetime.datetime) -> datetime.datetime:
-        """When it ends; with no end given, it lasts until now, or its start."""
-        return self.end or max(self.start, now)
+        """When it ends; with no end given, it lasts until now."""
+        return self.end or now
 
 
 def _operators(element: Element) -> frozenset[str]:
@@ -326,7 +326,7 @@ class NationalRail:
             and incident.start.astimezone(now.tzinfo).date() <= last_day
         ]
 
-    def card_status(
+    def station_news(
         self, crs: str, now: datetime.datetime
     ) -> tuple[str | None, dict[str, str] | None, dict[str, str] | None]:
         """A station's state at now: what its card says of the line, the incident to
