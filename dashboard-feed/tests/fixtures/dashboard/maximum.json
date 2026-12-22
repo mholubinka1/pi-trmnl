@@ -838,5 +838,6 @@
       "level": "Very high"
     }
   },
-  "calendar": null
+  "calendar": null,
+  "bins": { "date": "2026-12-23", "bins": ["Recycling", "Paper", "Refuse", "Food", "Garden"] }
 }

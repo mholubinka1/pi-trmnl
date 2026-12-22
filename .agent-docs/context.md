@@ -53,7 +53,7 @@ The first known disruption to list, current or planned, that affects a card's st
 _Avoid_: planned works, alert
 
 **Bin day**:
-The next council waste collection and the bins it takes, published by the bin reminder on pi-media and shown in the header.
+The next council waste collection and the bins it takes, published by the bin reminder and shown in the header.
 _Avoid_: bin collection, waste day
 
 ### Configuration

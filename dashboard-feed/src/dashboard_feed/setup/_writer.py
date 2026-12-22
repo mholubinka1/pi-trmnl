@@ -7,10 +7,14 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import BaseModel
 
-from dashboard_feed.config import Rail, Settings
+from dashboard_feed.config import Bins, Rail, Settings, Terminus
 
 _HEADER = "# Written by `dashboard-feed setup`.\n"
+
+# The optional blocks setup never asks about: it checks each and writes it back.
+KEPT_BLOCKS: dict[str, type[BaseModel]] = {"terminus": Terminus, "bins": Bins}
 
 
 class _Clock(str):
@@ -56,8 +60,9 @@ def write_config(
         "weather": {"postcode": postcode, "days": 5},
         "timezone": "Europe/London",
     }
-    if keys.get("terminus") is not None:  # kept as found, for provision
-        settings["terminus"] = keys["terminus"]
+    for name in KEPT_BLOCKS:
+        if keys.get(name) is not None:
+            settings[name] = keys[name]
     Settings.model_validate(settings)
     # A symlinked config.yml keeps its link: write the file it points at.
     config_file = config_file.resolve()

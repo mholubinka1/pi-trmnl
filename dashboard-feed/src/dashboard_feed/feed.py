@@ -15,6 +15,7 @@ from typing import Any, Self
 
 import httpx
 
+from dashboard_feed.bins import BinReminder
 from dashboard_feed.clock import Clock, LocalClock, within
 from dashboard_feed.config import Settings
 from dashboard_feed.line_status import (
@@ -123,6 +124,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._national_rail = NationalRail(
             self._client, settings.rail, [board.crs for board in settings.boards]
         )
+        self._bin_reminder = BinReminder(self._client, settings.bins)
         self._lock = asyncio.Lock()
         self._latest: _Round | None = None
 
@@ -190,8 +192,10 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                     [None] * len(self._settings.bus_stops),
                 )
             else:
-                _, latest = await asyncio.gather(
-                    self._refresh_weather_if_due(now), self._refresh_transport(now)
+                _, latest, _ = await asyncio.gather(
+                    self._refresh_weather_if_due(now),
+                    self._refresh_transport(now),
+                    self._bin_reminder.refresh_if_due(now),
                 )
                 # Show what the refreshes found as of when they finished.
                 now = self._clock.now()
@@ -427,6 +431,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 self._air,
             ),
             "calendar": None,
+            "bins": self._bin_reminder.next_collection(now.date()),
         }
 
 

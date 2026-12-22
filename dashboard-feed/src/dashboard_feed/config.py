@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -26,6 +27,28 @@ logger = logging.getLogger(__name__)
 
 CRS_PATTERN = r"[A-Z]{3}"  # a station's three-letter CRS code
 Crs = Annotated[str, StringConstraints(pattern=f"^{CRS_PATTERN}$")]
+
+
+def _web_url(value: str) -> str:
+    problem = ValueError(
+        "must be an http:// or https:// URL with a host and no user or password"
+    )
+    try:
+        parts = urlsplit(value)
+        _ = parts.port  # a port that is not a number raises
+    except ValueError:
+        raise problem from None
+    if (
+        parts.scheme not in ("http", "https")
+        or not parts.hostname
+        or parts.username is not None
+        or parts.password is not None
+    ):
+        raise problem
+    return value
+
+
+WebUrl = Annotated[str, AfterValidator(_web_url)]
 
 _CLOCK_TIME = re.compile(r"(\d{1,2}):(\d{2})$")
 
@@ -185,30 +208,16 @@ def normalise_postcode(text: str) -> str | None:
 class Terminus(_Strict):
     """The Terminus login `provision` uses, and the Kindle's label there."""
 
-    url: str = "http://web:2300"
+    url: WebUrl = "http://web:2300"
     email: str
     password: SecretStr
     device: str
 
-    @field_validator("url")
-    @classmethod
-    def _http_url(cls, value: str) -> str:
-        problem = ValueError(
-            "must be an http:// or https:// URL with a host and no user or password"
-        )
-        try:
-            parts = urlsplit(value)
-            _ = parts.port  # a port that is not a number raises
-        except ValueError:
-            raise problem from None
-        if (
-            parts.scheme not in ("http", "https")
-            or not parts.hostname
-            or parts.username is not None
-            or parts.password is not None
-        ):
-            raise problem
-        return value
+
+class Bins(_Strict):
+    """Where the bin reminder's JSON is."""
+
+    url: WebUrl
 
 
 class Weather(_Strict):
@@ -253,6 +262,7 @@ class Settings(_Strict):
     terminus: Terminus | None = None
     weather: Weather
     calendar: dict[str, object] | None = None
+    bins: Bins | None = None
 
     @field_validator("bus_stops")
     @classmethod

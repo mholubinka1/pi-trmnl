@@ -13,7 +13,7 @@ Bin day, UV, air quality and pollen all have to be looked up somewhere else.
   temperature, its highest rain chance and its worst conditions.
 - **Upcoming:** a rule above it like Today's, and shorter rows.
 - **Header weather:** a second line under the weather line shows UV, air quality and, in season, pollen.
-- **Header bin day:** the next collection and its bins, from the bin reminder on pi-media.
+- **Header bin day:** the next collection and its bins, from the bin reminder.
 - **Card titles:** each rail and tram card shows its **Line status** only when its service is disrupted.
 - **Disruptions section:** a new section below Upcoming lists each rail and tram card's **Next disruption**, with
   its days and summary.
@@ -176,11 +176,14 @@ Delivered as five slices, one PR each, cheapest first.
   {"fetched_at": "<timestamp>", "next": {"date": "YYYY-MM-DD", "bins": ["Mixed Recycling", "Food Waste"]}}
   ```
 
-  - It runs every hour.
-  - It keeps the last good answer, and drops it once its `next.date` is past.
+  - It runs every hour, or 10 minutes after a failed call, with a 5-second deadline and never in the quiet window.
+  - It keeps the last good answer through failures, and drops it once its `next.date` is past. An answer whose `next`
+    is null clears it.
 - **Schema.** A new top-level `bins` field: `{date, bins}` or null.
 - **Header.** The header shows `Bins <Ddd>: <bin> · <bin>`, with bin names shortened by a fixed table, so "Mixed
-  Recycling" becomes "Recycling". The header leaves bin day out when `bins` is null.
+  Recycling" becomes "Recycling"; an unknown name is given in full. From 7 days away the date is added, as in "Bins Tue
+  29 Dec: Paper". It is on its own line under the date, and is the only thing cut short when the header is full. The
+  header leaves bin day out when `bins` is null.
 - **Not in this repo.** The bin reminder's endpoint is built in the bromley-bin-reminder repo (ADR 0005).
 
 ### Across slices
@@ -212,7 +215,8 @@ Delivered as five slices, one PR each, cheapest first.
   them, or when trains leave the station for each of them in opposite directions and one of those trains started at a
   later stop of the other. Planned and unplanned incidents give different titles. A missing key makes no call.
 - **Bins.**
-  - An unreachable bin reminder leaves bin day out.
+  - A bin reminder that has never answered leaves bin day out; one that stops answering leaves the last bin day until
+    its date passes.
   - A past date is dropped.
   - Bin names are shortened.
 - **Fixtures.** Every fixture uses made-up station names, stop ids and routes, because the repo is public. Fixtures

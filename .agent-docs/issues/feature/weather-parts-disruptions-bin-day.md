@@ -183,11 +183,20 @@ An optional `bins.url` points at the bin reminder's JSON.
 
 ### Acceptance criteria
 
-- [ ] Given the bin reminder answers a next collection on 2026-12-17 of Mixed Recycling and Food Waste, when the screen is rendered, then the header shows "Bins Thu: Recycling · Food".
-- [ ] Given the bin reminder is unreachable and has never answered, when the dashboard is requested, then no bin day is shown.
-- [ ] Given an earlier answer and the bin reminder now unreachable, when the dashboard is requested, then that bin day is kept until its date passes and then dropped.
-- [ ] Given no `bins` block, when the feed runs, then no bin reminder call is made.
-- [ ] Given a `bins.url` with a user or password in it, when the config is loaded, then it is refused.
-- [ ] Given two requests within an hour, when the dashboard is requested, then one bin reminder call is made.
+- [x] Given the bin reminder answers a next collection on 2026-12-17 of Mixed Recycling and Food Waste, when the screen is rendered, then the header shows "Bins Thu: Recycling · Food".
+- [x] Given the bin reminder is unreachable and has never answered, when the dashboard is requested, then no bin day is shown.
+- [x] Given an earlier answer and the bin reminder now unreachable, when the dashboard is requested, then that bin day is kept until its date passes and then dropped.
+- [x] Given no `bins` block, when the feed runs, then no bin reminder call is made.
+- [x] Given a `bins.url` with a user or password in it, when the config is loaded, then it is refused.
+- [x] Given two requests within an hour, when the dashboard is requested, then one bin reminder call is made.
+- [x] Given a collection 7 or more days away, when the screen is rendered, then the header gives its date as well, as in "Bins Tue 29 Dec: Paper · Refuse · Food".
+- [x] Given the council's own names, when the dashboard is requested, then they are Recycling, Paper, Refuse, Food and Garden, and a name it does not know is given in full.
+- [x] Given an earlier answer, when the bin reminder answers 503 or something unreadable, then that bin day is kept.
+- [x] Given an earlier bin day, when the bin reminder answers with no next collection, then no bin day is shown.
+- [x] Given a failed call, when the dashboard is requested 10 minutes later, then the bin reminder is asked again.
+- [x] Given the quiet window, when the dashboard is requested, then no bin reminder call is made.
+- [x] Given the bin reminder fails or is slow, when the dashboard is requested, then every other source is unaffected and the wait is at most 5 seconds.
+- [x] Given the widest weather and the longest date, when bin day does not fit, then it alone is cut short, ending in "…".
+- [x] Given a config.yml with a `bins` block, when Setup rewrites it, then the block is kept.
 
 ---

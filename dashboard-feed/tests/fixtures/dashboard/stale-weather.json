@@ -355,5 +355,6 @@
     "air_quality": "Fair",
     "pollen": null
   },
-  "calendar": null
+  "calendar": null,
+  "bins": { "date": "2026-12-15", "bins": ["Recycling", "Food"] }
 }
