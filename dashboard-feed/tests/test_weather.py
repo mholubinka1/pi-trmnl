@@ -652,7 +652,9 @@ def test_no_pollen_is_shown_out_of_season(grains: float | None) -> None:
     assert "Pollen" not in text
 
 
-def test_a_failed_air_quality_call_leaves_the_forecast_and_uv_showing() -> None:
+def test_a_failed_air_quality_call_leaves_the_forecast_and_uv_showing(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     # Given air quality and pollen fetched at 08:00
     upstream = Upstream()
     upstream.air = air(grass_pollen=60.0)
@@ -676,6 +678,8 @@ def test_a_failed_air_quality_call_leaves_the_forecast_and_uv_showing() -> None:
     text = screen_text(render(document))
     assert "UV 1" in text
     assert "Air" not in text
+    # And the log says why, without the request's URL, which holds the home location
+    assert "Air quality unavailable: HTTPStatusError 503" in caplog.messages
 
 
 def test_air_quality_and_pollen_show_when_the_forecast_fails() -> None:
