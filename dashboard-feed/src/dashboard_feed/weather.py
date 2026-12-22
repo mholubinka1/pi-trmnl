@@ -230,9 +230,9 @@ def _pollen(current: dict[str, Any]) -> dict[str, str] | None:
     grains), or None when every type is absent or rounds to 0 grains."""
     found = []
     for kind, starts in _POLLEN_STARTS.items():
-        grains = _whole(current.get(f"{kind}_pollen")) or 0
-        if grains > 0:
-            found.append((sum(grains >= start for start in starts), grains, kind))
+        reading = current.get(f"{kind}_pollen")
+        if grains := _whole(reading):
+            found.append((sum(grains >= start for start in starts), reading, kind))
     if not found:
         return None
     level, _, kind = max(found, key=lambda pollen: pollen[:2])

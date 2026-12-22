@@ -65,13 +65,23 @@ def settings(
     )
 
 
+def asked_for(
+    request: httpx.Request, block: str, recorded: dict[str, Any]
+) -> dict[str, Any]:
+    """A block of Open-Meteo's answer: its times, and only the values the request
+    names, as Open-Meteo gives."""
+    names = ["time", "interval", *request.url.params.get(block, "").split(",")]
+    return {name: values for name, values in recorded.items() if name in names}
+
+
 def forecast(
     current: dict[str, Any] | None = None,
     daily: dict[str, list[Any]] | None = None,
     hourly: dict[str, list[Any]] | None = None,
 ) -> Reply:
     """Open-Meteo's recorded forecast, with any current, daily or hourly values
-    replaced, cut to the forecast_days the request asks for, as Open-Meteo does."""
+    replaced, cut to the values and forecast_days the request asks for, as Open-Meteo
+    does."""
     recorded = json.loads((FIXTURES / "open-meteo/forecast.json").read_text())
     recorded["current"].update(current or {})
     recorded["daily"].update(daily or {})
@@ -81,11 +91,18 @@ def forecast(
         days = int(request.url.params.get("forecast_days", 7))
         body = {
             **recorded,
+            "current": asked_for(request, "current", recorded["current"]),
             "daily": {
-                name: values[:days] for name, values in recorded["daily"].items()
+                name: values[:days]
+                for name, values in asked_for(
+                    request, "daily", recorded["daily"]
+                ).items()
             },
             "hourly": {
-                name: values[: days * 24] for name, values in recorded["hourly"].items()
+                name: values[: days * 24]
+                for name, values in asked_for(
+                    request, "hourly", recorded["hourly"]
+                ).items()
             },
         }
         return httpx.Response(200, content=json.dumps(body).encode())
@@ -94,10 +111,17 @@ def forecast(
 
 
 def air(**current: float | None) -> Reply:
-    """Open-Meteo's recorded air quality, with any current values replaced."""
+    """Open-Meteo's recorded air quality, with any current values replaced, cut to the
+    values the request asks for."""
     recorded = json.loads((FIXTURES / "open-meteo/air-quality.json").read_text())
     recorded["current"].update(current)
-    return lambda _: httpx.Response(200, json=recorded)
+    return lambda request: httpx.Response(
+        200,
+        json={
+            **recorded,
+            "current": asked_for(request, "current", recorded["current"]),
+        },
+    )
 
 
 def fails(_: httpx.Request) -> httpx.Response:
@@ -582,9 +606,9 @@ def test_the_header_names_the_pollen_type_at_the_highest_level() -> None:
 def test_of_two_pollen_types_at_the_same_level_the_one_with_more_grains_is_named() -> (
     None
 ):
-    # Given 60 grains of grass pollen and 90 of birch, both at a High level
+    # Given 90.1 grains of grass pollen and 90.4 of birch, both at a High level
     upstream = Upstream()
-    upstream.air = air(grass_pollen=60.0, birch_pollen=90.0)
+    upstream.air = air(grass_pollen=90.1, birch_pollen=90.4)
     with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
         # When Terminus GETs /dashboard.json
         weather = get()["weather"]

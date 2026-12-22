@@ -67,7 +67,7 @@ The straight-line distance from the home postcode within which Setup offers stat
 _Avoid_: walking radius, 30-minute walk, catchment
 
 **Home postcode**:
-The UK postcode in `config.yml`'s `weather` block. The feed turns it into coordinates for the forecast, and Setup uses it to find nearby stations and stops.
+The UK postcode in `config.yml`'s `weather` block. The feed turns it into coordinates for the forecast and air quality, and Setup uses it to find nearby stations and stops.
 _Avoid_: location, address
 
 **Rain stops**:
