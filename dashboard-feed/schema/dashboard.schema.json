@@ -85,14 +85,15 @@
         },
         "uv_index": {
           "description": "Today's highest UV index, as a whole number; null when unknown.",
-          "type": ["integer", "null"]
+          "type": ["integer", "null"],
+          "minimum": 0
         },
         "air_quality": {
           "description": "The European AQI band now, fetched with the forecast; null when the latest fetch failed or gave no index.",
           "enum": ["Good", "Fair", "Moderate", "Poor", "Very poor", "Extremely poor", null]
         },
         "pollen": {
-          "description": "The pollen type at the highest level now, fetched with the air quality; null when none has a whole grain per cubic metre, or when the latest fetch failed.",
+          "description": "The pollen type at the highest level now, fetched with the air quality; null when every type is absent or rounds to 0 grains per cubic metre, or when the latest fetch failed.",
           "oneOf": [
             { "type": "null" },
             {

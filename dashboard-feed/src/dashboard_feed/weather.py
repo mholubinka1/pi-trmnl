@@ -115,6 +115,16 @@ def _rain_pct(rain: float | None) -> int | None:
     return round(rain)
 
 
+def _whole(reading: float | None) -> int | None:
+    """An index or a pollen count in whole numbers, or None when Open-Meteo has none.
+    Raises ValueError below 0, which no real reading is."""
+    if reading is None:
+        return None
+    if reading < 0:
+        raise ValueError("reading is below zero")
+    return round(reading)
+
+
 def _local_times(times: list[str], timezone: ZoneInfo) -> list[datetime.datetime]:
     """Open-Meteo's hourly local times, which carry no offset, in the zone. The
     autumn's repeated hour is listed twice: the second listing is its later pass."""
@@ -182,7 +192,7 @@ def _forecast(body: dict[str, Any], timezone: ZoneInfo) -> dict[str, Any]:
         "days": days,
         # By date, so a forecast kept past midnight has the new day's.
         "uv_index": {
-            day["date"]: None if uv is None else round(uv)
+            day["date"]: _whole(uv)
             for day, uv in zip(days, daily["uv_index_max"], strict=True)
         },
     }
@@ -206,7 +216,7 @@ def _failure(error: Exception) -> str:
     return reason
 
 
-def _air_band(aqi: float | None) -> str | None:
+def _air_band(aqi: int | None) -> str | None:
     """The European AQI's band, or None when Open-Meteo has no index."""
     if aqi is None:
         return None
@@ -215,10 +225,10 @@ def _air_band(aqi: float | None) -> str | None:
 
 def _pollen(current: dict[str, Any]) -> dict[str, str] | None:
     """The pollen type at the highest level, the one with more grains of two there,
-    or None when no type has a whole grain."""
+    or None when every type is absent or rounds to 0 grains."""
     found = []
     for kind, starts in _POLLEN_STARTS.items():
-        grains = round(current.get(f"{kind}_pollen") or 0)
+        grains = _whole(current.get(f"{kind}_pollen")) or 0
         if grains > 0:
             found.append((sum(grains >= start for start in starts), grains, kind))
     if not found:
@@ -244,7 +254,9 @@ async def fetch_air_quality(
             )
             response.raise_for_status()
             current = response.json()["current"]
-            return AirQuality(_air_band(current["european_aqi"]), _pollen(current))
+            return AirQuality(
+                _air_band(_whole(current["european_aqi"])), _pollen(current)
+            )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: an air-quality failure must not 500 the whole document.
         logger.warning("Air quality unavailable: %s", _failure(error))

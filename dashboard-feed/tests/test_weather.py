@@ -490,6 +490,20 @@ def test_the_header_shows_todays_highest_uv_index() -> None:
     assert "UV 3" in screen_text(render(today))
 
 
+def test_a_day_with_no_uv_index_reported_shows_none_beside_its_forecast() -> None:
+    # Given a forecast with no highest UV index for today
+    upstream = Upstream()
+    upstream.weather = forecast(daily={"uv_index_max": [None, 1, 1, 1, 1, 1, 1]})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        document = get()
+
+    # Then the forecast shows without a UV index
+    weather = document["weather"]
+    assert (weather["status"], weather["uv_index"]) == ("available", None)
+    assert "UV" not in screen_text(render(document))
+
+
 @pytest.mark.parametrize(
     ("aqi", "band"),
     [
@@ -517,6 +531,32 @@ def test_the_header_shows_the_air_quality_band(aqi: int, band: str) -> None:
     # shows it
     assert document["weather"]["air_quality"] == band
     assert f"Air {band}" in screen_text(render(document))
+
+
+def test_pollen_still_shows_when_no_air_quality_index_is_reported() -> None:
+    # Given an air-quality answer with pollen but no European AQI
+    upstream = Upstream()
+    upstream.air = air(european_aqi=None, grass_pollen=60.0)
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then only the air quality is missing
+    assert weather["air_quality"] is None
+    assert weather["pollen"] == {"type": "grass", "level": "High"}
+
+
+@pytest.mark.parametrize("measure", ["european_aqi", "grass_pollen"])
+def test_an_impossible_air_reading_is_not_shown_as_good_air(measure: str) -> None:
+    # Given an air-quality answer with a reading below zero
+    upstream = Upstream()
+    upstream.air = air(**{measure: -1})
+    with running_feed(upstream, SettableClock(EIGHT_AM)) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then the answer is not trusted: neither air quality nor pollen shows
+    assert (weather["air_quality"], weather["pollen"]) == (None, None)
 
 
 def test_the_header_names_the_pollen_type_at_the_highest_level() -> None:
@@ -1145,6 +1185,7 @@ def test_a_failed_fetch_in_the_repeated_october_hour_is_still_stale() -> None:
         pytest.param("time", [None] * 7, id="no date"),
         pytest.param("precipitation_probability_max", [140] * 7, id="rain over 100"),
         pytest.param("precipitation_probability_max", [-5] * 7, id="rain under 0"),
+        pytest.param("uv_index_max", [-1] * 7, id="UV under 0"),
     ],
 )
 def test_a_forecast_that_breaks_the_contract_is_unavailable(
