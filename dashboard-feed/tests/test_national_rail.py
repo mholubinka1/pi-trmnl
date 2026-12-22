@@ -154,6 +154,7 @@ class Upstream:
     TfL knows nothing unless a scenario says so."""
 
     def __init__(self) -> None:
+        self.names = {"FNH": "Fernhill", "ASH": "Ash"}
         self.trains: dict[str, list[dict[str, Any]]] = {"FNH": FERNHILL_TRAINS}
         self.incidents: dict[str, list[dict[str, Any]]] = {}
         self.disruptions: Reply = self._asked_stations
@@ -176,7 +177,7 @@ class Upstream:
         )
 
     def _board(self, crs: str) -> httpx.Response:
-        name = {"FNH": "Fernhill", "ASH": "Ash"}[crs]
+        name = self.names[crs]
         return httpx.Response(
             200,
             json={
@@ -1007,26 +1008,37 @@ def tfl_with_delays_at_fernhill(request: httpx.Request) -> httpx.Response:
     return httpx.Response(404)
 
 
-def test_a_station_both_cover_has_tfls_status_and_the_earliest_disruption() -> None:
+@pytest.mark.parametrize(
+    ("period", "listed"),
+    [
+        pytest.param(
+            UNDER_WAY_SINCE_SATURDAY,
+            "Buses replace trains at Fernhill",
+            id="National Rail's first",
+        ),
+        pytest.param({}, "Minor delays.", id="TfL's first"),
+    ],
+)
+def test_a_station_both_cover_has_tfls_status_and_the_earliest_disruption(
+    period: dict[str, str], listed: str
+) -> None:
     # Given Fernhill, served by London Overground too, with TfL's delays since this
-    # morning and National Rail's planned work since Saturday
+    # morning, and National Rail's planned work since Saturday or next Sunday
     upstream = Upstream()
     upstream.trains["FNH"] = [
         *FERNHILL_TRAINS,
         train("Kingsport", "Ashby", operator="LO"),
     ]
     upstream.tfl = tfl_with_delays_at_fernhill
-    upstream.planned = [
-        planned_work("Buses replace trains at Fernhill", **UNDER_WAY_SINCE_SATURDAY)
-    ]
+    upstream.planned = [planned_work("Buses replace trains at Fernhill", **period)]
 
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream)
 
-    # Then the title has TfL's status, and the planned work is listed
+    # Then the title has TfL's status, and whichever began first is listed
     assert document["rail"][0]["line_status"] == "Minor delays"
     (disruption,) = document["disruptions"]
-    assert disruption["summary"] == "Buses replace trains at Fernhill"
+    assert disruption["summary"] == listed
 
 
 @pytest.mark.parametrize(
@@ -1115,7 +1127,9 @@ def test_planned_work_is_matched_as_soon_as_a_new_train_is_seen() -> None:
     assert len(upstream.knowledgebase_requests) == 1
 
 
-def test_a_train_with_an_unnamed_stop_is_not_learned_from() -> None:
+def test_a_train_with_an_unnamed_stop_is_not_learned_from(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     # Given a train at Fernhill with a stop the board does not name, among others
     upstream = Upstream()
     unnamed = train("Harbour Town", "Thornwick", "Ashby")
@@ -1129,5 +1143,48 @@ def test_a_train_with_an_unnamed_stop_is_not_learned_from() -> None:
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream)
 
-    # Then the other trains still place the work at Fernhill
+    # Then the other trains still place the work at Fernhill, and the log counts it
     assert len(document["disruptions"]) == 1
+    assert "FNH: trains not learned from: 1" in caplog.text
+
+
+def test_planned_work_with_no_end_that_is_yet_to_start_is_listed_for_its_first_day() -> (
+    None
+):
+    # Given planned work at Fernhill from midnight next Sunday, until further notice
+    upstream = Upstream()
+    upstream.planned = [planned_work("Buses replace trains at Fernhill", end=None)]
+
+    # When Terminus GETs /dashboard.json
+    (disruption,) = dashboard(upstream)["disruptions"]
+
+    # Then it is listed for that Sunday, not for the Saturday before
+    assert (disruption["from"], disruption["to"]) == ("2026-12-20", "2026-12-20")
+
+
+@pytest.mark.parametrize(
+    ("name", "place", "is_shown"),
+    [
+        pytest.param("Ash (Intl)", "Ash International", True, id="spelt out"),
+        pytest.param("Ash (Main)", "Ash Main", True, id="without the brackets"),
+        pytest.param("Ash (Kent)", "Ash (Kent)", True, id="as the board has it"),
+        pytest.param("Ash (Kent)", "Ash", True, id="without the county"),
+        pytest.param("Ash (Kent)", "Ash (Surrey)", False, id="another county's"),
+        pytest.param("Ash (Kent)", "Ash Vale", False, id="a longer name"),
+    ],
+)
+def test_a_station_is_found_by_its_name_with_or_without_what_the_board_brackets(
+    name: str, place: str, is_shown: bool
+) -> None:
+    # Given a station whose name on its board ends in brackets, and planned work
+    # that names it another way, or names another station
+    upstream = Upstream()
+    upstream.names["ASH"] = name
+    upstream.trains["ASH"] = [train("Kingsport", "Moorside")]
+    upstream.planned = [planned_work(f"Buses replace trains at {place} on Sunday")]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, boards=(station("ASH", "Ash"),))
+
+    # Then only work at the station itself is shown
+    assert bool(document["disruptions"]) == is_shown

@@ -167,6 +167,8 @@ def _earliest(
         incident.start.astimezone(now.tzinfo),
         incident.ends(now).astimezone(now.tzinfo),
     )
+    if not incident.end and incident.start > now:  # all that is known is its first day
+        first = last = incident.start.astimezone(now.tzinfo).date()
     return {
         "line": incident.line,
         "from": first.isoformat(),

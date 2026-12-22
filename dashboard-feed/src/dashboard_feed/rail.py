@@ -91,9 +91,10 @@ def _calling_crs(service: dict[str, Any]) -> set[str]:
     return {point["crs"] for point in _calling_points(service)}
 
 
-def _trains(services: list[dict[str, Any]]) -> frozenset[Train]:
-    """The services' trains; one with a missing or malformed name is left out."""
-    trains = set()
+def _trains(crs: str, services: list[dict[str, Any]]) -> frozenset[Train]:
+    """The trains on crs's board, left out, with a warning, any with a missing or
+    malformed name."""
+    trains, faulty = set(), 0
     for service in services:
         try:
             train = Train(
@@ -102,10 +103,15 @@ def _trains(services: list[dict[str, Any]]) -> frozenset[Train]:
                 tuple(point["locationName"] for point in _calling_points(service)),
             )
         except KeyError, TypeError:
+            faulty += 1
             continue
         names = (train.operator, *train.origins, *train.later_stops)
         if all(isinstance(name, str) for name in names):
             trains.add(train)
+        else:
+            faulty += 1
+    if faulty:
+        logger.warning("Rail board %s: trains not learned from: %d", crs, faulty)
     return frozenset(trains)
 
 
@@ -155,7 +161,7 @@ async def fetch_board(
                 directions,
                 name if isinstance(name, str) else None,
                 has_overground,
-                _trains(services),
+                _trains(board.crs, services),
             )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.

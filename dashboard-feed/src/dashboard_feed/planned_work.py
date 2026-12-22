@@ -72,10 +72,21 @@ def plain(markup: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", markup)).split())
 
 
+def _spellings(place: str) -> list[str]:
+    """How a place on a board may be written: "Ash (Intl)" is also "Ash" and "Ash
+    International"."""
+    name, bracket, qualifier = place.partition(" (")
+    if not bracket:
+        return [place]
+    qualifier = qualifier.removesuffix(")").replace("Intl", "International")
+    return [place, f"{name} {qualifier}", name]
+
+
 def _names(text: str, place: str) -> bool:
     """Whether text names place itself, not only a longer name that includes it."""
+    written = "|".join(map(re.escape, _spellings(place)))
     # Not followed by more of a name: "Ash Vale", "Ash (Kent)".
-    whole = rf"(?<![\w-]){re.escape(place)}(?![\w-])(?! [(&A-Z])"
+    whole = rf"(?<![\w-])(?:{written})(?![\w-])(?! [(&A-Z])"
     for found in re.finditer(whole, text):
         before = _WORD_BEFORE.search(text, 0, found.start())
         if not before or before[1] in _NOT_OF_A_NAME:
