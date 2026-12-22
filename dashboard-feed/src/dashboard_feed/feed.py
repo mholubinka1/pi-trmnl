@@ -372,7 +372,8 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             card_status(self._statuses, station, now) if station else (None, None)
         )
         status, here, further = self._national_rail.card_status(crs, now)
-        # Whatever is at the station comes before anything further along.
+        # Whatever is at the station comes before anything further along. TfL's is
+        # listed if it starts no later than National Rail's.
         earliest = min(
             filter(None, (tfl_disruption, here)),
             key=lambda d: d["from"],

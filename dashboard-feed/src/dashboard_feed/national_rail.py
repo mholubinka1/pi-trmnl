@@ -318,8 +318,9 @@ class NationalRail:
     def card_status(
         self, crs: str, now: datetime.datetime
     ) -> tuple[str | None, dict[str, str] | None, dict[str, str] | None]:
-        """A station's state at now: what its card says of the line, its earliest
-        incident at the station, and its earliest further along."""
+        """A station's state at now: what its card says of the line, the incident to
+        list at the station, and its earliest further along. An unplanned one is
+        listed before planned work, which may have been under way for months."""
         live = self._live.latest.get(crs, [])
         planned = self._planned_for(crs, planned_work.Reach.AT_STATION, now)
         further = self._planned_for(crs, planned_work.Reach.FURTHER_ALONG, now)
@@ -328,4 +329,4 @@ class NationalRail:
             status = "Disruption"
         elif any(work.start <= now for work in planned):
             status = "Engineering works"
-        return status, _earliest(live + planned, now), _earliest(further, now)
+        return status, _earliest(live or planned, now), _earliest(further, now)

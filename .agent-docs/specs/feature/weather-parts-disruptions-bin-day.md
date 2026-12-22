@@ -157,8 +157,9 @@ Delivered as five slices, one PR each, cheapest first.
 - **Line.** `line` is the incident's routes-affected text, cleaned of HTML.
 - **Line status.** An unplanned incident gives "Disruption", and planned work at the station under way now gives
   "Engineering works". Planned work further along does not change the title.
-- **Disruptions.** The card's entry is its earliest incident at the station, from either source or TfL. Work further
-  along is shown only when there is none at the station.
+- **Disruptions.** National Rail's entry for a card is its earliest unplanned incident at the station, or failing that
+  its earliest planned work there, so that work lasting months does not hide what is wrong today. The card shows that
+  or TfL's disruption, whichever starts first. Work further along is shown only when there is nothing at the station.
 - **London Overground.** Incidents that affect only London Overground are skipped, because TfL covers them.
 - **When the calls run.** Both use the same 15-minute TTL as slice 3, and one failing does not affect the other.
 

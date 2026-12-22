@@ -154,6 +154,7 @@ Planned work further along
 
 - [x] Given planned work between two later stops of one Fernhill train, however far away, when nothing affects Fernhill itself, then the Disruptions section shows it and the title does not change.
 - [x] Given earlier work further along and later work at Fernhill, when the dashboard is requested, then the work at Fernhill is shown.
+- [x] Given an unplanned incident at Fernhill and planned work there that began earlier, when the dashboard is requested, then the unplanned incident is shown.
 
 Failures
 

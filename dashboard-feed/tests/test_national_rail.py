@@ -886,7 +886,9 @@ UNDER_WAY_SINCE_SATURDAY = {
 }
 
 
-def test_the_earliest_of_unplanned_and_planned_at_the_station_is_listed() -> None:
+def test_an_unplanned_incident_is_listed_before_planned_work_that_began_earlier() -> (
+    None
+):
     # Given an unplanned incident at Fernhill since today, and planned work there
     # since Saturday
     upstream = Upstream()
@@ -896,9 +898,26 @@ def test_the_earliest_of_unplanned_and_planned_at_the_station_is_listed() -> Non
     ]
 
     # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then the incident is listed, as the one the title is about
+    assert document["rail"][0]["line_status"] == "Disruption"
+    (disruption,) = document["disruptions"]
+    assert disruption["summary"] == "Reduced Heron line service today"
+
+
+def test_the_earliest_planned_work_at_the_station_is_listed() -> None:
+    # Given planned work at Fernhill next Sunday, and since Saturday
+    upstream = Upstream()
+    upstream.planned = [
+        planned_work("Amended trains at Fernhill"),
+        planned_work("Buses replace trains at Fernhill", **UNDER_WAY_SINCE_SATURDAY),
+    ]
+
+    # When Terminus GETs /dashboard.json
     (disruption,) = dashboard(upstream)["disruptions"]
 
-    # Then the planned work is listed
+    # Then the work since Saturday is listed
     assert disruption["summary"] == "Buses replace trains at Fernhill"
 
 
