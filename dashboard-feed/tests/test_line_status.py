@@ -406,6 +406,30 @@ def test_a_disruption_lists_its_next_run_of_consecutive_days(
     assert (entry["from"], entry["to"]) == days
 
 
+def test_a_disruption_is_gone_once_it_is_over() -> None:
+    # Given a disruption until 08:05 and again on Thursday, shown at 08:00
+    delays = disruption(
+        periods=(
+            ("2026-12-14T07:00:00Z", "2026-12-14T08:05:00Z"),
+            ("2026-12-17T07:00:00Z", "2026-12-17T12:00:00Z"),
+        )
+    )
+    upstream = Upstream(line("tram", "Tram", delays))
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        assert get()["trams"][0]["line_status"] == "Minor delays"
+
+        # When Terminus GETs /dashboard.json at 08:10, before TfL is asked again
+        clock.advance(10 * 60)
+        document = get()
+
+    # Then the tram stop has no status, and only Thursday is listed
+    assert len(upstream.line_status_requests) == 1
+    assert document["trams"][0]["line_status"] is None
+    (entry,) = document["disruptions"]
+    assert (entry["from"], entry["to"]) == ("2026-12-17", "2026-12-17")
+
+
 def test_the_most_severe_disruption_under_way_is_the_status() -> None:
     # Given a reduced service since yesterday and severe delays since this morning
     reduced = disruption(
