@@ -162,7 +162,7 @@ def _earliest(
     feeds' order does not settle a tie, as it can change between calls."""
     if not incidents:
         return None
-    incident = min(incidents, key=lambda i: (i.start, i.summary, i.line))
+    incident = min(incidents, key=lambda i: (i.start, i.summary, i.line, i.ends(now)))
     first, last = service_days(
         incident.start.astimezone(now.tzinfo),
         incident.ends(now).astimezone(now.tzinfo),

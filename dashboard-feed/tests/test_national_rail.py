@@ -902,13 +902,20 @@ def test_the_earliest_of_unplanned_and_planned_at_the_station_is_listed() -> Non
     assert disruption["summary"] == "Buses replace trains at Fernhill"
 
 
-def test_the_listed_one_of_two_that_start_together_does_not_hang_on_their_order() -> (
-    None
-):
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param({"summary": "Amended trains at Fernhill"}, id="other summary"),
+        pytest.param({"end": "2026-12-27T23:59:00.000+00:00"}, id="other end"),
+    ],
+)
+def test_the_listed_one_of_two_that_start_together_does_not_hang_on_their_order(
+    other: dict[str, str],
+) -> None:
     # Given two pieces of planned work at Fernhill that start together
     works = [
-        planned_work("Buses replace trains at Fernhill"),
-        planned_work("Amended trains at Fernhill"),
+        planned_work(**{"summary": "Buses replace trains at Fernhill", **changes})
+        for changes in ({}, other)
     ]
     listed = []
     for order in (works, works[::-1]):
@@ -916,8 +923,7 @@ def test_the_listed_one_of_two_that_start_together_does_not_hang_on_their_order(
         upstream.planned = order
 
         # When Terminus GETs /dashboard.json with them in either order
-        (disruption,) = dashboard(upstream)["disruptions"]
-        listed.append(disruption["summary"])
+        listed.append(dashboard(upstream)["disruptions"])
 
     # Then the same one is listed
     assert listed[0] == listed[1]
@@ -1002,3 +1008,107 @@ def test_a_station_both_cover_has_tfls_status_and_the_earliest_disruption() -> N
     assert document["rail"][0]["line_status"] == "Minor delays"
     (disruption,) = document["disruptions"]
     assert disruption["summary"] == "Buses replace trains at Fernhill"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param({"status": "Resolved"}, id="no longer active"),
+        pytest.param({"isPlanned": True}, id="planned, so the Knowledgebase's"),
+        pytest.param({"summary": 7}, id="its summary not text"),
+    ],
+)
+def test_only_an_active_unplanned_incident_is_taken_from_the_disruptions_api(
+    changes: dict[str, Any],
+) -> None:
+    # Given an incident listed for Fernhill that is not one to show
+    upstream = Upstream()
+    upstream.incidents["FNH"] = [live_incident(**changes)]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then nothing is said of it
+    assert document["rail"][0]["line_status"] is None
+    assert document["disruptions"] == []
+
+
+@pytest.mark.parametrize("feed", ["disruptions", "knowledgebase"])
+def test_what_a_feed_last_said_is_dropped_once_it_fails(feed: str) -> None:
+    # Given a feed whose incident at Fernhill is shown
+    upstream = Upstream()
+    if feed == "disruptions":
+        upstream.incidents["FNH"] = [live_incident()]
+    else:
+        upstream.planned = [planned_work("Buses replace trains at Fernhill", **TODAY)]
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        assert get()["disruptions"]
+
+        # When its next call, 15 minutes later, fails
+        setattr(upstream, feed, fails)
+        clock.advance(15 * 60)
+        document = get()
+
+    # Then the incident, which may be over, is no longer shown
+    assert document["rail"][0]["line_status"] is None
+    assert document["disruptions"] == []
+
+
+def test_planned_work_with_no_end_lasts_until_it_is_withdrawn() -> None:
+    # Given planned work at Fernhill since Saturday, until further notice
+    upstream = Upstream()
+    upstream.planned = [
+        planned_work(
+            "Buses replace trains at Fernhill until further notice",
+            start="2026-12-12T00:00:00.000+00:00",
+            end=None,
+        )
+    ]
+
+    # When Terminus GETs /dashboard.json on Monday
+    document = dashboard(upstream)
+
+    # Then it is still under way
+    assert document["rail"][0]["line_status"] == "Engineering works"
+    (disruption,) = document["disruptions"]
+    assert (disruption["from"], disruption["to"]) == ("2026-12-12", "2026-12-14")
+
+
+def test_planned_work_is_matched_as_soon_as_a_new_train_is_seen() -> None:
+    # Given planned work across Fernhill, seen so far with trains one way only
+    upstream = Upstream()
+    upstream.trains["FNH"] = FERNHILL_TRAINS[:1]
+    upstream.planned = [
+        planned_work("Buses replace trains between Ashby and Larkfield")
+    ]
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock) as get:
+        assert get()["disruptions"] == []
+
+        # When a train the other way is on the board a minute later
+        upstream.trains["FNH"] = FERNHILL_TRAINS
+        clock.advance(60)
+        document = get()
+
+    # Then the work is shown, with no new call to the Knowledgebase
+    assert len(document["disruptions"]) == 1
+    assert len(upstream.knowledgebase_requests) == 1
+
+
+def test_a_train_with_an_unnamed_stop_is_not_learned_from() -> None:
+    # Given a train at Fernhill with a stop the board does not name, among others
+    upstream = Upstream()
+    unnamed = train("Harbour Town", "Thornwick", "Ashby")
+    (portion,) = unnamed["subsequentCallingPoints"]
+    portion["callingPoint"][0]["locationName"] = None
+    upstream.trains["FNH"] = [unnamed, *FERNHILL_TRAINS]
+    upstream.planned = [
+        planned_work("Buses replace trains between Ashby and Larkfield")
+    ]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then the other trains still place the work at Fernhill
+    assert len(document["disruptions"]) == 1
