@@ -122,7 +122,8 @@ Delivered as five slices, one PR each, cheapest first.
     from, to, summary}`.
     - `station` is the card's station or stop name.
     - `line` is the TfL line name, or the route text for National Rail.
-    - `from` and `to` are local dates.
+    - `from` and `to` are local service days: a period ending by 04:30 ends on the day before, since TfL
+      closes a day's service at 01:29 or 04:30 the next morning.
     - `summary` is the TfL reason trimmed of its leading "LINE NAME:" prefix.
   - The entry is the earliest disruption that applies.
 - **Template.**

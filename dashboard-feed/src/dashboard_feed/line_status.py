@@ -1,5 +1,6 @@
 """Line status from the TfL Unified API."""
 
+import asyncio
 import datetime
 import logging
 import re
@@ -20,6 +21,8 @@ SEARCH_URL = stoppoints.TFL_API + "/StopPoint/Search"
 TRAM_LINE = "tram"
 OVERGROUND = "overground"  # TfL's mode name
 LOOK_AHEAD = datetime.timedelta(days=14)
+# For one station lookup, or the status call: departures wait for both in turn.
+DEADLINE_SECONDS = 5
 # TfL's statusSeverity numbers are not in order of severity. Worst first: Closed, Not
 # Running, Suspended, Planned Closure, Part Suspended, Part Closed, Part Closure,
 # Severe Delays, Bus Service, Reduced Service, Minor Delays.
@@ -28,8 +31,7 @@ WORST_FIRST = (1, 16, 2, 4, 3, 11, 5, 6, 8, 7, 9)
 GOOD_SERVICE = 10
 NO_ISSUES = 18
 CLOSED_FOR_THE_NIGHT = 20  # "Service Closed"
-LAST_TRAMS = datetime.time(1, 30)  # a service day's trams run until this time
-FIRST_TRAMS = datetime.time(4, 30)  # and the next one's run from this time
+FIRST_TRAMS = datetime.time(4, 30)  # a period ending by then is the day before's
 DAY = datetime.timedelta(days=1)
 
 Period = tuple[datetime.datetime, datetime.datetime]
@@ -51,10 +53,10 @@ def _summary(reason: str, line: str) -> str:
 def _service_days(
     start: datetime.datetime, end: datetime.datetime
 ) -> tuple[datetime.date, datetime.date]:
-    """The first and last days whose service a local period affects."""
-    first = start.date() - DAY if start.time() < LAST_TRAMS else start.date()
+    """The first and last days whose service a local period affects: a period
+    that ends by FIRST_TRAMS belongs to the day before."""
     last = end.date() - DAY if end.time() <= FIRST_TRAMS else end.date()
-    return first, max(first, last)
+    return min(start.date(), last), last
 
 
 def _next_run(
@@ -101,33 +103,35 @@ async def find_station(
 ) -> Station | None:
     """The station TfL calls by name, or None on any failure."""
     try:
-        found = await get_json(
-            client, SEARCH_URL, app_key, {"query": name, "modes": OVERGROUND}
-        )
-        match = next(
-            (
-                m["id"]
-                for m in found["matches"]
-                if _comparable(m["name"]) == _comparable(name)
-            ),
-            None,
-        )
-        if match is None:
-            raise LookupError("no station of that name")
-        url = stoppoints.STOPPOINT_URL.format(naptan_id=quote(match, safe=""))
-        nodes = list(_tree(await get_json(client, url, app_key)))
-        lines = frozenset(
-            line
-            for node in nodes
-            for group in node.get("lineModeGroups") or []
-            if group["modeName"] == OVERGROUND
-            for line in group["lineIdentifier"]
-        )
-        if not lines:
-            raise LookupError("no London Overground lines")
-        return Station(
-            frozenset(node["naptanId"] for node in nodes if "naptanId" in node), lines
-        )
+        async with asyncio.timeout(DEADLINE_SECONDS):
+            found = await get_json(
+                client, SEARCH_URL, app_key, {"query": name, "modes": OVERGROUND}
+            )
+            match = next(
+                (
+                    m["id"]
+                    for m in found["matches"]
+                    if _comparable(m["name"]) == _comparable(name)
+                ),
+                None,
+            )
+            if match is None:
+                raise LookupError("no station of that name")
+            url = stoppoints.STOPPOINT_URL.format(naptan_id=quote(match, safe=""))
+            nodes = list(_tree(await get_json(client, url, app_key)))
+            lines = frozenset(
+                line
+                for node in nodes
+                for group in node.get("lineModeGroups") or []
+                if group["modeName"] == OVERGROUND
+                for line in group["lineIdentifier"]
+            )
+            if not lines:
+                raise LookupError("no London Overground lines")
+            return Station(
+                frozenset(node["naptanId"] for node in nodes if "naptanId" in node),
+                lines,
+            )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a failed lookup leaves the card without a status, to retry.
         logger.warning("Station %s lookup failed: %s", name, failure_reason(error))
@@ -182,15 +186,16 @@ async def fetch_statuses(
     if not line_ids:
         return []
     try:
-        ids = ",".join(quote(line_id, safe="") for line_id in sorted(line_ids))
-        url = STATUS_URL.format(ids=ids, start=today, end=today + LOOK_AHEAD)
-        return [
-            Status.parse(line["id"], line["name"], raw)
-            for line in await get_json(client, url, app_key)
-            for raw in line["lineStatuses"]
-            if raw["statusSeverity"]
-            not in (GOOD_SERVICE, NO_ISSUES, CLOSED_FOR_THE_NIGHT)
-        ]
+        async with asyncio.timeout(DEADLINE_SECONDS):
+            ids = ",".join(quote(line_id, safe="") for line_id in sorted(line_ids))
+            url = STATUS_URL.format(ids=ids, start=today, end=today + LOOK_AHEAD)
+            return [
+                Status.parse(line["id"], line["name"], raw)
+                for line in await get_json(client, url, app_key)
+                for raw in line["lineStatuses"]
+                if raw["statusSeverity"]
+                not in (GOOD_SERVICE, NO_ISSUES, CLOSED_FOR_THE_NIGHT)
+            ]
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: a failed status call leaves the departures as they are.
         logger.warning("Line status unavailable: %s", failure_reason(error))
@@ -215,7 +220,7 @@ def card_status(
             for start, end in status.periods
             if end >= now
         ),
-        key=lambda found: (found[0], found[2].severity),
+        key=lambda found: (found[0], found[2].severity, found[2].summary),
     )
     if not ahead:
         return None, None

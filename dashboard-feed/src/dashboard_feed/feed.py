@@ -40,7 +40,6 @@ logger = logging.getLogger(__name__)
 CACHE_TTL = datetime.timedelta(seconds=60)
 WEATHER_TTL = datetime.timedelta(minutes=10)
 LINE_STATUS_TTL = datetime.timedelta(minutes=15)
-LINE_STATUS_DEADLINE_SECONDS = 10
 SETTLE_SECONDS = 5  # how long /fonts/settle holds a request; see Feed.get
 
 
@@ -241,29 +240,21 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if started and _within(started, now, LINE_STATUS_TTL):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
-        try:
-            async with asyncio.timeout(LINE_STATUS_DEADLINE_SECONDS):
-                await self._learn_stations(app_key, latest)
-                stations = [station for station in self._stations if station] + [
-                    Station.tram_stop(stop.naptan_id)
-                    for stop in self._settings.bus_stops
-                    if stop.is_tram
-                ]
-                lines = {line for station in stations for line in station.lines}
-                # A failed board may yet show an Overground station: no call, so
-                # ask again.
-                if lines or None not in latest.boards:
-                    self._line_status_started = now
-                self._statuses = await fetch_statuses(
-                    self._client, app_key, lines, now.date()
-                )
-        except TimeoutError:
-            logger.warning("Line status unavailable: TimeoutError")
-            self._statuses = []
+        looked_up = await self._learn_stations(app_key, latest)
+        stations = [station for station in self._stations if station] + [
+            Station.tram_stop(stop.naptan_id)
+            for stop in self._settings.bus_stops
+            if stop.is_tram
+        ]
+        lines = {line for station in stations for line in station.lines}
+        # The TTL runs from a TfL call. With none made, a failed board may yet show
+        # an Overground station, so ask again.
+        if looked_up or lines:
             self._line_status_started = now
+        self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
 
-    async def _learn_stations(self, app_key: str, latest: _Round) -> None:
-        """Look up each London Overground station not yet known."""
+    async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
+        """Look up each London Overground station not yet known; whether any was."""
         unknown = {
             index: board.location_name
             for index, board in enumerate(latest.boards)
@@ -277,6 +268,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         )
         for index, station in zip(unknown, found):
             self._stations[index] = station
+        return bool(unknown)
 
     async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:
         if self._latest is None or not self._latest.fresh_at(now):

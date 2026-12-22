@@ -12,7 +12,7 @@ import httpx
 import jsonschema
 import pytest
 
-from dashboard_feed import feed as feed_module
+from dashboard_feed import line_status
 from dashboard_feed.config import Settings
 from dashboard_feed.feed import Feed
 
@@ -346,6 +346,13 @@ def test_the_disruptions_section_has_a_cards_earliest_planned_disruption() -> No
             ("2026-06-20", "2026-06-20"),
             id="in summer time",
         ),
+        pytest.param(
+            EIGHT_AM,
+            "2026-12-26T00:00:00Z",
+            "2026-12-26T23:59:00Z",
+            ("2026-12-26", "2026-12-26"),
+            id="from midnight to midnight",
+        ),
     ],
 )
 def test_a_disruptions_days_are_the_days_service_runs_not_calendar_days(
@@ -439,14 +446,23 @@ def test_the_most_severe_disruption_under_way_is_the_status() -> None:
 def test_statuses_are_ranked_by_how_bad_they_are_not_by_tfls_number(
     worse: tuple[str, int], milder: tuple[str, int], status: str
 ) -> None:
-    # Given two disruptions under way, the milder one listed first
-    upstream = Upstream(line("tram", "Tram", disruption(*milder), disruption(*worse)))
+    # Given two disruptions under way, the milder one listed first and first by
+    # its reason too
+    upstream = Upstream(
+        line(
+            "tram",
+            "Tram",
+            disruption(*milder, reason="Delays towards Ashby."),
+            disruption(*worse, reason="No service towards Westerton."),
+        )
+    )
 
     # When Terminus GETs /dashboard.json
-    (tram,) = dashboard(upstream)["trams"]
+    document = dashboard(upstream)
 
-    # Then the tram stop's status is the worse one
-    assert tram["line_status"] == status
+    # Then the tram stop's status is the worse one, which is also the one listed
+    assert document["trams"][0]["line_status"] == status
+    assert document["disruptions"][0]["summary"] == "No service towards Westerton."
 
 
 @pytest.mark.parametrize(
@@ -548,6 +564,11 @@ def fails(_: httpx.Request) -> httpx.Response:
 
 
 FERNHILL_AND_TRAM = {**TRAM_ONLY, "boards": FERNHILL_ONLY["boards"]}
+
+
+async def never(_: httpx.Request) -> httpx.Response:
+    await asyncio.sleep(3600)
+    raise AssertionError("unreachable")
 
 
 @pytest.mark.parametrize(
@@ -685,11 +706,7 @@ def test_a_line_status_call_that_never_finishes_does_not_hold_up_the_departures(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Given a line status reply that never completes, and a short deadline
-    monkeypatch.setattr(feed_module, "LINE_STATUS_DEADLINE_SECONDS", 0.1)
-
-    async def never(_: httpx.Request) -> httpx.Response:
-        await asyncio.sleep(3600)
-        raise AssertionError("unreachable")
+    monkeypatch.setattr(line_status, "DEADLINE_SECONDS", 0.1)
 
     upstream = Upstream()
     upstream.line_status = never  # type: ignore[assignment]
@@ -701,3 +718,75 @@ def test_a_line_status_call_that_never_finishes_does_not_hold_up_the_departures(
     # Then it is answered soon, with the departures and no status
     assert time.monotonic() - started < 5
     assert (tram["status"], tram["line_status"]) == ("available", None)
+
+
+def test_a_station_search_that_never_finishes_leaves_the_trams_status_showing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Given both lines disrupted, a station search that never completes, and a short
+    # deadline
+    monkeypatch.setattr(line_status, "DEADLINE_SECONDS", 0.1)
+    whole_line = disruption()
+    upstream = Upstream(
+        line("heron", "Heron", whole_line), line("tram", "Tram", whole_line)
+    )
+    upstream.search = never  # type: ignore[assignment]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, cards=FERNHILL_AND_TRAM)
+
+    # Then the tram stop has its status, and the station none
+    assert document["trams"][0]["line_status"] == "Minor delays"
+    assert document["rail"][0]["line_status"] is None
+
+
+def test_a_station_search_beside_a_failed_board_is_made_at_most_every_15_minutes() -> (
+    None
+):
+    # Given two stations and no tram: one board fails, and the other shows London
+    # Overground but its station search fails
+    (fernhill,) = FERNHILL_ONLY["boards"]
+    ashby = {**fernhill, "name": "Ashby", "crs": "ASB"}
+    upstream = Upstream()
+    upstream.board = lambda request: (
+        fails(request)
+        if request.url.path.endswith("/ASB")
+        else answers(board())(request)
+    )
+    upstream.search = fails
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(
+        upstream, clock, {**FERNHILL_ONLY, "boards": [fernhill, ashby]}
+    ) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json again a minute later
+        clock.advance(60)
+        get()
+
+    # Then the station was searched for once
+    assert len(upstream.search_requests) == 1
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        pytest.param(1, id="as TfL listed them"),
+        pytest.param(-1, id="the other way round"),
+    ],
+)
+def test_the_listed_one_of_two_equal_disruptions_does_not_hang_on_tfls_order(
+    order: int,
+) -> None:
+    # Given two disruptions starting together and as bad as each other
+    both = [
+        disruption(reason="Delays towards Ashby."),
+        disruption(reason="Delays towards Westerton."),
+    ]
+    upstream = Upstream(line("tram", "Tram", *both[::order]))
+
+    # When Terminus GETs /dashboard.json
+    (entry,) = dashboard(upstream)["disruptions"]
+
+    # Then the same one is listed
+    assert entry["summary"] == "Delays towards Ashby."
