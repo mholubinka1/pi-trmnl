@@ -29,7 +29,7 @@ class BoardAnswer:
 
     directions: list[dict[str, Any]]  # in the schema's shape
     location_name: str | None  # the station's name, as the board gives it
-    has_overground: bool  # whether London Overground runs any of its services
+    has_overground: bool  # whether London Overground runs any departure on the card
 
 
 def _status(service: dict[str, Any]) -> tuple[str, str | None]:
@@ -85,15 +85,20 @@ def _empty_directions(board: Board) -> list[dict[str, Any]]:
     ]
 
 
-def _split(board: Board, services: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _split(
+    board: Board, services: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], bool]:
+    """The departures by direction, and whether London Overground runs any of them."""
+    has_overground = False
     directions = _empty_directions(board)
     for service in services:
         calls = _calling_crs(service)
         for direction, out in zip(board.directions, directions):
             if calls & set(direction.destinations):
                 out["departures"].append(_departure(service))
+                has_overground |= service.get("operatorCode") == "LO"
                 break
-    return directions
+    return directions, has_overground
 
 
 async def fetch_board(
@@ -115,10 +120,9 @@ async def fetch_board(
             elif not isinstance(services, list):
                 raise ValueError("trainServices is not a list")
             name = answer.get("locationName")
+            directions, has_overground = _split(board, services)
             return BoardAnswer(
-                _split(board, services),
-                name if isinstance(name, str) else None,
-                any(service.get("operatorCode") == "LO" for service in services),
+                directions, name if isinstance(name, str) else None, has_overground
             )
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one board hits must not 500 the whole document.

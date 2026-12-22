@@ -151,7 +151,7 @@ class Status:
 
     line_id: str
     line: str  # its name
-    severity: int  # rank in WORST_FIRST, any other code last; lower is worse
+    rank: int  # its place in WORST_FIRST, any other code last; lower is worse
     description: str  # in sentence case
     summary: str
     stops: frozenset[str]  # empty when the whole line is affected
@@ -229,12 +229,12 @@ def card_status(
             if end >= now
         ),
         # The rest only settles ties, so that TfL's order does not.
-        key=lambda f: (f[0], f[2].severity, f[2].summary, f[2].line_id),
+        key=lambda f: (f[0], f[2].rank, f[2].summary, f[2].line_id, f[1]),
     )
     if not ahead:
         return None, None
     under_way = [status for start, _, status in ahead if start <= now]
-    worst = min(under_way, key=lambda s: s.severity, default=None)
+    worst = min(under_way, key=lambda s: s.rank, default=None)
     status = ahead[0][2]
     first, last = _next_run(
         [(start, end) for start, end, found in ahead if found is status], now.tzinfo

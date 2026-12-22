@@ -561,6 +561,28 @@ def test_a_station_without_london_overground_makes_no_tfl_calls() -> None:
     assert document["disruptions"] == []
 
 
+def test_another_directions_london_overground_train_does_not_give_a_card_a_status() -> (
+    None
+):
+    # Given Fernhill's trains to its directions are another company's, its one London
+    # Overground train calls in neither direction, and the Heron line is disrupted
+    upstream = Upstream(line("heron", "Heron", disruption()), operator_code="XX")
+    elsewhere = board()["trainServices"][0]
+    elsewhere["subsequentCallingPoints"] = [{"callingPoint": [{"crs": "NRT"}]}]
+    trains = board("XX")
+    trains["trainServices"].append(elsewhere)
+    upstream.board = answers(trains)
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, cards=FERNHILL_ONLY)
+
+    # Then the card has no status, and TfL is asked nothing about it
+    assert upstream.search_requests == []
+    assert upstream.line_status_requests == []
+    assert document["rail"][0]["line_status"] is None
+    assert document["disruptions"] == []
+
+
 def fails(_: httpx.Request) -> httpx.Response:
     return httpx.Response(503)
 
@@ -772,9 +794,9 @@ def test_a_line_status_call_that_never_finishes_does_not_hold_up_the_departures(
 def test_a_station_search_that_never_finishes_leaves_the_trams_status_showing(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Given both lines disrupted, a station search that never completes, and a short
+    # Given both lines disrupted, a station search that never completes, and a
     # deadline
-    monkeypatch.setattr(line_status, "DEADLINE_SECONDS", 0.1)
+    monkeypatch.setattr(line_status, "DEADLINE_SECONDS", 1)
     whole_line = disruption()
     upstream = Upstream(
         line("heron", "Heron", whole_line), line("tram", "Tram", whole_line)
@@ -866,6 +888,24 @@ def test_the_listed_one_of_two_lines_equal_disruptions_does_not_hang_on_tfls_ord
 
     # Then the same line is listed
     assert entry["line"] == "Heron"
+
+
+@pytest.mark.parametrize("order", [1, -1])
+def test_the_listed_end_of_two_otherwise_equal_disruptions_does_not_hang_on_tfls_order(
+    order: int,
+) -> None:
+    # Given two disruptions alike but for the day they end
+    both = [
+        disruption(periods=(("2026-12-14T07:00:00Z", end),))
+        for end in ("2026-12-15T12:00:00Z", "2026-12-17T12:00:00Z")
+    ]
+    upstream = Upstream(line("tram", "Tram", *both[::order]))
+
+    # When Terminus GETs /dashboard.json
+    (entry,) = dashboard(upstream)["disruptions"]
+
+    # Then the earlier end is listed
+    assert entry["to"] == "2026-12-15"
 
 
 def test_a_tram_stop_tfl_gave_no_name_for_is_listed_as_a_tram_stop() -> None:

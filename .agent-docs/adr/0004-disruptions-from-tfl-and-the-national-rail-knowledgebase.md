@@ -19,6 +19,6 @@ company: TfL's status for National Rail covers whole train companies only, such 
 Knowledgebase incidents name stations in free text, so a station is matched by name. An incident that spells the
 station differently is missed, and that card shows no disruption rather than a wrong one.
 
-The feed learns that a station is on the London Overground from a departure there run by it, so other stations cost no
-TfL calls. If the feed restarts while no such train is listed, such as during a full closure, that station shows no TfL
-status until one is.
+The feed learns that a station is on the London Overground from a departure on its card run by it, so other stations
+cost no TfL calls. If the feed restarts while no such train is listed, such as during a full closure, that station shows
+no TfL status until one is.
