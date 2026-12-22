@@ -34,6 +34,12 @@ dev = [
 requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
+[tool.uv.audit]
+# Pillow's ImageMath can crash on a crafted image. Every version has the bug, and only
+# tools/screen.py and its tests use Pillow, without ImageMath. The audit fails again
+# once a fixed version is out: update Pillow then, and delete this.
+ignore-until-fixed = ["GHSA-rr9w-vmjp-9cg9"]
+
 [tool.pytest.ini_options]
 addopts = "--cov --cov-report=term-missing"
 testpaths = ["tests"]
