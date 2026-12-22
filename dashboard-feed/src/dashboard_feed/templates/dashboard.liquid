@@ -20,9 +20,9 @@
     display: flex; align-items: center; border-bottom: 3px solid #000; overflow: hidden; }
   #dash .clock { flex: none; font-size: 64px; font-weight: 700; margin-right: 16px; }
   /* Beside the clock, two rows: the date and the weather, then bin day and the air. */
-  #dash .when { flex: 1; min-width: 0; line-height: 1.1; }
-  #dash .when > div { display: flex; align-items: baseline; gap: 16px; }
-  #dash .when > :first-child { gap: 8px; } /* the longest date and weather only just fit side by side */
+  #dash .rows { flex: 1; min-width: 0; line-height: 1.1; }
+  #dash .rows > div { display: flex; align-items: baseline; gap: 16px; }
+  #dash .rows > :first-child { gap: 8px; } /* the longest date and weather only just fit side by side */
   #dash .date { font-size: 28px; }
   #dash .line { display: flex; flex: none; align-items: baseline; gap: 10px; margin-left: auto; font-size: 26px;
     white-space: nowrap; }
@@ -70,7 +70,7 @@
 <div id="dash" class="dash">
   <div class="header">
     <span class="clock">{{ source_1.generated_at | slice: 11, 5 }}</span>
-    <div class="when">
+    <div class="rows">
       <div>
         <span class="date nw">{{ source_1.generated_at | date: "%A %-d %B" }}</span>
         <div class="line">
