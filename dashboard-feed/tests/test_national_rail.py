@@ -392,8 +392,7 @@ NOTHING_SAID = "Amended Example Rail service on Sunday 20 December"
         ),
         pytest.param(
             NOTHING_SAID,
-            "<p>Engineering work is taking place between Ashby and Larkfield, closing"
-            " all lines.</p>",
+            "<p>Engineering work is taking place between Ashby and Larkfield.</p>",
             id="the engineering work's own sentence",
         ),
         pytest.param(
@@ -423,6 +422,72 @@ NOTHING_SAID = "Amended Example Rail service on Sunday 20 December"
             "Amended 22:15 Kingsport to Larkfield service on Sunday 20 December",
             "",
             id="one timed train across the station",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Trains will be diverted between Ashby and Larkfield.</p>",
+            id="every train diverted",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>No trains between Eastfield and Moorside, and between Ashby and"
+            " Larkfield.</p>",
+            id="the second of two stretches",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>No services will run between Ashby and Larkfield.</p>",
+            id="no services",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>The line will be closed between Ashby and Larkfield.</p>",
+            id="a line closed",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Expect a closure of the line between Ashby and Larkfield.</p>",
+            id="the closure of a line",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Late trains between Ashby and Larkfield will not run.</p>",
+            id="trains that will not run",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Trains between Ashby and Larkfield will terminate at Thornwick.</p>",
+            id="trains cut short",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Services between Ashby and Larkfield will not call at Thornwick.</p>",
+            id="services that miss a stop",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>No trains between Larkfield and Ashby.</p>",
+            id="a stretch given the other way round",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<h4>No trains between Ashby and Larkfield</h4>Check before you travel.",
+            id="a heading",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Buses will replace trains between:</p><ul><li><p>Ashby and Larkfield</p></li></ul>",
+            id="a list whose items are paragraphs",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Buses replace the 22:15 Ashby to Larkfield</p>",
+            id="one timed train, named last",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<ul><li>Buses run between:</li></ul><p>No trains between Ashby and Larkfield.</p>",
+            id="trains stopped after a list of buses",
         ),
     ],
 )
@@ -490,6 +555,60 @@ def test_planned_work_is_found_however_the_incident_words_it(
             id="a stretch by way of another branch",
         ),
         pytest.param(
+            NOTHING_SAID,
+            "<ul><li>Tickets are accepted at Fernhill</li></ul>",
+            ("XA",),
+            id="an item about tickets",
+        ),
+        pytest.param(
+            "No trains between Ashby and Moorside via Kingsport",
+            "",
+            ("XA",),
+            id="a stretch with only its way on the station's trains",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Tickets are accepted at Fernhill.</p>",
+            ("XA",),
+            id="tickets alone",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>You can use Sample Trains at Fernhill.</p>",
+            ("XA",),
+            id="other trains to use",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Tickets will be accepted at:</p><ul><li>Fernhill</li></ul>",
+            ("XA",),
+            id="a list of where tickets are accepted",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>No change to these trains:</p><ul><li>between Ashby and Larkfield</li></ul>",
+            ("XA",),
+            id="a list of trains that will run",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Lifts between Ashby and Larkfield will not call at every floor.</p>",
+            ("XA",),
+            id="a change that is not to trains",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Trains between Eastfield and Moorside will be diverted to run between Ashby and Larkfield.</p>",
+            ("XA",),
+            id="where a changed train goes instead",
+        ),
+        pytest.param(
+            "No trains between Thornwick and Ashby via Moorside",
+            "",
+            ("XA",),
+            id="a stretch by a way its trains never go",
+        ),
+        pytest.param(
             "Buses replace trains between Ashby and Larkfield and at Fernhill",
             "",
             ("XB",),
@@ -524,6 +643,7 @@ def test_planned_work_that_does_not_affect_the_stations_trains_is_not_shown(
         pytest.param("at Ash (Sunday only)", True, id="its days after"),
         pytest.param("at Ash (Sun)", True, id="its days cut short"),
         pytest.param("at Ash Sunday 20 December", True, id="its days, no brackets"),
+        pytest.param("at Ash & Elm", False, id="one of two names"),
         pytest.param("via Ash (not calling)", False, id="passed through"),
         pytest.param(
             "via Ash (via Moorside - not calling)", False, id="passed through, by a way"
@@ -609,6 +729,17 @@ TODAY = {
             "<p>Between Ashby and Harbour Town</p><p>Sample Trains to Moorside</p>",
             id="the first of its routes runs through the station",
         ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Between Fernhill and Harbour Town</p>",
+            id="its route alone ends at the station",
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Between Harbour Town and Fernhill</p>",
+            id="its route alone starts at the station",
+        ),
+        pytest.param("No trains at Ashby", "", id="at a later stop, named last"),
         pytest.param(
             NOTHING_SAID,
             "<p>Between Ashby and Harbour Town via Fernhill</p>",
@@ -778,6 +909,10 @@ def test_planned_work_that_is_cleared_or_cancelled_is_not_shown(
 
 
 AT_FERNHILL = planned_work("Buses replace trains at Fernhill")
+BARE = """<PtIncident><Planned>true</Planned>
+  <ValidityPeriod><com:StartTime>2026-12-19T00:00:00Z</com:StartTime></ValidityPeriod>
+  <Affects><Operators><AffectedOperator><OperatorRef/></AffectedOperator></Operators>
+  </Affects></PtIncident>"""
 
 
 @pytest.mark.parametrize(
@@ -787,6 +922,13 @@ AT_FERNHILL = planned_work("Buses replace trains at Fernhill")
         pytest.param(
             knowledgebase(planned_work("Bad", start="soon"), AT_FERNHILL),
             id="another incident with no usable date",
+        ),
+        pytest.param(
+            knowledgebase(BARE, AT_FERNHILL), id="another incident that says nothing"
+        ),
+        pytest.param(
+            knowledgebase(BARE.replace("StartTime", "Other"), AT_FERNHILL),
+            id="another incident with no date",
         ),
     ],
 )
@@ -810,14 +952,14 @@ def test_the_knowledgebases_answer_is_read_as_it_really_comes(answer: bytes) -> 
         pytest.param({"operators": ("LO",)}, False, id="London Overground's alone"),
         pytest.param({"operators": ("LO", "XA")}, True, id="another company's too"),
         pytest.param(
-            {"start": "2026-12-28T07:00:00+00:00", "end": "2026-12-29T00:00:00+00:00"},
+            {"start": "2026-12-28T22:00:00+00:00", "end": "2026-12-29T05:00:00+00:00"},
             True,
-            id="starts within 14 days",
+            id="starts late on the 14th day",
         ),
         pytest.param(
-            {"start": "2026-12-28T09:00:00+00:00", "end": "2026-12-29T00:00:00+00:00"},
+            {"start": "2026-12-29T00:00:00+00:00", "end": "2026-12-29T23:59:00+00:00"},
             False,
-            id="starts after 14 days",
+            id="starts after the 14th day",
         ),
         pytest.param(
             {"start": "2026-12-13T00:00:00+00:00", "end": "2026-12-14T07:00:00+00:00"},
@@ -1385,3 +1527,240 @@ def test_planned_works_separate_routes_are_kept_apart() -> None:
 
     # Then its route text does not run one into the next
     assert disruption["line"] == "Example Rail to Ashby; Sample Trains to Moorside"
+
+
+@pytest.mark.parametrize(
+    "summary",
+    [
+        "No trains between Ashby and Kingsport on Monday, change at Larkfield",
+        "No trains between Ashby and Kingsport: change at Larkfield",
+        "No trains between Ashby and Kingsport via Larkfield",
+        "The 22:15 Ashby to Kingsport, connecting at Larkfield, will not run",
+        "The 22:15 Ashby to Kingsport on Monday connects at Larkfield",
+        "The 22:15 Ashby to Kingsport from the platform for Larkfield",
+        "The 22:15 Ashby to Kingsport: change at Larkfield",
+    ],
+)
+def test_a_place_named_after_a_stretch_does_not_lengthen_it(summary: str) -> None:
+    # Given planned work under way beyond Fernhill, whose summary goes on to name a
+    # stop on the other side
+    upstream = Upstream()
+    upstream.planned = [planned_work(summary, **TODAY)]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then it is further along, and Fernhill's title does not change
+    assert [d["summary"] for d in document["disruptions"]] == [summary]
+    assert document["rail"][0]["line_status"] is None
+
+
+@pytest.mark.parametrize(
+    ("trains", "is_shown"),
+    [
+        pytest.param(
+            [
+                train("Harbour Town", "Thornwick", "Ashby"),
+                train("Moorside", "Larkfield", "Harbour Town"),
+            ],
+            True,
+            id="a through train one way",
+        ),
+        pytest.param(
+            [
+                train("Moorside", "Thornwick", "Ashby"),
+                train("Ashby", "Larkfield", "Harbour Town"),
+            ],
+            True,
+            id="a through train the other way",
+        ),
+        pytest.param(
+            [
+                train("Fernhill", "Thornwick", "Ashby"),
+                train("Fernhill", "Larkfield", "Harbour Town"),
+            ],
+            False,
+            id="no through train",
+        ),
+        pytest.param(
+            [
+                train("Harbour Town", "Thornwick", "Ashby"),
+                train("Ashby", "Thornwick", "Harbour Town"),
+            ],
+            False,
+            id="both leave the same way",
+        ),
+    ],
+)
+def test_work_is_across_the_station_only_if_a_through_train_links_its_ends(
+    trains: list[dict[str, Any]], is_shown: bool
+) -> None:
+    # Given planned work between two stops that Fernhill's trains reach
+    upstream = Upstream()
+    upstream.trains["FNH"] = trains
+    upstream.planned = [
+        planned_work("Buses replace trains between Ashby and Harbour Town")
+    ]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then it is shown only if one train runs from one, through Fernhill, to the other
+    assert bool(document["disruptions"]) == is_shown
+
+
+def test_planned_work_is_further_along_if_any_of_its_stretches_is() -> None:
+    # Given planned work on a stretch beyond Fernhill, and then on one elsewhere
+    upstream = Upstream()
+    upstream.planned = [
+        planned_work(
+            NOTHING_SAID,
+            "<p>No trains between Ashby and Kingsport.</p>"
+            "<p>No trains between Eastfield and Moorside.</p>",
+        )
+    ]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then it is shown
+    assert len(document["disruptions"]) == 1
+
+
+def test_a_station_with_no_trains_seen_yet_has_the_work_that_names_it() -> None:
+    # Given planned work at Fernhill, whose board has listed no train since the start
+    upstream = Upstream()
+    upstream.trains["FNH"] = []
+    upstream.planned = [planned_work("Buses replace trains at Fernhill")]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then it is shown
+    assert len(document["disruptions"]) == 1
+
+
+@pytest.mark.parametrize(
+    ("summary", "is_shown"),
+    [
+        ("Buses replace trains at Ashby on Saturday 1 and Sunday 2 May", False),
+        ("Buses replace trains at Ashby from Monday 10 to Friday 14 May", False),
+        ("Buses replace trains at May", True),
+        ("The 22:15 May to Ashby will not run", True),
+    ],
+)
+def test_a_station_named_like_a_month_is_not_taken_from_a_date(
+    summary: str, is_shown: bool
+) -> None:
+    # Given a station called May, and planned work with a date in May or at May
+    upstream = Upstream()
+    upstream.names["ASH"] = "May"
+    upstream.trains["ASH"] = [train("Kingsport", "Moorside")]
+    upstream.planned = [planned_work(summary)]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, boards=(station("ASH", "May"),))
+
+    # Then only work at the station is shown
+    assert bool(document["disruptions"]) == is_shown
+
+
+def test_planned_work_yet_to_start_is_listed_until_its_last_day() -> None:
+    # Given planned work at Fernhill over three days next week
+    upstream = Upstream()
+    upstream.planned = [
+        planned_work("Buses at Fernhill", end="2026-12-22T23:59:00.000+00:00")
+    ]
+
+    # When Terminus GETs /dashboard.json
+    (disruption,) = dashboard(upstream)["disruptions"]
+
+    # Then it has its first and last days
+    assert (disruption["from"], disruption["to"]) == ("2026-12-20", "2026-12-22")
+
+
+def test_a_failed_board_leaves_the_other_stations_national_rail_news() -> None:
+    # Given two stations with an unplanned incident each, one of whose boards fails
+    upstream = Upstream()
+    upstream.incidents = {"FNH": [live_incident()], "ASH": [live_incident()]}
+    answer = upstream.handle
+    upstream.handle = lambda request: (  # type: ignore[method-assign]
+        fails(request) if request.url.path.endswith("/FNH") else answer(request)
+    )
+    boards = (FERNHILL, station("ASH", "Ash"))
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, boards=boards)
+
+    # Then both have it
+    assert [card["status"] for card in document["rail"]] == ["unavailable", "available"]
+    assert [card["line_status"] for card in document["rail"]] == ["Disruption"] * 2
+
+
+def test_with_no_rail_cards_neither_feed_is_called() -> None:
+    # Given both keys, and no station
+    upstream = Upstream()
+
+    # When Terminus GETs /dashboard.json
+    dashboard(upstream, boards=())
+
+    # Then neither feed is called
+    assert upstream.disruptions_requests == upstream.knowledgebase_requests == []
+
+
+def test_all_well_logs_nothing_of_national_rail(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given an unplanned incident and planned work at Fernhill
+    upstream = Upstream()
+    upstream.incidents["FNH"] = [live_incident()]
+    upstream.planned = [planned_work("Buses replace trains at Fernhill")]
+
+    # When Terminus GETs /dashboard.json, with both keys and with one
+    dashboard(upstream)
+    dashboard(upstream, keys={"disruptions_api_key": DISRUPTIONS_KEY})
+
+    # Then the log has no warning of either feed
+    assert "Knowledgebase" not in caplog.text
+    assert "Disruptions API" not in caplog.text
+
+
+def test_planned_work_that_cannot_be_read_is_counted_in_the_log(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given planned work with no usable date
+    upstream = Upstream()
+    upstream.planned = [planned_work("Bad", start="soon")]
+
+    # When Terminus GETs /dashboard.json
+    dashboard(upstream)
+
+    # Then the log counts it
+    assert "Knowledgebase: faulty incidents skipped: 1" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "route",
+    [
+        "Between Fernhill and Moorside",
+        "Between Moorside and Fernhill",
+        "Between Ashby and Harbour Town via Eastfield",
+    ],
+)
+def test_a_route_that_none_of_the_stations_trains_takes_is_not_shown(
+    route: str,
+) -> None:
+    # Given planned work whose route text has a place that Fernhill's trains do not
+    # serve, or that they serve only beyond the end of the route
+    upstream = Upstream()
+    upstream.trains["FNH"] = [
+        *FERNHILL_TRAINS,
+        train("Ashby", "Larkfield", "Harbour Town", "Eastfield"),
+    ]
+    upstream.planned = [planned_work(NOTHING_SAID, route=f"<p>{route}</p>")]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then it is not shown for Fernhill
+    assert document["disruptions"] == []

@@ -12,20 +12,16 @@ from dashboard_feed.rail import Train
 _BETWEEN = re.compile(r"\bbetween\b", re.IGNORECASE)
 # What follows a "between": each side runs up to whatever ends the stretch.
 _SIDES = re.compile(
-    r"\s*(.+?) and (?:also )?(.+?)"
-    r"(?= and\s*$|, and|, closing| from \w+day| on \w+day| via |[.;:]|$)"
+    r"\s*(.+?) and (?:also )?(.+?)(?= and\s*$| on \w+day| via |[.;:]|$)"
 )
-_TIMED = re.compile(r"\b\d\d[:.]?\d\d (.+?) to (.+?)(?= on | from | via |, |[.;:]|$)")
+_TIMED = re.compile(r"\b\d\d[:.]?\d\d (.+?) to (.+?)(?= on | from |, |[.;:]|$)")
 # Places a summary gives without a stretch or a timed train.
-_PLACED = re.compile(
-    r"\b(?:at|via|through|to / from(?: / via)?|to/from) (.+?)"
-    r"(?= from \w+day| on \w+day| and via|[.;:]|$)"
-)
+_PLACED = re.compile(r"\b(?:at|via|to / from(?: / via)?) (.+?)(?= from \w+day|$)")
 _VIA = re.compile(r"\bvia ([A-Z][\w'&-]*(?: [A-Z(][\w'&()-]*)*)")
 # A sentence saying trains are stopped or replaced: all its stretches are affected.
 _STOPPED = re.compile(
     r"\bno (?:[\w/-]+ ){0,5}?(?:trains|services?)\b|will not run|replace|taking place"
-    r"|\bclosed|\bclosing|\bclosure",
+    r"|\bclosed|\bclosure",
     re.IGNORECASE,
 )
 # A sentence saying how some trains are changed: only the first "between" says which,
@@ -36,14 +32,10 @@ _OF_TRAINS = re.compile(r"\b(?:trains|services?)\b.{0,40}\bbetween\b", re.IGNORE
 _TIMED_TRAIN = re.compile(
     r"\b\d\d[:.]?\d\d (?:from [A-Z]|[A-Z][\w'&()-]*(?: [A-Z(&][\w'&()-]*)* to [A-Z])"
 )
-_DIVERTED_BETWEEN = re.compile(r"\b(divert(?:ed|s)?) between\b", re.IGNORECASE)
-# A sentence giving other ways to travel: bus routes (a numbered one may open it) and
-# where tickets are accepted. The places in it say nothing of the trains.
-_OTHER_TRAVEL = re.compile(
-    r"bus(?:es)? routes?|local bus|tickets?\b|for journeys|you can use"
-    r"|^\W*\d{1,3}\b(?![:.]\d)(?!\s+(?:[\w-]+\s+){0,2}trains?\b)",
-    re.IGNORECASE,
-)
+_DIVERTED_BETWEEN = re.compile(r"\b(divert(?:ed)?) between\b", re.IGNORECASE)
+# A sentence giving other ways to travel: bus routes, and where tickets are accepted.
+# The places in it say nothing of the trains.
+_OTHER_TRAVEL = re.compile(r"bus(?:es)? routes?|tickets?\b|you can use", re.IGNORECASE)
 # The capitalised word a single space before a place, or after it, in brackets or not,
 # and those that are no part of its name.
 _WORD_BEFORE = re.compile(r"(?<![\w'-])([A-Z][\w'-]*) $")
@@ -56,9 +48,7 @@ _OPENERS_PREPOSITIONS_AND_DAYS = (
     " Mon Tue Tues Wed Thu Thurs Fri Sat Sun"
 )
 _NOT_OF_A_NAME = frozenset(_OPENERS_PREPOSITIONS_AND_DAYS.split())
-_BLOCK = re.compile(
-    r"(<li\b[^>]*>)|</?(?:p|li|ul|ol|div|h\d)\b[^>]*>|<br\b[^>]*>", re.IGNORECASE
-)
+_BLOCK = re.compile(r"(<li\b[^>]*>)|</?(?:p|h\d)\b[^>]*>", re.IGNORECASE)
 _SENTENCE_END = re.compile(r"(?<=[.:;])\s+")
 _LEADS_A_LIST = re.compile(r"\bbetween\s*:$", re.IGNORECASE)
 
@@ -94,8 +84,11 @@ def _spellings(place: str) -> list[str]:
 def _names(text: str, place: str) -> bool:
     """Whether text names place itself, not only a longer name that includes it."""
     written = "|".join(map(re.escape, _spellings(place)))
-    # Not followed by a note that trains pass through, "Ash (not calling)".
-    whole = rf"(?<![\w-])(?:{written})(?![\w-])(?! \([^)]*not calling)"
+    # Not followed by a note that trains pass through, "Ash (not calling)", nor the month
+    # of a date, "14 March", which is a station too.
+    whole = (
+        rf"(?<![\w-])(?<! \d )(?<! \d\d )(?:{written})(?![\w-])(?! \([^)]*not calling)"
+    )
     for found in re.finditer(whole, text):
         # More of a name: "North Ash", "Ash Vale", "Ash (Kent)"; not "Ash (Sunday)".
         beside = (
@@ -120,15 +113,15 @@ def _sentences(markup: str) -> Iterator[tuple[str, bool]]:
             item = False
 
 
-def _about_trains(markup: str) -> Iterator[tuple[str, str | None]]:
+def _about_trains(markup: str) -> Iterator[tuple[str, str]]:
     """An HTML fragment's sentences, without those giving other ways to travel, each
-    with the sentence ending ":" that leads its list, if it is an item of one."""
-    lead = None
+    with the sentence that leads its list, or itself if it is not an item of one."""
+    lead = ""
     for sentence, item in _sentences(markup):
         if not item:
-            lead = sentence if sentence.endswith(":") else None
-        if not _OTHER_TRAVEL.search(sentence) and not _OTHER_TRAVEL.search(lead or ""):
-            yield sentence, lead if item else None
+            lead = sentence
+        if not _OTHER_TRAVEL.search(sentence) and not _OTHER_TRAVEL.search(lead):
+            yield sentence, lead
 
 
 def _counts(sentence: str) -> bool | None:
@@ -143,8 +136,8 @@ def _counts(sentence: str) -> bool | None:
 
 def _without_diversion(sentence: str) -> str:
     """The sentence without the "between" that says where a timed train is sent
-    instead, unless it stops trains too."""
-    if _TIMED_TRAIN.search(sentence) and not _STOPPED.search(sentence):
+    instead."""
+    if _TIMED_TRAIN.search(sentence):
         return _DIVERTED_BETWEEN.sub(r"\1", sentence)
     return sentence
 
@@ -155,7 +148,7 @@ def _judged(summary: str, description: str) -> Iterator[tuple[str, bool]]:
     "between:" reads as "between <item>", and counts as its lead does."""
     yield _without_diversion(summary), True
     for sentence, lead in _about_trains(description):
-        every = _counts(lead) if lead and _LEADS_A_LIST.search(lead) else None
+        every = _counts(lead) if _LEADS_A_LIST.search(lead) else None
         if every is None:
             every = _counts(sentence)
         else:
@@ -231,9 +224,8 @@ def _sides(
 
 
 def _placed_later(summary: str, trains: Collection[Train]) -> bool:
-    """Whether a summary with no stretch or timed train puts the work at a later
-    stop."""
-    if _BETWEEN.search(summary) or _TIMED.search(summary):
+    """Whether a summary with no stretch puts the work at a later stop."""
+    if _BETWEEN.search(summary):
         return False
     stops = set().union(*(train.later_stops for train in trains))
     return any(

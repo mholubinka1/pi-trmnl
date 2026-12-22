@@ -17,7 +17,7 @@ from dashboard_feed import planned_work
 from dashboard_feed.clock import within
 from dashboard_feed.config import Rail
 from dashboard_feed.line_status import LOOK_AHEAD, parse_moment, service_days
-from dashboard_feed.rail import BoardAnswer, Train
+from dashboard_feed.rail import OVERGROUND_OPERATOR, BoardAnswer, Train
 from dashboard_feed.tfl import failure_reason
 
 if TYPE_CHECKING:
@@ -36,7 +36,6 @@ KNOWLEDGEBASE_URL = (
 )
 TTL = datetime.timedelta(minutes=15)
 DEADLINE_SECONDS = 5  # departures wait for this call
-OVERGROUND = "LO"  # London Overground's operator code
 GZIP_MAGIC = b"\x1f\x8b"
 _NS = "{http://nationalrail.co.uk/xml/incident}"
 _COMMON_NS = "{http://nationalrail.co.uk/xml/common}"
@@ -44,7 +43,7 @@ _COMMON_NS = "{http://nationalrail.co.uk/xml/common}"
 
 def _is_for_tfl(operators: frozenset[str]) -> bool:
     """Whether an incident affects London Overground alone, which TfL covers."""
-    return operators == {OVERGROUND}
+    return operators == {OVERGROUND_OPERATOR}
 
 
 @dataclass(frozen=True)
@@ -317,13 +316,14 @@ class NationalRail:
         self, crs: str, reach: planned_work.Reach, now: datetime.datetime
     ) -> list[_Incident]:
         """The station's planned work of that reach, not yet over, that starts
-        within LOOK_AHEAD."""
+        by the end of the last day of LOOK_AHEAD."""
+        last_day = now.date() + LOOK_AHEAD
         return [
             incident
             for incident, found in self._matches.get(crs, [])
             if found is reach
             and incident.ends(now) >= now
-            and incident.start <= now + LOOK_AHEAD
+            and incident.start.astimezone(now.tzinfo).date() <= last_day
         ]
 
     def card_status(

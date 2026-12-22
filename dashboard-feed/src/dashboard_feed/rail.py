@@ -21,6 +21,7 @@ BOARD_URL = (
 )
 BOARD_ROWS = 25  # RDM's maximum; its default of 10 can leave one direction empty
 BOARD_DEADLINE_SECONDS = 15
+OVERGROUND_OPERATOR = "LO"  # London Overground's code
 _CLOCK = re.compile(r"\d{2}:\d{2}")
 
 
@@ -132,7 +133,7 @@ def _split(
         for direction, out in zip(board.directions, directions):
             if calls & set(direction.destinations):
                 out["departures"].append(_departure(service))
-                has_overground |= service.get("operatorCode") == "LO"
+                has_overground |= service.get("operatorCode") == OVERGROUND_OPERATOR
                 break
     return directions, has_overground
 
