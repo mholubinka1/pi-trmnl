@@ -130,6 +130,17 @@ def test_the_header_shows_the_next_bin_day() -> None:
     assert "Bins Thu: Recycling · Food" in text
 
 
+@pytest.fixture
+def london_renderer(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Render as a process in London does: its days are not all 24 hours long."""
+    with monkeypatch.context() as patch:
+        patch.setenv("TZ", "Europe/London")
+        time.tzset()
+        yield
+    time.tzset()
+
+
+@pytest.mark.usefixtures("london_renderer")
 @pytest.mark.parametrize(
     ("now", "date", "shown"),
     [
