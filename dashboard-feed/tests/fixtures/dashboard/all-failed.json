@@ -107,5 +107,6 @@
     "air_quality": null,
     "pollen": null
   },
-  "calendar": null
+  "calendar": null,
+  "bins": null
 }

@@ -11,7 +11,7 @@ The open-source "bring your own server" app for TRMNL e-ink displays, run here a
 _Avoid_: TRMNL server, BYOS, the server
 
 **dashboard-feed**:
-The Python service in this repo that collects trains, trams, buses, weather and calendar into one JSON document (`/dashboard.json`) for Terminus to render.
+The Python service in this repo that collects trains, trams, buses, weather, bin day and calendar into one JSON document (`/dashboard.json`) for Terminus to render.
 _Avoid_: the feed service, the API, the backend
 
 **pi-media**:
@@ -53,7 +53,7 @@ The first known disruption to list, current or planned, that affects a card's st
 _Avoid_: planned works, alert
 
 **Bin day**:
-The next council waste collection and the bins it takes, published by the bin reminder on pi-media and shown in the header.
+The next council waste collection and the bins it takes, published by the bin reminder and shown in the header.
 _Avoid_: bin collection, waste day
 
 ### Configuration

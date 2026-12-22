@@ -1940,3 +1940,41 @@ def test_setup_keeps_the_national_rail_feeds_keys(tmp_path: Path) -> None:
     assert exit_code == 0
     written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
     assert written["rail"] == rail
+
+
+def test_setup_keeps_the_bin_reminders_address(tmp_path: Path) -> None:
+    # Given a keys-only config.yml that also points at the bin reminder
+    config_file = tmp_path / "config.yml"
+    bins = {"url": "http://bins.test:8090/collections.json"}
+    config_file.write_text(KEYS_ONLY + yaml.safe_dump({"bins": bins}), encoding="utf-8")
+
+    # When the user runs setup and enters a known postcode
+    exit_code = run_setup(config_file, ScriptedConsole("ZZ1 1ZZ"))
+
+    # Then the rewritten config.yml still points at it
+    assert exit_code == 0
+    written = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+    assert written["bins"] == bins
+
+
+def test_setup_refuses_a_bad_bin_reminder_address_before_asking_anything(
+    tmp_path: Path,
+) -> None:
+    # Given a keys-only config.yml whose bins.url holds a login
+    config_file = tmp_path / "config.yml"
+    config_text = KEYS_ONLY + yaml.safe_dump(
+        {"bins": {"url": "http://owner:test-bin-password@bins.test:8090/"}}
+    )
+    config_file.write_text(config_text, encoding="utf-8")
+
+    # When the user runs setup
+    console = ScriptedConsole("ZZ1 1ZZ")
+    exit_code = run_setup(config_file, console)
+
+    # Then it exits non-zero naming the field, asks nothing, changes nothing,
+    # and never shows the password
+    assert exit_code != 0
+    assert "bins.url" in console.output
+    assert console.questions == []
+    assert config_file.read_text(encoding="utf-8") == config_text
+    assert "test-bin-password" not in console.output

@@ -2,6 +2,7 @@
 
 import re
 from pathlib import Path
+from typing import Any
 
 import pytest
 import screen
@@ -56,16 +57,24 @@ _HEADER_FITS = """() => {
 }"""
 
 
-def test_the_fullest_header_shows_the_whole_date_and_all_its_weather() -> None:
-    # Given the longest date beside the longest conditions, with rain to stop, a UV
-    # index, air quality and pollen all as long as they come
+def the_fullest_header() -> dict[str, Any]:
+    """The longest date beside the longest conditions, with rain to stop, a UV index,
+    air quality and pollen all as long as they come, and a bin day a week away."""
     document = fixture("maximum")
     document["generated_at"] = "2026-09-30T20:05:00+01:00"  # Wednesday 30 September
+    document["bins"]["date"] = "2026-10-07"
     weather = document["weather"]
     assert weather["rain_stops_at"] and weather["uv_index"] and weather["pollen"]
     weather["current"]["conditions"] = "Heavy showers"  # the widest in DejaVu Sans
     weather["current"]["temp_c"] = weather["days"][0]["high_c"] = -10
     weather["days"][0]["low_c"] = -10
+    return document
+
+
+def test_the_fullest_header_shows_the_whole_date_and_all_its_weather() -> None:
+    # Given the fullest header, with every bin due a week from now
+    document = the_fullest_header()
+    assert len(document["bins"]["bins"]) == 5
 
     # When the screen is rendered in the browser
     with open_screen(render(document)) as page:
@@ -73,6 +82,48 @@ def test_the_fullest_header_shows_the_whole_date_and_all_its_weather() -> None:
 
     # Then the date is not cut short, and no weather runs out of the header
     assert fits
+
+
+_BIN_LINE = """() => {
+  const find = selector => document.querySelector('#dash .header ' + selector);
+  const box = selector => find(selector).getBoundingClientRect();
+  const bins = box('.bins'), date = box('.date');
+  const meets = other => bins.left < other.right && other.left < bins.right
+    && bins.top < other.bottom && other.top < bins.bottom;
+  return {
+    whole: find('.bins').scrollWidth <= find('.bins').clientWidth,
+    under_the_date: Math.abs(bins.left - date.left) < 1 && bins.top >= date.top + 20,
+    over_the_weather: ['.temp', '.line', '.air'].some(s => meets(box(s))),
+  };
+}"""
+
+
+@pytest.mark.parametrize(
+    ("bins", "whole"),
+    [
+        (["Recycling", "Refuse", "Food"], True),
+        (
+            ["Recycling", "Paper", "Refuse", "Food", "Garden", "Small Electricals"],
+            False,
+        ),
+    ],
+    ids=["three bins", "every bin and a new one"],
+)
+def test_the_bin_line_keeps_to_its_own_room_under_the_date(
+    bins: list[str], whole: bool
+) -> None:
+    # Given the fullest header, with a usual collection or one of every bin
+    # and a new one the table does not shorten
+    document = the_fullest_header()
+    document["bins"]["bins"] = bins
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        line = page.evaluate(_BIN_LINE)
+
+    # Then it starts under the date and never runs over the weather: a usual
+    # collection shows whole, and only the longest is cut short
+    assert line == {"whole": whole, "under_the_date": True, "over_the_weather": False}
 
 
 _GAP_ABOVE_UPDATED = """() => {

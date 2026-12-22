@@ -26,7 +26,7 @@ Pi-hole runs on a different host (192.168.0.50) and is not touched by this stack
 | `terminus-renderer` | Runs Terminus's background jobs with Sidekiq, mainly turning screens into e-ink images with headless Chromium and saving them to the uploads folder on pi-media for the server to hand out. |
 | `terminus-postgres` | PostgreSQL database holding all Terminus state (accounts, devices, screens and playlists), with its data in an ext4 disk image loop-mounted from pi-media and reachable only from inside the stack. |
 | `terminus-queue` | Valkey (an open-source Redis fork) holding the job queue that the server fills and the renderer works through, plus a short-term cache, saved to a snapshot on pi-media and reachable only from inside the stack. |
-| `terminus-dashboard-feed` | Collects trains, trams, buses, line status, disruptions and the weather for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
+| `terminus-dashboard-feed` | Collects trains, trams, buses, line status, disruptions, the weather and bin day for the screen and serves them as `/dashboard.json`, plus `/health`, on port 8080. Reachable only on the stack's network: no port is published. |
 
 ## Files
 
@@ -366,6 +366,13 @@ disruption news. `rail.disruptions_api_key` adds unplanned disruption at each st
 and shown as "Engineering works" while it is under way at the station. Planned work is matched from free text, so some
 is missed and some is wrong. Each feed is called at most every 15 minutes and never in the quiet window.
 
+With the optional `bins` block, the header shows the next bin day under the date, for example "Bins Thu: Recycling ·
+Food", with the date as well from a week away. It comes from
+[bromley-bin-reminder](https://github.com/mholubinka1/bromley-bin-reminder), asked at most once an hour, or every 10
+minutes while it is failing, and never in the quiet window. While it cannot be reached, the last bin day known stays
+until its date passes. For up to a day after a collection, the next one can be missing a bin, until the bin reminder reads
+the council's page again.
+
 In `dashboard.json`, each rail and tram entry's `line_status` is the status under way (or null), and `disruptions`
 lists each one's next disruption with its first and last days and a summary from TfL or National Rail.
 
@@ -435,6 +442,10 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
 - `terminus`: optional, and read only by `provision`. It holds `url` (default `http://web:2300`, Terminus inside the
   stack), the `email` and `password` you log in to Terminus with, and `device`, the Kindle's label in Terminus. Setup
   keeps the block as it finds it, and refuses to run if a field is wrong.
+- `bins`: optional. Its `url` is the bin reminder's `/collections.json`, for example
+  `http://<host>:8090/collections.json`, an http(s) address with no user or password. Setup keeps the block as it finds
+  it, and refuses to run if the address is wrong. An older image refuses the block, so pull the new image before adding
+  it.
 
 The screen holds 8 cards and 5 bus stops. Each rail direction is one card and each tram stop is one. The feed refuses
 to start, and setup stops offering, anything past that.

@@ -1,7 +1,7 @@
 [project]
 name = "dashboard-feed"
 version = "0.1.0"
-description = "Collects trains, trams, buses, weather and calendar into one JSON document for Terminus."
+description = "Collects trains, trams, buses, weather, bin day and calendar into one JSON document for Terminus."
 requires-python = ">=3.15,<4.0"
 dependencies = [
     "defusedxml>=0.7,<1.0",

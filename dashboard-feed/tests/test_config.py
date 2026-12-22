@@ -423,3 +423,27 @@ def test_feed_starts_on_a_config_that_fills_the_screen_exactly(
     # Then settings load with no error
     assert exit_code == 0
     assert "Loaded settings" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://owner:test-bin-password@bins.test:8090/collections.json",
+        "http://owner@bins.test:8090/collections.json",
+        "ftp://bins.test/collections.json",
+        "bins.test:8090/collections.json",
+    ],
+)
+def test_a_bin_reminder_url_with_a_login_or_no_web_address_is_refused(
+    url: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Given a config whose bins.url holds a login, or is no http(s) URL
+    config = VALID_CONFIG + f"bins:\n  url: {url}\n"
+
+    # When the feed starts
+    exit_code = start_feed(config)
+
+    # Then it refuses, naming the field and never showing the URL
+    assert exit_code == 1
+    assert "bins.url: " in caplog.text
+    assert "bins.test" not in caplog.text

@@ -28,3 +28,9 @@ terminus:
     email: <your-terminus-login-email>
     password: <your-terminus-password>
     device: <your-kindle-label-in-terminus>
+
+# Optional: the bin reminder's next collection, for bin day in the header. It is asked at
+# most once an hour, or every 10 minutes while it is failing, and never in the quiet
+# window. An older image refuses this block, so pull the new image before adding it.
+# bins:
+#     url: http://<bin-reminder-host>:8090/collections.json

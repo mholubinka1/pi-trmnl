@@ -13,7 +13,7 @@ Bin day, UV, air quality and pollen all have to be looked up somewhere else.
   temperature, its highest rain chance and its worst conditions.
 - **Upcoming:** a rule above it like Today's, and shorter rows.
 - **Header weather:** a second line under the weather line shows UV, air quality and, in season, pollen.
-- **Header bin day:** the next collection and its bins, from the bin reminder on pi-media.
+- **Header bin day:** the next collection and its bins, from the bin reminder.
 - **Card titles:** each rail and tram card shows its **Line status** only when its service is disrupted.
 - **Disruptions section:** a new section below Upcoming lists each rail and tram card's **Next disruption**, with
   its days and summary.
@@ -56,8 +56,8 @@ Delivered as five slices, one PR each, cheapest first.
     National Rail incident at its station is under way, so that unplanned and planned problems read
     differently.
 18. As the owner, I want the header to show bin day as "Bins Thu: Recycling · Food", so that I put the right bins out.
-19. As the owner, I want bin day left out of the header when the bin reminder cannot be reached, so that a failure
-    never shows a wrong day.
+19. As the owner, I want bin day left out of the header until the bin reminder has answered, and its last answer kept
+    only until that date passes, so that a failure never shows a day that has gone.
 20. As the owner, I want the header and the right column checked for overflow in CI, so that the extra content never
     spills off the screen.
 
@@ -173,14 +173,19 @@ Delivered as five slices, one PR each, cheapest first.
 - **A new bins module** fetches the bin reminder's JSON:
 
   ```json
-  {"fetched_at": "<timestamp>", "next": {"date": "YYYY-MM-DD", "bins": ["Mixed Recycling", "Food Waste"]}}
+  {"fetched_at": "<timestamp>", "next": {"date": "YYYY-MM-DD", "bins": ["Mixed Recycling (Cans, Plastics & Glass)", "Food Waste"]}}
   ```
 
-  - It runs every hour.
-  - It keeps the last good answer, and drops it once its `next.date` is past.
+  - It runs every hour, or 10 minutes after a failed call, with a 5-second deadline and never in the quiet window.
+  - It keeps the last good answer through failures, and drops it once its `next.date` is past. An answer whose `next`
+    is null clears it.
+  - Known limit: for up to a day after a collection, until the council's page is read again, the bin reminder can leave
+    out a bin whose new date it has not seen. The header shows the list as given.
 - **Schema.** A new top-level `bins` field: `{date, bins}` or null.
 - **Header.** The header shows `Bins <Ddd>: <bin> · <bin>`, with bin names shortened by a fixed table, so "Mixed
-  Recycling" becomes "Recycling". The header leaves bin day out when `bins` is null.
+  Recycling" becomes "Recycling". A trailing part in brackets is ignored when looking a name up. An unknown name is
+  given in full. From 7 days away the date is added, as in "Bins Tue 29 Dec: Paper". It is on its own line under the
+  date, and is the only thing cut short when the header is full. The header leaves bin day out when `bins` is null.
 - **Not in this repo.** The bin reminder's endpoint is built in the bromley-bin-reminder repo (ADR 0005).
 
 ### Across slices
@@ -212,7 +217,8 @@ Delivered as five slices, one PR each, cheapest first.
   them, or when trains leave the station for each of them in opposite directions and one of those trains started at a
   later stop of the other. Planned and unplanned incidents give different titles. A missing key makes no call.
 - **Bins.**
-  - An unreachable bin reminder leaves bin day out.
+  - A bin reminder that has never answered leaves bin day out; one that stops answering leaves the last bin day until
+    its date passes.
   - A past date is dropped.
   - Bin names are shortened.
 - **Fixtures.** Every fixture uses made-up station names, stop ids and routes, because the repo is public. Fixtures
