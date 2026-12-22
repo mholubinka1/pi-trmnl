@@ -48,6 +48,26 @@ def test_the_fullest_screen_the_config_allows_does_not_overflow(
     assert overflowing == []
 
 
+_GAP_ABOVE_UPDATED = """() => {
+  const last = [...document.querySelectorAll('#dash .disruption')].pop();
+  const updated = document.querySelector('#dash .updated');
+  return updated.getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+}"""
+
+
+def test_the_fullest_disruptions_section_stays_clear_of_the_time_updated() -> None:
+    # Given a disruption for each of 8 cards, under a stale forecast's extra row
+    document = fixture("maximum")
+    assert len(document["disruptions"]) == 8
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        gap = page.evaluate(_GAP_ABOVE_UPDATED)
+
+    # Then the last one ends above the time updated, which sits over the column
+    assert gap >= 0
+
+
 # The innermost element holding exactly the text, so not a box that holds only it.
 _HEADING_RULE = """heading => {
   const box = [...document.querySelectorAll('#dash *')]
