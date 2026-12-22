@@ -83,6 +83,8 @@ class Rail(_Strict):
     """National Rail Data Marketplace credentials."""
 
     api_key: SecretStr
+    disruptions_api_key: SecretStr | None = None
+    kb_api_key: SecretStr | None = None
 
 
 WAKE_LEAD_MINUTES = 10  # the feed wakes this long before the screen does

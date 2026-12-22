@@ -45,11 +45,11 @@ One of the four windows the Today section shows the weather by: Morning 06–12,
 _Avoid_: window, block, period
 
 **Line status**:
-A card's current disruption, shown in its title only when the service is not running normally: TfL's status for a tram stop's or a TfL rail line's stop, or a National Rail Knowledgebase incident naming the station.
+A card's current disruption, shown in its title only when the service is not running normally: TfL's status for a tram stop's or a TfL rail line's stop, or a National Rail incident at the station.
 _Avoid_: service status, health
 
 **Next disruption**:
-The earliest known disruption, current or planned, that affects a card's station or stop, shown in the Disruptions section with its days and its route text.
+The first known disruption to list, current or planned, that affects a card's station or stop, or failing that its trains further along, shown in the Disruptions section with its days and summary.
 _Avoid_: planned works, alert
 
 **Bin day**:

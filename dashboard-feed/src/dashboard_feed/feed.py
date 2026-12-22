@@ -15,7 +15,7 @@ from typing import Any, Self
 
 import httpx
 
-from dashboard_feed.clock import Clock, LocalClock
+from dashboard_feed.clock import Clock, LocalClock, within
 from dashboard_feed.config import Settings
 from dashboard_feed.line_status import (
     Station,
@@ -24,6 +24,7 @@ from dashboard_feed.line_status import (
     fetch_statuses,
     find_station,
 )
+from dashboard_feed.national_rail import NationalRail
 from dashboard_feed.postcode import Coordinates, PostcodeLookupError, lookup_postcode
 from dashboard_feed.rail import BoardAnswer, fetch_board, render_board
 from dashboard_feed.tfl import (
@@ -68,17 +69,6 @@ FONT_TYPES = {
 }
 
 
-def _within(
-    started: datetime.datetime, now: datetime.datetime, ttl: datetime.timedelta
-) -> bool:
-    """Whether now is within ttl of started. A clock set back past it counts as
-    stale."""
-    # In UTC: moments sharing a zone subtract as wall times, so the repeated
-    # October hour would otherwise read as no time at all.
-    elapsed = now.astimezone(datetime.UTC) - started.astimezone(datetime.UTC)
-    return datetime.timedelta(0) <= elapsed < ttl
-
-
 def _at_station(
     station_name: str, disruption: dict[str, str] | None
 ) -> dict[str, str] | None:
@@ -97,7 +87,7 @@ class _Round:
     def fresh_at(self, now: datetime.datetime) -> bool:
         """Whether now is within the TTL of the refresh's start. A clock set back
         past the start counts as stale."""
-        return _within(self.started, now, CACHE_TTL)
+        return within(self.started, now, CACHE_TTL)
 
 
 class Feed:  # pylint: disable=too-many-instance-attributes
@@ -130,6 +120,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._stations: list[Station | None] = [None] * len(settings.boards)
         self._statuses: list[Status] = []
         self._line_status_started: datetime.datetime | None = None
+        self._national_rail = NationalRail(
+            self._client, settings.rail, [board.crs for board in settings.boards]
+        )
         self._lock = asyncio.Lock()
         self._latest: _Round | None = None
 
@@ -208,7 +201,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
     async def _refresh_weather_if_due(self, now: datetime.datetime) -> None:
         weather = self._settings.weather
         started = self._weather_started
-        if started and _within(started, now, WEATHER_TTL):
+        if started and within(started, now, WEATHER_TTL):
             return
         self._weather_started = now
         await self._locate_home_if_unknown()
@@ -249,10 +242,19 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             logger.warning("Postcode lookup failed: %s", error)
 
     async def _refresh_transport(self, now: datetime.datetime) -> _Round:
-        """The departures round, then line status, each if due."""
+        """The departures round, then line status and National Rail's feeds, each if
+        due."""
         latest = await self._refresh_round_if_due(now)
-        await self._refresh_line_status_if_due(latest)
+        await asyncio.gather(
+            self._refresh_line_status_if_due(latest),
+            self._refresh_national_rail_if_due(latest),
+        )
         return latest
+
+    async def _refresh_national_rail_if_due(self, latest: _Round) -> None:
+        now = self._clock.now()  # the round took time: the quiet window may have begun
+        if not self._is_quiet(now):
+            await self._national_rail.refresh_if_due(now, latest.boards)
 
     async def _refresh_line_status_if_due(self, latest: _Round) -> None:
         # The clock is read again before the lookups and before the status call: the
@@ -260,7 +262,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         # under way finishes.
         now = self._clock.now()
         started = self._line_status_started
-        if self._is_quiet(now) or (started and _within(started, now, LINE_STATUS_TTL)):
+        if self._is_quiet(now) or (started and within(started, now, LINE_STATUS_TTL)):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
         looked_up = await self._learn_stations(app_key, latest)
@@ -355,13 +357,30 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             entry = render_board(
                 board, answer.directions if answer else None, fetched_at
             )
-            line_status = None
-            if station:
-                line_status, disruption = card_status(self._statuses, station, now)
-                if listed := _at_station(board.name, disruption):
-                    disruptions.append(listed)
+            line_status, disruption = self._board_status(board.crs, station, now)
+            if listed := _at_station(board.name, disruption):
+                disruptions.append(listed)
             rail.append({**entry, "line_status": line_status})
         return rail, disruptions
+
+    def _board_status(
+        self, crs: str, station: Station | None, now: datetime.datetime
+    ) -> tuple[str | None, dict[str, str] | None]:
+        """A rail card's line status and next disruption, from TfL where station is
+        on its network and from National Rail."""
+        tfl_status, tfl_disruption = (
+            card_status(self._statuses, station, now) if station else (None, None)
+        )
+        status, here, further = self._national_rail.station_news(crs, now)
+        # Whatever is at the station comes before anything further along. Of two that
+        # start on one day, the one listed is from whichever gave the title.
+        nearest = (tfl_disruption, here) if tfl_status else (here, tfl_disruption)
+        earliest = min(
+            filter(None, nearest),
+            key=lambda d: d["from"],
+            default=further,
+        )
+        return tfl_status or status, earliest
 
     def _render_stops(
         self, now: datetime.datetime, latest: _Round, asleep: bool
