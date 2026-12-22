@@ -511,6 +511,11 @@ def test_planned_work_that_does_not_affect_the_stations_trains_is_not_shown(
         pytest.param("at North Ash", False, id="longer name before"),
         pytest.param("at Ash (Kent)", False, id="another county's"),
         pytest.param("at Ash on Sunday", True, id="its own name"),
+        pytest.param("at Ash (most buses)", True, id="a note after"),
+        pytest.param("via Ash (not calling)", False, id="passed through"),
+        pytest.param(
+            "via Ash (via Moorside - not calling)", False, id="passed through, by a way"
+        ),
         pytest.param("between Thornwick / Ash and Kingsport", True, id="in a list"),
     ],
 )

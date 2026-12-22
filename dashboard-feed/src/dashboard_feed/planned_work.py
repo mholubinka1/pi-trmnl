@@ -85,8 +85,11 @@ def _spellings(place: str) -> list[str]:
 def _names(text: str, place: str) -> bool:
     """Whether text names place itself, not only a longer name that includes it."""
     written = "|".join(map(re.escape, _spellings(place)))
-    # Not followed by more of a name: "Ash Vale", "Ash (Kent)".
-    whole = rf"(?<![\w-])(?:{written})(?![\w-])(?! [(&A-Z])"
+    # Not followed by more of a name, "Ash Vale" or "Ash (Kent)", nor by a note that
+    # trains only pass through, "Ash (not calling)".
+    whole = (
+        rf"(?<![\w-])(?:{written})(?![\w-])(?! (?:[&A-Z]|\([A-Z]|\([^)]*not calling))"
+    )
     for found in re.finditer(whole, text):
         before = _WORD_BEFORE.search(text, 0, found.start())
         if not before or before[1] in _NOT_OF_A_NAME:

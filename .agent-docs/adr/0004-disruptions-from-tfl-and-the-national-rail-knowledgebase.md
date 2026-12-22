@@ -47,6 +47,7 @@ on other stations has not been measured.
 
 Planned work is matched from free text, so some is missed and some is wrong. Known gaps are incidents that name no
 stretch ("various routes"), and work on a stretch that the station's trains pass through without calling at its ends.
+A sentence that gives ticket advice is ignored whole, even if it also says which trains are stopped.
 A board gives some names a qualifier in brackets, such as a county, that incidents may leave out, so the name alone
 matches too. Where one company serves two places of that name, work at either is taken for both.
 
