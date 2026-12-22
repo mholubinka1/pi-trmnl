@@ -132,8 +132,10 @@ Delivered as five slices, one PR each, cheapest first.
     - `line` is the TfL line name, or the route text for National Rail.
     - `from` and `to` are local service days: a period ending by 04:30 ends on the day before, since TfL
       closes a day's service at 01:29 or 04:30 the next morning.
-    - `summary` is the TfL reason trimmed of its leading "LINE NAME:" prefix.
-  - The entry is the earliest disruption that applies.
+    - `summary` is the TfL reason trimmed of its leading "LINE NAME:" prefix, or a National Rail incident's
+      summary.
+  - The entry is the earliest TfL disruption that applies. Slice 4 says how National Rail's incidents are ordered with
+    it.
 - **Template.**
   - The rail title shows the station, an inverted status badge when `line_status` is set, then "to" and the
     destination.
@@ -185,8 +187,8 @@ Delivered as five slices, one PR each, cheapest first.
 
 - The feed module wires each new source into its round. Every new field goes into the dashboard schema, and the CI
   "Render Template" job's fixtures cover them.
-- The README and the `config.yml` template document `rail.kb_api_key` and `bins.url`. Setup leaves both blocks as
-  they are.
+- The README and the `config.yml` template document `rail.disruptions_api_key`, `rail.kb_api_key` and `bins.url`.
+  Setup keeps all three.
 
 ## Testing Decisions
 
@@ -203,7 +205,7 @@ Delivered as five slices, one PR each, cheapest first.
   forecast with too few hours left.
 - **Disruptions.**
   - A disruption elsewhere on the line is not shown; a whole-line closure is.
-  - The earliest of several applies.
+  - The earliest of several applies, except that an unplanned National Rail incident comes before its planned work.
   - Each source fails without affecting the other.
 - **National Rail.** Name matching on whole words, so a station whose name is part of another is not matched. Work
   between two stops is matched only when one train through the station links them. Planned

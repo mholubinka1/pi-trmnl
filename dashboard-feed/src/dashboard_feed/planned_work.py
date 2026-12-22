@@ -124,7 +124,7 @@ def _about_trains(markup: str) -> Iterator[tuple[str, str]]:
             yield sentence, lead
 
 
-def _counts(sentence: str) -> bool | None:
+def _which_stretches_count(sentence: str) -> bool | None:
     """Whether all of a sentence's stretches count (True), only its first "between"
     (False), or none (None)."""
     if _STOPPED.search(sentence):
@@ -148,9 +148,9 @@ def _judged(summary: str, description: str) -> Iterator[tuple[str, bool]]:
     "between:" reads as "between <item>", and counts as its lead does."""
     yield _without_diversion(summary), True
     for sentence, lead in _about_trains(description):
-        every = _counts(lead) if _LEADS_A_LIST.search(lead) else None
+        every = _which_stretches_count(lead) if _LEADS_A_LIST.search(lead) else None
         if every is None:
-            every = _counts(sentence)
+            every = _which_stretches_count(sentence)
         else:
             sentence = f"between {sentence}"
         if every is not None:

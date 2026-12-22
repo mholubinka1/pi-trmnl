@@ -263,24 +263,21 @@ class NationalRail:
         self, stations: Collection[str]
     ) -> dict[str, list[tuple[_Incident, planned_work.Reach]]]:
         """The planned work of each of the stations whose name is known."""
-        return {
-            crs: [
-                (incident, reach)
-                for incident in self._planned.latest
-                if (
-                    reach := planned_work.affects(
-                        incident.summary,
-                        incident.description,
-                        incident.line,
-                        incident.operators,
-                        name,
-                        self._trains.get(crs, set()),
-                    )
+        matches: dict[str, list[tuple[_Incident, planned_work.Reach]]] = {}
+        for crs in self._names.keys() & stations:
+            matches[crs] = []
+            for incident in self._planned.latest:
+                reach = planned_work.affects(
+                    incident.summary,
+                    incident.description,
+                    incident.line,
+                    incident.operators,
+                    self._names[crs],
+                    self._trains.get(crs, set()),
                 )
-            ]
-            for crs, name in self._names.items()
-            if crs in stations
-        }
+                if reach:
+                    matches[crs].append((incident, reach))
+        return matches
 
     async def _get(
         self, url: str, api_key: str, params: dict[str, str] | None = None
