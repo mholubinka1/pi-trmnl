@@ -1001,6 +1001,41 @@ def awake_through_the_repeated_hour(upstream: Upstream) -> Iterator[Get]:
         yield get
 
 
+def test_the_overnight_through_the_repeated_october_hour_counts_only_its_second_pass() -> (
+    None
+):
+    # Given 01:00 listed twice on 25 October, the BST pass at 20° with thunder and
+    # the GMT pass at 9° and cloudy, every other hour 5° and cloudy
+    local_times = ["2026-10-25T00:00", "2026-10-25T01:00", "2026-10-25T01:00"]
+    local_times += [f"2026-10-25T{hour:02d}:00" for hour in range(2, 24)]
+    local_times += ["2026-10-26T00:00"] * (168 - len(local_times))
+    upstream = Upstream()
+    upstream.weather = forecast(
+        current={"weather_code": 3},
+        hourly={
+            "time": local_times,
+            "temperature_2m": [5.0, 20.0, 9.0] + [5.0] * 165,
+            "precipitation_probability": [10] * 168,
+            "weather_code": [3, 95, 3] + [3] * 165,
+        },
+    )
+    # And the feed rendering at 01:30 GMT, after the BST pass is over
+    clock = SettableClock(datetime.datetime(2026, 10, 25, 1, 30, tzinfo=datetime.UTC))
+    with running_feed(upstream, clock, awake_all_night()) as get:
+        # When Terminus GETs /dashboard.json
+        weather = get()["weather"]
+
+    # Then the Overnight counts the GMT pass, not the BST pass already over, and
+    # ends at 06:00 GMT
+    (overnight,) = weather["parts"]
+    assert (
+        overnight["start"],
+        overnight["end"],
+        overnight["high_c"],
+        overnight["conditions"],
+    ) == ("2026-10-25T00:00:00+01:00", "2026-10-25T06:00:00+00:00", 9, "Cloudy")
+
+
 def test_rain_stopping_in_the_repeated_october_hour_says_so() -> None:
     # Given rain at 00:00 and 01:00 BST, dry from 01:00 GMT, the repeated hour
     upstream = Upstream()
