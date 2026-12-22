@@ -654,6 +654,9 @@ def test_planned_work_that_does_not_affect_the_stations_trains_is_not_shown(
             "via Ash (via Moorside - not calling)", False, id="passed through, by a way"
         ),
         pytest.param("between Thornwick / Ash and Kingsport", True, id="in a list"),
+        pytest.param("at Ash Low Level", True, id="its low platforms"),
+        pytest.param("at Ash High Level", True, id="its high platforms"),
+        pytest.param("at Ash Low Lane", False, id="a longer name in Low"),
     ],
 )
 def test_a_station_whose_name_is_part_of_another_is_not_taken_for_it(
@@ -670,6 +673,59 @@ def test_a_station_whose_name_is_part_of_another_is_not_taken_for_it(
     document = dashboard(upstream, boards=(station("ASH", "Ash"),))
 
     # Then only its own name puts the work on Ash's card
+    assert bool(document["disruptions"]) == shown
+
+
+def dividing_train(origin: str, *portions: list[str]) -> dict[str, Any]:
+    """A departure from origin that divides, with each portion's calling points."""
+    ways = [train(origin, *calls) for calls in portions]
+    calling = [way["subsequentCallingPoints"][0] for way in ways]
+    return {**ways[0], "subsequentCallingPoints": calling}
+
+
+@pytest.mark.parametrize(
+    ("first_portion", "stretch", "shown"),
+    [
+        pytest.param(
+            ["Thornwick", "Ashby", "Kingsport"],
+            "Ashby and Denby Vale",
+            False,
+            id="from one way to the other",
+        ),
+        pytest.param(
+            ["Thornwick", "Ashby", "Kingsport"],
+            "Thornwick and Denby Vale",
+            True,
+            id="from the divide",
+        ),
+        pytest.param(
+            ["Thornwick", "Ashby", "Kingsport"],
+            "Harbour Town and Denby Vale",
+            True,
+            id="from the start",
+        ),
+        pytest.param(
+            ["Moorside", "Thornwick", "Ashby", "Kingsport"],
+            "Moorside and Denby Vale",
+            True,
+            id="from a stop before the divide",
+        ),
+    ],
+)
+def test_each_way_a_dividing_train_goes_is_a_train_of_its_own(
+    first_portion: list[str], stretch: str, shown: bool
+) -> None:
+    # Given Fernhill's one train, which divides at Thornwick, and planned work
+    upstream = Upstream()
+    upstream.trains["FNH"] = [
+        dividing_train("Harbour Town", first_portion, ["Thornwick", "Denby Vale"])
+    ]
+    upstream.planned = [planned_work(f"Buses replace trains between {stretch}")]
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream)
+
+    # Then it is shown only if one of the ways it goes has both ends
     assert bool(document["disruptions"]) == shown
 
 

@@ -85,9 +85,11 @@ def _mentions(text: str, place: str) -> bool:
     """Whether text names place itself, not only a longer name that includes it."""
     written = "|".join(map(re.escape, _spellings(place)))
     # Not followed by a note that trains pass through, "Ash (not calling)", nor the month
-    # of a date, "14 March", which is a station too.
+    # of a date, "14 March", which is a station too. " Low Level" or " High Level" after
+    # it names the station's own platforms.
     whole = (
-        rf"(?<![\w-])(?<! \d )(?<! \d\d )(?:{written})(?![\w-])(?! \([^)]*not calling)"
+        rf"(?<![\w-])(?<! \d )(?<! \d\d )(?:{written})(?: (?:Low|High) Level)?"
+        r"(?![\w-])(?! \([^)]*not calling)"
     )
     for found in re.finditer(whole, text):
         # More of a name: "North Ash", "Ash Vale", "Ash (Kent)"; not "Ash (Sunday)".

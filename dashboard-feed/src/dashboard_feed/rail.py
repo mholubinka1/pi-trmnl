@@ -2,6 +2,7 @@
 
 import asyncio
 import datetime
+import itertools
 import logging
 import re
 from collections.abc import Iterator
@@ -92,23 +93,36 @@ def _calling_crs(service: dict[str, Any]) -> set[str]:
     return {point["crs"] for point in _calling_points(service)}
 
 
+def _ways(service: dict[str, Any]) -> Iterator[tuple[str, ...]]:
+    """The stops' names on each way a service goes: a train that divides has a portion
+    for each, the later ones beginning where it divides."""
+    portions = [
+        tuple(point["locationName"] for point in portion["callingPoint"])
+        for portion in service.get("subsequentCallingPoints") or []
+    ] or [()]
+    through = portions[0]
+    for stops in portions:
+        divide = through.index(stops[0]) if stops and stops[0] in through else 0
+        yield through[:divide] + stops
+
+
 def _trains(crs: str, services: list[dict[str, Any]]) -> frozenset[Train]:
     """The trains on crs's board, left out, with a warning, any with a missing or
     malformed name."""
     trains, faulty = set(), 0
     for service in services:
         try:
-            train = Train(
-                service["operatorCode"],
-                frozenset(place["locationName"] for place in service["origin"]),
-                tuple(point["locationName"] for point in _calling_points(service)),
-            )
+            operator = service["operatorCode"]
+            origins = frozenset(place["locationName"] for place in service["origin"])
+            ways = [Train(operator, origins, stops) for stops in _ways(service)]
         except KeyError, TypeError:
             faulty += 1
             continue
-        names = (train.operator, *train.origins, *train.later_stops)
+        names = itertools.chain(
+            (operator, *origins), *(way.later_stops for way in ways)
+        )
         if all(isinstance(name, str) for name in names):
-            trains.add(train)
+            trains.update(ways)
         else:
             faulty += 1
     if faulty:
