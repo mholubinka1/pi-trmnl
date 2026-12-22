@@ -44,15 +44,18 @@ _OTHER_TRAVEL = re.compile(
     r"|^\W*\d{1,3}\b(?![:.]\d)(?!\s+(?:[\w-]+\s+){0,2}trains?\b)",
     re.IGNORECASE,
 )
-# The capitalised word a single space before a place, and those that are no part of
-# its name.
+# The capitalised word a single space before a place, or after it, in brackets or not,
+# and those that are no part of its name.
 _WORD_BEFORE = re.compile(r"(?<![\w'-])([A-Z][\w'-]*) $")
-_OPENERS_AND_PREPOSITIONS = (
+_WORD_AFTER = re.compile(r" \(?([A-Z][\w'-]*|&)")
+_OPENERS_PREPOSITIONS_AND_DAYS = (
     "A After All Also Alternatively An And Are As At Before Between Both Buses But By"
     " Calling During For From If In Into Is Near No Not Of On Only Or Please Some The"
     " Then This Through To Trains Until Via When While"
+    " Monday Tuesday Wednesday Thursday Friday Saturday Sunday"
+    " Mon Tue Tues Wed Thu Thurs Fri Sat Sun"
 )
-_NOT_OF_A_NAME = frozenset(_OPENERS_AND_PREPOSITIONS.split())
+_NOT_OF_A_NAME = frozenset(_OPENERS_PREPOSITIONS_AND_DAYS.split())
 _BLOCK = re.compile(
     r"(<li\b[^>]*>)|</?(?:p|li|ul|ol|div|h\d)\b[^>]*>|<br\b[^>]*>", re.IGNORECASE
 )
@@ -72,6 +75,12 @@ def plain(markup: str) -> str:
     return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", markup)).split())
 
 
+def plain_blocks(markup: str) -> str:
+    """The text of an HTML fragment, on one line, with a semicolon between its
+    paragraphs."""
+    return "; ".join(filter(None, (plain(b or "") for b in _BLOCK.split(markup)[::2])))
+
+
 def _spellings(place: str) -> list[str]:
     """How a place on a board may be written: "Ash (Intl)" is also "Ash" and "Ash
     International"."""
@@ -85,15 +94,15 @@ def _spellings(place: str) -> list[str]:
 def _names(text: str, place: str) -> bool:
     """Whether text names place itself, not only a longer name that includes it."""
     written = "|".join(map(re.escape, _spellings(place)))
-    # Not followed by more of a name, "Ash Vale" or "Ash (Kent)", though "Ash (Sunday
-    # only)" is itself; nor by a note that trains pass through, "Ash (not calling)".
-    whole = (
-        rf"(?<![\w-])(?:{written})(?![\w-])"
-        r"(?! (?:[&A-Z]|\((?!\w+day\b)[A-Z]|\([^)]*not calling))"
-    )
+    # Not followed by a note that trains pass through, "Ash (not calling)".
+    whole = rf"(?<![\w-])(?:{written})(?![\w-])(?! \([^)]*not calling)"
     for found in re.finditer(whole, text):
-        before = _WORD_BEFORE.search(text, 0, found.start())
-        if not before or before[1] in _NOT_OF_A_NAME:
+        # More of a name: "North Ash", "Ash Vale", "Ash (Kent)"; not "Ash (Sunday)".
+        beside = (
+            _WORD_BEFORE.search(text, 0, found.start()),
+            _WORD_AFTER.match(text, found.end()),
+        )
+        if all(not word or word[1] in _NOT_OF_A_NAME for word in beside):
             return True
     return False
 

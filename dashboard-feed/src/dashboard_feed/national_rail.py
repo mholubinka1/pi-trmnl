@@ -85,7 +85,7 @@ class _Incident:
             parse_moment(element.findtext(f"{validity}StartTime") or ""),
             parse_moment(end) if end else None,
             planned_work.plain(element.findtext(f"{_NS}Summary") or ""),
-            planned_work.plain(
+            planned_work.plain_blocks(
                 element.findtext(f"{_NS}Affects/{_NS}RoutesAffected") or ""
             ),
             element.findtext(f"{_NS}Description") or "",

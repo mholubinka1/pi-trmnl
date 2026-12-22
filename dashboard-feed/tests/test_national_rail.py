@@ -1,9 +1,11 @@
 """National Rail's own feeds: current disruption by station code, and planned work
 matched to a station by its own trains. Every place and train company is made up."""
 
+import asyncio
 import datetime
 import gzip
 import json
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -14,6 +16,7 @@ import httpx
 import jsonschema
 import pytest
 
+from dashboard_feed import national_rail
 from dashboard_feed.config import Settings
 from dashboard_feed.feed import Feed
 
@@ -519,6 +522,8 @@ def test_planned_work_that_does_not_affect_the_stations_trains_is_not_shown(
         pytest.param("at Ash on Sunday", True, id="its own name"),
         pytest.param("at Ash (most buses)", True, id="a note after"),
         pytest.param("at Ash (Sunday only)", True, id="its days after"),
+        pytest.param("at Ash (Sun)", True, id="its days cut short"),
+        pytest.param("at Ash Sunday 20 December", True, id="its days, no brackets"),
         pytest.param("via Ash (not calling)", False, id="passed through"),
         pytest.param(
             "via Ash (via Moorside - not calling)", False, id="passed through, by a way"
@@ -598,6 +603,11 @@ TODAY = {
         ),
         pytest.param(
             "No trains via Ashby on Monday", "", id="through one of its later stops"
+        ),
+        pytest.param(
+            NOTHING_SAID,
+            "<p>Between Ashby and Harbour Town</p><p>Sample Trains to Moorside</p>",
+            id="the first of its routes runs through the station",
         ),
         pytest.param(
             NOTHING_SAID,
@@ -1329,3 +1339,49 @@ def test_a_new_train_at_one_station_leaves_the_others_work_shown() -> None:
 
     # Then both stations' work is shown
     assert [d["station"] for d in document["disruptions"]] == ["Fernhill", "Ash"]
+
+
+async def never(_: httpx.Request) -> httpx.Response:
+    await asyncio.sleep(3600)
+    raise AssertionError("unreachable")
+
+
+@pytest.mark.parametrize(
+    ("feed", "status"),
+    [("disruptions", "Engineering works"), ("knowledgebase", "Disruption")],
+)
+def test_a_feed_that_never_finishes_does_not_hold_up_the_departures(
+    feed: str, status: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Given an unplanned incident and planned work at Fernhill, one feed's answer
+    # never completing, and a short deadline
+    monkeypatch.setattr(national_rail, "DEADLINE_SECONDS", 0.1)
+    upstream = Upstream()
+    upstream.incidents["FNH"] = [live_incident()]
+    upstream.planned = [planned_work("Buses replace trains at Fernhill", **TODAY)]
+    setattr(upstream, feed, never)
+
+    # When Terminus GETs /dashboard.json
+    started = time.monotonic()
+    (fernhill,) = dashboard(upstream)["rail"]
+
+    # Then it is answered soon, with the departures and what the other feed says
+    assert time.monotonic() - started < 5
+    assert (fernhill["status"], fernhill["line_status"]) == ("available", status)
+
+
+def test_planned_works_separate_routes_are_kept_apart() -> None:
+    # Given planned work at Fernhill on two routes, each its own paragraph
+    upstream = Upstream()
+    upstream.planned = [
+        planned_work(
+            "Buses replace trains at Fernhill",
+            route="<p>Example Rail to Ashby</p>\n<p>Sample Trains to Moorside</p>",
+        )
+    ]
+
+    # When Terminus GETs /dashboard.json
+    (disruption,) = dashboard(upstream)["disruptions"]
+
+    # Then its route text does not run one into the next
+    assert disruption["line"] == "Example Rail to Ashby; Sample Trains to Moorside"
