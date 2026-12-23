@@ -13,6 +13,7 @@
   #dash .rail { font-family: "Rail Alphabet", "DejaVu Sans", sans-serif; }
   #dash .tfl { font-family: "Railway", "DejaVu Sans", sans-serif; }
   #dash .nw { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #dash .cut { overflow: hidden; }
   #dash .b { font-weight: 700; }
   #dash .inv { background: #000; color: #fff; padding: 0 6px; }
   #dash .strike { text-decoration: line-through; }
@@ -21,14 +22,18 @@
   #dash .clock { flex: none; font-size: 64px; font-weight: 700; margin-right: 16px; }
   /* Beside the clock, two rows: the date and the weather, then bin day and the air. */
   #dash .rows { flex: 1; min-width: 0; line-height: 1.1; }
-  #dash .rows > div { display: flex; align-items: baseline; gap: 16px; }
-  #dash .rows > :first-child { gap: 8px; } /* the longest date and weather only just fit side by side */
+  #dash .rows > div { display: flex; align-items: baseline; gap: 10px; }
   #dash .date { font-size: 28px; }
   #dash .line { display: flex; flex: none; align-items: baseline; gap: 10px; margin-left: auto; font-size: 26px;
     white-space: nowrap; }
-  #dash .bins { font-size: 22px; }
-  #dash .air { flex: none; margin-left: auto; font-size: 22px; white-space: nowrap; }
-  #dash .temp { font-size: 56px; font-weight: 700; line-height: 1.2; }
+  /* The header is full: the bin line needs a 28px row in DejaVu Sans, so the temperature above takes no more than 65px. */
+  #dash .bins { font-size: 23px; line-height: 28px; }
+  /* One line high: when the bins need the room, the last span wraps out of sight as a whole.
+     It shrinks so much faster than the bins that they lose nothing, not even part of a pixel. */
+  #dash .air { display: flex; flex: 0 10000000 auto; flex-wrap: wrap; justify-content: flex-end; height: 26px;
+    min-width: min-content; margin-left: auto; font-size: 22px; line-height: 26px; }
+  #dash .air span { white-space: pre; }
+  #dash .temp { font-size: 56px; font-weight: 700; line-height: 65px; }
   #dash .left { position: absolute; left: 16px; top: 108px; width: 944px; height: 948px; }
   #dash .grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 160px; gap: 10px;
     width: 944px; height: 670px; overflow: hidden; }
@@ -45,11 +50,19 @@
   #dash .row .st { flex: none; }
   #dash .buses { margin-top: 10px; width: 944px; height: 268px; overflow: hidden; }
   #dash .bus { display: flex; align-items: center; gap: 20px; height: 44px; padding: 0 10px; font-size: 20px; }
-  #dash .bus .who { flex: none; width: 520px; }
+  #dash .bus .who { flex: 1; }
   #dash .bus .toward { color: #444; }
-  #dash .bus .arr { flex: 1; display: flex; align-items: center; gap: 8px; }
+  #dash .bus .arr { flex: none; width: 340px; display: flex; align-items: center; gap: 8px; }
   #dash .bus .arr .gap { margin-right: 10px; }
   #dash .badge { border: 2px solid #000; padding: 0 6px; font-weight: 700; font-size: 18px; }
+  /* 6 cards or fewer leave a row of the grid empty: the buses take it, each destination under its stop's name. */
+  #dash .roomy .grid { height: 500px; }
+  #dash .roomy .buses { height: 438px; }
+  #dash .roomy .bus { gap: 14px; height: 79px; font-size: 26px; }
+  #dash .roomy .bus ~ .bus { border-top: 1px solid #888; }
+  #dash .roomy .bus .toward { display: block; font-size: 22px; }
+  #dash .roomy .bus .arr { width: 392px; } /* the widest three arrivals; a long destination needs the rest */
+  #dash .roomy .badge { font-size: 24px; }
   #dash .right .title ~ .title { border-top: 2px solid #000; }
   #dash .right { position: absolute; left: 976px; top: 108px; width: 456px; height: 948px; border: 2px solid #000;
     overflow: hidden; }
@@ -60,11 +73,11 @@
   #dash .part .t { flex: none; width: 130px; }
   #dash .part .deg { flex: none; width: 50px; }
   #dash .part .pct { flex: none; width: 60px; }
-  #dash .disruption { height: 48px; padding: 2px 10px; overflow: hidden; border-bottom: 1px solid #888;
+  #dash .disruption { padding: 2px 10px; border-bottom: 1px solid #888;
     font-size: 18px; line-height: 21px; }
   #dash .disruption .top { display: flex; justify-content: space-between; gap: 10px; }
   #dash .disruption .when { flex: none; white-space: nowrap; }
-  #dash .disruption .what { display: block; }
+  #dash .disruption .what { display: -webkit-box; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   #dash .updated { position: absolute; left: 10px; bottom: 8px; font-size: 18px; color: #444; }
 </style>
 <div id="dash" class="dash">
@@ -76,23 +89,22 @@
         <div class="line">
           {% if source_1.weather.current %}<span class="temp">{{ source_1.weather.current.temp_c }}&deg;</span>
           <span>{{ source_1.weather.current.conditions }}</span>{% endif %}
-          {% if source_1.weather.current and source_1.weather.days.size > 0 %}<span>&middot;</span>{% endif %}
-          {% if source_1.weather.days.size > 0 %}<span>H {{ source_1.weather.days[0].high_c }}&deg; L {{ source_1.weather.days[0].low_c }}&deg;</span>{% endif %}
           {% if source_1.weather.rain_stops_at %}<span>&middot; rain stops ~{{ source_1.weather.rain_stops_at | slice: 11, 5 }}</span>{% endif %}
         </div>
       </div>
       {% assign uv = source_1.weather.uv_index %}{% assign air = source_1.weather.air_quality %}{% assign pollen = source_1.weather.pollen %}
       {% if source_1.bins or uv != nil or air or pollen %}<div>
         {% if source_1.bins %}
-        {% comment %}A week or more away, the weekday would read as this week's. The threshold, six and a half days, sits
-          clear of the hour a clock change adds to or takes from the six or seven days between two local midnights.{% endcomment %}
+        {% comment %}Both dates are read as local midnights, so tomorrow is a day away, give or take the hour a clock
+          change adds or takes. Each threshold sits half a day from the days on either side.{% endcomment %}
         {% assign today_s = source_1.generated_at | slice: 0, 10 | date: "%s" %}{% assign until_bins = source_1.bins.date | date: "%s" | minus: today_s %}
-        <div class="bins nw">Bins {% if until_bins >= 561600 %}{{ source_1.bins.date | date: "%a %-d %b" }}{% else %}{{ source_1.bins.date | date: "%a" }}{% endif %}: {% for bin in source_1.bins.bins %}{% unless forloop.first %} &middot; {% endunless %}{{ bin | escape }}{% endfor %}</div>{% endif %}
-        {% if uv != nil or air or pollen %}<div class="air">{% assign sep = "" %}{% if uv != nil %}UV {{ uv }}{% assign sep = " &middot; " %}{% endif %}{% if air %}{{ sep }}Air {{ air }}{% assign sep = " &middot; " %}{% endif %}{% if pollen %}{{ sep }}Pollen {{ pollen.level }} ({{ pollen.type }}){% endif %}</div>{% endif %}
+        <div class="bins nw"><span class="b">Waste Collections:</span> {% if until_bins < 43200 %}Today{% elsif until_bins < 129600 %}Tomorrow{% else %}{{ source_1.bins.date | date: "%a %-d %b" }}{% endif %} &ndash; {% for bin in source_1.bins.bins %}{% unless forloop.first %}, {% endunless %}{{ bin | escape }}{% endfor %}</div>{% endif %}
+        {% if uv != nil or air or pollen %}<div class="air cut"><span>{% assign sep = "" %}{% if uv != nil %}UV {{ uv }}{% assign sep = " &middot; " %}{% endif %}{% if air %}{{ sep }}A/Q {{ air }}{% assign sep = " &middot; " %}{% endif %}{% if pollen %}{{ sep }}P/C {{ pollen.level }}{% endif %}</span>{% if pollen %}<span> ({{ pollen.type }})</span>{% endif %}</div>{% endif %}
       </div>{% endif %}
     </div>
   </div>
-  <div class="left">
+  {% assign cards = source_1.trams.size %}{% for board in source_1.rail %}{% assign cards = cards | plus: board.directions.size %}{% endfor %}
+  <div class="left{% if cards <= 6 %} roomy{% endif %}">
     <div class="grid">
       {% for board in source_1.rail %}{% for direction in board.directions %}
       <div class="card rail">
@@ -117,29 +129,40 @@
     <div class="card buses tfl">
       <div class="title"><span class="b">Buses</span><span class="to">next arrivals, minutes</span></div>
       {% for stop in source_1.buses %}
-      <div class="bus"><span class="who nw">{% if stop.letter %}<span class="b">{{ stop.letter | escape }}</span> {% endif %}{% if stop.stop %}{{ stop.stop | escape }}{% else %}Bus stop{% endif %}{% if stop.towards %} <span class="toward">&rarr; {{ stop.towards | escape }}</span>{% endif %}</span>
+      <div class="bus"><span class="who nw">{% if stop.letter %}<span class="b">{{ stop.letter | escape }}</span> {% endif %}{% if stop.stop %}{{ stop.stop | escape }}{% else %}Bus stop{% endif %}{% if stop.towards %} <span class="toward nw">&rarr; {{ stop.towards | replace: " Or ", " or " | escape }}</span>{% endif %}</span>
         {% if stop.status == "unavailable" %}<span class="arr"><span class="b">Unavailable</span>{% if stop.fetched_at %}<span>last updated {{ stop.fetched_at | slice: 11, 5 }}</span>{% endif %}</span>{% else %}<span class="arr">{% for a in stop.arrivals limit: 3 %}<span class="badge">{{ a.route | escape }}</span><span class="gap">{% if a.minutes == 0 %}Due{% else %}{{ a.minutes }}{% endif %}</span>{% else %}No arrivals{% endfor %}</span>{% endif %}</div>
       {% endfor %}
     </div>
   </div>
   <div class="right">
-    <div class="title"><span class="b">Today</span>{% if source_1.weather.days.size > 0 %}{% assign today = source_1.weather.days[0] %}<span class="to nw">{{ today.high_c }}&deg; / {{ today.low_c }}&deg;{% if today.rain_pct != nil %} &middot; {{ today.rain_pct }}%{% endif %}</span>{% endif %}</div>
+    <div class="title"><span class="b">Today</span>{% if source_1.weather.days.size > 0 %}{% assign today = source_1.weather.days[0] %}<span class="to nw">{{ today.high_c }}&deg; / {{ today.low_c }}&deg;</span>{% endif %}</div>
     {% if source_1.weather.status == "unavailable" %}<div class="day"><span class="b">Weather unavailable</span></div>{% endif %}
     {% if source_1.weather.stale %}<div class="day"><span class="inv b">STALE &middot; {{ source_1.weather.fetched_at | slice: 11, 5 }}</span></div>{% endif %}
+    {% comment %}Open-Meteo can forecast rain or snow with a 0% chance of it, which reads as a contradiction.{% endcomment %}
+    {% assign falling = "drizzle rain snow thunder" | split: " " %}
     {% for part in source_1.weather.parts %}
-    <div class="part"><span class="b t">{{ part.name }}</span><span class="deg">{{ part.high_c }}&deg;</span><span class="pct">{% if part.rain_pct != nil %}{{ part.rain_pct }}%{% endif %}</span><span class="nw">{{ part.conditions }}</span></div>
+    <div class="part"><span class="b t">{{ part.name }}</span><span class="deg">{{ part.high_c }}&deg;</span><span class="pct">{% if part.rain_pct != nil %}{% unless part.rain_pct == 0 and falling contains part.icon %}{{ part.rain_pct }}%{% endunless %}{% endif %}</span><span class="nw">{{ part.conditions }}</span></div>
     {% endfor %}
     {% if source_1.weather.days.size > 1 %}<div class="title"><span class="b">Upcoming</span></div>
     {% for day in source_1.weather.days offset: 1 %}
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
-      <span>{% if day.rain_pct != nil %}{{ day.rain_pct }}%{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
+      <span>{% if day.rain_pct != nil %}{% unless day.rain_pct == 0 and falling contains day.icon %}{{ day.rain_pct }}%{% endunless %}{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
     {% endfor %}{% endif %}
     <div class="title"><span class="b">Disruptions</span></div>
+    {% if source_1.disruptions.size > 0 %}
+    {% comment %}Each summary gets an equal share of the column's 944px, less the 38px headings, the 40px rows above and
+      30px for the time updated; then less 26px for its top line, padding and rule, in 21px lines, from 1 to 6.{% endcomment %}
+    {% assign headings = 2 %}{% assign rows = source_1.weather.parts.size %}
+    {% if source_1.weather.stale %}{% assign rows = rows | plus: 1 %}{% endif %}
+    {% if source_1.weather.days.size > 1 %}{% assign headings = 3 %}{% assign rows = rows | plus: source_1.weather.days.size | minus: 1 %}{% endif %}
+    {% assign rows_px = rows | times: 40 %}
+    {% assign lines = headings | times: -38 | plus: 914 | minus: rows_px | divided_by: source_1.disruptions.size | minus: 26 | divided_by: 21 | at_least: 1 | at_most: 6 %}
+    {% endif %}
     {% for d in source_1.disruptions %}
     {% assign first_month = d.from | slice: 0, 7 %}{% assign last_month = d.to | slice: 0, 7 %}
     <div class="disruption">
       <div class="top"><span class="b nw">{{ d.station | escape }}</span><span class="when">{% if d.from == d.to %}{{ d.from | date: "%a %-d %b" }}{% elsif first_month == last_month %}{{ d.from | date: "%-d" }}&ndash;{{ d.to | date: "%-d %b" }}{% else %}{{ d.from | date: "%-d %b" }}&ndash;{{ d.to | date: "%-d %b" }}{% endif %}</span></div>
-      <span class="what nw">{{ d.summary | escape }}</span>
+      <span class="what cut" style="-webkit-line-clamp: {{ lines }}">{{ d.summary | escape }}</span>
     </div>
     {% else %}<div class="day">No known disruptions</div>{% endfor %}
     <div class="updated">Updated {{ source_1.generated_at | slice: 11, 8 }}</div>

@@ -41,7 +41,7 @@ def render(document: dict[str, Any], template: Path = TEMPLATE) -> str:
 
 _SIZE = ViewportSize(width=1448, height=1072)
 _OVERFLOWING = """() => [...document.querySelectorAll('*')]
-  .filter(e => e.clientHeight > 0 && (e.scrollHeight > e.clientHeight
+  .filter(e => e.clientHeight > 0 && ((e.scrollHeight > e.clientHeight && !e.classList.contains('cut'))
     || (e.scrollWidth > e.clientWidth && !e.classList.contains('nw'))))
   .map(e => (e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 40))"""
 

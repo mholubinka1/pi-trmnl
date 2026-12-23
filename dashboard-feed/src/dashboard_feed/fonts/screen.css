@@ -1,6 +1,11 @@
+  /* U+2026, the ellipsis on cut-off text, is left to the next font: the Rail Alphabet look-alike draws it as an arrow,
+     and bold Railway as a line. */
   @font-face { font-family: "Rail Alphabet"; font-weight: 400; font-display: swap;
-    src: url("http://dashboard-feed:8080/fonts/britrln_.ttf"); }
+    src: url("http://dashboard-feed:8080/fonts/britrln_.ttf");
+    unicode-range: U+0-2025, U+2027-10FFFF; }
   @font-face { font-family: "Rail Alphabet"; font-weight: 700; font-display: swap;
-    src: url("http://dashboard-feed:8080/fonts/britrdn_.ttf"); }
+    src: url("http://dashboard-feed:8080/fonts/britrdn_.ttf");
+    unicode-range: U+0-2025, U+2027-10FFFF; }
   @font-face { font-family: "Railway"; font-weight: 400; font-display: swap;
-    src: url("http://dashboard-feed:8080/fonts/Railway.otf"); }
+    src: url("http://dashboard-feed:8080/fonts/Railway.otf");
+    unicode-range: U+0-2025, U+2027-10FFFF; }
