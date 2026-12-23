@@ -98,7 +98,7 @@
         {% comment %}Both dates are read as local midnights, so tomorrow is a day away, give or take the hour a clock
           change adds or takes. Each threshold sits half a day from the days on either side.{% endcomment %}
         {% assign today_s = source_1.generated_at | slice: 0, 10 | date: "%s" %}{% assign until_bins = source_1.bins.date | date: "%s" | minus: today_s %}
-        <div class="bins nw"><span class="b">Waste Collections:</span> {% if until_bins < 43200 %}Today{% elsif until_bins < 129600 %}Tomorrow{% else %}{{ source_1.bins.date | date: "%a %-d %b" }}{% endif %} &ndash; {% for bin in source_1.bins.bins %}{% unless forloop.first %}, {% endunless %}{{ bin | escape }}{% endfor %}</div>{% endif %}
+        <div class="bins nw"><span class="b">Next Collections:</span> {% if until_bins < 43200 %}Today{% elsif until_bins < 129600 %}Tomorrow{% else %}{{ source_1.bins.date | date: "%a %-d %b" }}{% endif %} &ndash; {% for bin in source_1.bins.bins %}{% unless forloop.first %}, {% endunless %}{{ bin | escape }}{% endfor %}</div>{% endif %}
         {% if uv != nil or air or pollen %}<div class="air cut"><span>{% assign sep = "" %}{% if uv != nil %}UV {{ uv }}{% assign sep = " &middot; " %}{% endif %}{% if air %}{{ sep }}A/Q {{ air }}{% assign sep = " &middot; " %}{% endif %}{% if pollen %}{{ sep }}P/C {{ pollen.level }}{% endif %}</span>{% if pollen %}<span> ({{ pollen.type }})</span>{% endif %}</div>{% endif %}
       </div>{% endif %}
     </div>
@@ -148,7 +148,7 @@
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
       <span>{% if day.rain_pct != nil %}{% unless day.rain_pct == 0 and falling contains day.icon %}{{ day.rain_pct }}%{% endunless %}{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
     {% endfor %}{% endif %}
-    <div class="title"><span class="b">Disruptions</span></div>
+    <div class="title"><span class="b">Travel Disruptions</span></div>
     {% if source_1.disruptions.size > 0 %}
     {% comment %}Each summary gets an equal share of the column's 944px, less the 38px headings, the 40px rows above and
       30px for the time updated; then less 26px for its top line, padding and rule, in 21px lines, from 1 to 6.{% endcomment %}

@@ -43,6 +43,11 @@ class BoardAnswer:
     has_overground: bool  # whether London Overground runs any departure on the card
     trains: frozenset[Train]  # every service on the board, whichever way it goes
 
+    @property
+    def is_empty(self) -> bool:
+        """Whether the card lists no departures."""
+        return not any(way["departures"] for way in self.directions)
+
 
 def _status(service: dict[str, Any]) -> tuple[str, str | None]:
     """The departure's status and, when it runs late, its expected time."""

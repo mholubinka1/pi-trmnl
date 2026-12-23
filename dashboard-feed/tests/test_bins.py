@@ -127,7 +127,7 @@ def test_the_header_shows_the_next_bin_day() -> None:
         text = screen_text(render(get()))
 
     # Then the header shows the day and both bins by their short names
-    assert "Waste Collections: Thu 17 Dec – Recycling, Food" in text
+    assert "Next Collections: Thu 17 Dec – Recycling, Food" in text
 
 
 @pytest.fixture
@@ -167,7 +167,7 @@ def test_a_bin_day_is_named_today_or_tomorrow_and_otherwise_dated(
     text = screen_text(render(document))
 
     # Then today and tomorrow are named, and any later day has its weekday and date
-    assert f"Waste Collections: {shown} – Food" in text
+    assert f"Next Collections: {shown} – Food" in text
 
 
 def test_there_is_no_bin_day_until_the_bin_reminder_answers() -> None:
@@ -180,7 +180,7 @@ def test_there_is_no_bin_day_until_the_bin_reminder_answers() -> None:
 
     # Then no bin day is shown
     assert document["bins"] is None
-    assert "Waste Collections" not in screen_text(render(document))
+    assert "Next Collections" not in screen_text(render(document))
 
 
 def test_without_a_bins_block_the_bin_reminder_is_never_called(
@@ -397,7 +397,7 @@ def test_bin_day_shows_when_the_air_beside_it_is_unknown() -> None:
     text = screen_text(render(document))
 
     # Then bin day is still shown
-    assert "Waste Collections: Tue 15 Dec – Recycling, Food" in text
+    assert "Next Collections: Tue 15 Dec – Recycling, Food" in text
 
 
 def test_a_bin_name_is_shown_as_written_not_as_markup() -> None:
@@ -409,7 +409,7 @@ def test_a_bin_name_is_shown_as_written_not_as_markup() -> None:
     text = screen_text(render(document))
 
     # Then the whole name shows
-    assert "Waste Collections: Tue 15 Dec – Glass <Jars> & Tins" in text
+    assert "Next Collections: Tue 15 Dec – Glass <Jars> & Tins" in text
 
 
 async def never(_: httpx.Request) -> httpx.Response:

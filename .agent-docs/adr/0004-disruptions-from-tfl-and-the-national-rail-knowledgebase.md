@@ -1,6 +1,6 @@
 # Disruptions come from TfL for TfL lines, and from two National Rail feeds for National Rail
 
-Each rail and tram card shows its line status in its title, and the Disruptions section shows each card's next
+Each rail and tram card shows its line status in its title, and the Travel Disruptions section shows each card's next
 disruption. TfL runs the trams and the London Overground lines, so for those the feed uses TfL's line status for
 today through the next 14 days, keeping disruptions that list the card's stop or affect the whole line. For National
 Rail stations the feed reads two products from Rail Data Marketplace, each with its own subscription key:
@@ -58,6 +58,9 @@ The feed must see a station's trains before it can match by stretch. Until it ha
 apply. Once it has seen any, a company none of whose trains it has seen is taken not to serve the station. If the feed
 restarts while all of one company's trains there are replaced, that company's work is not shown until one runs again.
 
-The feed learns that a station is on the London Overground from a departure on its card run by it, so other stations
-cost no TfL calls. If the feed restarts while no such train is listed, such as during a full closure, that station shows
-no TfL status until one is.
+The feed learns that a station is on the London Overground from a departure on its card run by it. A card with no
+departures says nothing either way, so the feed asks TfL whether an Overground station has that name. Otherwise a
+restart at night or during a full closure would hide the closure. That costs one TfL search after a restart for each
+empty card whose station is not on the Overground.
+If the feed restarts while an Overground station's card lists only another company's trains, that station shows no TfL
+status until its card is empty or an Overground train is on it.

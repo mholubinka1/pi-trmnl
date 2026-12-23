@@ -19,6 +19,7 @@ from dashboard_feed.bins import BinReminder
 from dashboard_feed.clock import Clock, LocalClock, within
 from dashboard_feed.config import Settings
 from dashboard_feed.line_status import (
+    NO_STATION,
     Station,
     Status,
     card_status,
@@ -73,8 +74,18 @@ FONT_TYPES = {
 def _at_station(
     station_name: str, disruption: dict[str, str] | None
 ) -> dict[str, str] | None:
-    """A card's disruption as the Disruptions section lists it, if it has one."""
+    """A card's disruption as the Travel Disruptions section lists it, if it has one."""
     return {"station": station_name, **disruption} if disruption else None
+
+
+def _needs_lookup(station: Station | None, board: BoardAnswer) -> bool:
+    """Whether to ask TfL for the station of a card with this board. An unknown station
+    is asked for when the board shows a London Overground train, or no trains at all. A
+    station that TfL did not have is asked for again only when the board shows such a
+    train."""
+    if station is None:
+        return board.has_overground or board.is_empty
+    return station == NO_STATION and board.has_overground
 
 
 @dataclass(frozen=True)
@@ -119,6 +130,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._forecast_stale = False
         self._air = AirQuality()
         self._stations: list[Station | None] = [None] * len(settings.boards)
+        # Each board's answer that decides whether its station counts: the latest to show
+        # a London Overground train or, until one does, the latest of all.
+        self._evidence: list[BoardAnswer | None] = [None] * len(settings.boards)
         self._statuses: list[Status] = []
         self._line_status_started: datetime.datetime | None = None
         self._national_rail = NationalRail(
@@ -250,7 +264,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         due."""
         latest = await self._refresh_round_if_due(now)
         await asyncio.gather(
-            self._refresh_line_status_if_due(latest),
+            self._refresh_line_status_if_due(),
             self._refresh_national_rail_if_due(latest),
         )
         return latest
@@ -260,7 +274,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if not self._is_quiet(now):
             await self._national_rail.refresh_if_due(now, latest.boards)
 
-    async def _refresh_line_status_if_due(self, latest: _Round) -> None:
+    async def _refresh_line_status_if_due(self) -> None:
         # The clock is read again before the lookups and before the status call: the
         # calls before each take time, in which the quiet window can begin. A lookup
         # under way finishes.
@@ -269,7 +283,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if self._is_quiet(now) or (started and within(started, now, LINE_STATUS_TTL)):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
-        looked_up = await self._learn_stations(app_key, latest)
+        starts_ttl = await self._learn_stations(app_key)
         now = self._clock.now()
         if self._is_quiet(now):
             return
@@ -279,28 +293,35 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if stop.is_tram
         ]
         lines = {line for station in stations for line in station.lines}
-        # The TTL runs from a TfL call. With none made, a failed board may yet show
-        # an Overground station, so ask again.
-        if looked_up or lines:
+        # The TTL runs from a TfL call. With no line to ask about, the next refresh tries
+        # again if no lookup was made, or if all the lookups found was that empty cards'
+        # stations are not on the Overground: another card may yet need one.
+        if starts_ttl or lines:
             self._line_status_started = now
         self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
 
-    async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
-        """Look up each London Overground station not yet known; whether any was."""
-        unknown = {
-            index: board.location_name
-            for index, board in enumerate(latest.boards)
-            if self._stations[index] is None
-            and board
-            and board.has_overground
-            and board.location_name
+    async def _learn_stations(self, app_key: str) -> bool:
+        """Look up each station that needs it; whether that starts the TTL. It does
+        not if all it found is that empty cards' stations are not on the Overground."""
+        wanted = {
+            index: (board, board.location_name)
+            for index, (station, board) in enumerate(
+                zip(self._stations, self._evidence)
+            )
+            if board and board.location_name and _needs_lookup(station, board)
         }
         found = await asyncio.gather(
-            *(find_station(self._client, app_key, name) for name in unknown.values())
+            *(
+                find_station(self._client, app_key, name, expected=board.has_overground)
+                for board, name in wanted.values()
+            )
         )
-        for index, station in zip(unknown, found):
+        for index, station in zip(wanted, found):
             self._stations[index] = station
-        return bool(unknown)
+        return any(
+            board.has_overground or station != NO_STATION
+            for (board, _), station in zip(wanted.values(), found)
+        )
 
     async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:
         if self._latest is None or not self._latest.fresh_at(now):
@@ -327,7 +348,17 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             for index, result in enumerate(results):
                 if result is not None:
                     successes[index] = now
+        self._keep_evidence(board_results)
         return _Round(now, list(board_results), list(stop_results))
+
+    def _keep_evidence(self, answers: Sequence[BoardAnswer | None]) -> None:
+        """A failed board says nothing, and an Overground train once shown stands."""
+        for index, answer in enumerate(answers):
+            evidence = self._evidence[index]
+            if answer and (
+                answer.has_overground or not (evidence and evidence.has_overground)
+            ):
+                self._evidence[index] = answer
 
     def _learn_identities(
         self,
@@ -346,22 +377,29 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if result is not None:
                 self._identities[index] = self._identities[index].seen(stop, result)
 
+    def _counted_station(self, index: int) -> Station | None:
+        """A board's station, if known and its card is empty or has ever shown a
+        London Overground train."""
+        evidence = self._evidence[index]
+        if evidence and (evidence.has_overground or evidence.is_empty):
+            return self._stations[index]
+        return None
+
     def _render_rail(
         self, now: datetime.datetime, latest: _Round
     ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
         """The boards' entries and their disruptions."""
         rail: list[dict[str, Any]] = []
         disruptions: list[dict[str, str]] = []
-        for board, answer, fetched_at, station in zip(
-            self._settings.boards,
-            latest.boards,
-            self._board_success,
-            self._stations,
+        for index, (board, answer, fetched_at) in enumerate(
+            zip(self._settings.boards, latest.boards, self._board_success)
         ):
             entry = render_board(
                 board, answer.directions if answer else None, fetched_at
             )
-            line_status, disruption = self._board_status(board.crs, station, now)
+            line_status, disruption = self._board_status(
+                board.crs, self._counted_station(index), now
+            )
             if listed := _at_station(board.name, disruption):
                 disruptions.append(listed)
             rail.append({**entry, "line_status": line_status})

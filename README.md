@@ -359,14 +359,15 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 `http://dashboard-feed:8080/dashboard.json`.
 
 For tram stops and London Overground stations it also asks TfL for line status, today and the next 14 days, at most
-every 15 minutes and never in the quiet window. An Overground station's TfL stop and lines are looked up by its name.
+every 15 minutes and never in the quiet window. An Overground station's TfL stop and lines are looked up by its name,
+once an Overground train is on its card or while the card has no trains.
 For National Rail stations, two optional keys (see [Set up config.yml](#set-up-configyml)) add the railway's own
 disruption news. `rail.disruptions_api_key` adds unplanned disruption at each station now, shown as "Disruption".
 `rail.kb_api_key` adds planned work in the next 14 days, matched to each station by name and by where its trains go,
 and shown as "Engineering works" while it is under way at the station. Planned work is matched from free text, so some
 is missed and some is wrong. Each feed is called at most every 15 minutes and never in the quiet window.
 
-With the optional `bins` block, the header shows the next bin day under the date, for example "Waste Collections: Tue 29
+With the optional `bins` block, the header shows the next bin day under the date, for example "Next Collections: Tue 29
 Dec – Paper, Refuse, Food", or "Today" or "Tomorrow" in place of the date. It comes from
 [bromley-bin-reminder](https://github.com/mholubinka1/bromley-bin-reminder), asked at most once an hour, or every 10
 minutes while it is failing, and never in the quiet window. While it cannot be reached, the last bin day known stays

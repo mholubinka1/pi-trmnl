@@ -280,7 +280,7 @@ def test_an_unplanned_incident_at_the_station_is_its_status_and_disruption() -> 
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream)
 
-    # Then Fernhill's title says so, and the Disruptions section has it with its
+    # Then Fernhill's title says so, and the Travel Disruptions section has it with its
     # route text, for today
     assert document["rail"][0]["line_status"] == "Disruption"
     assert document["disruptions"] == [
@@ -333,7 +333,7 @@ def test_planned_work_that_names_the_station_is_its_next_disruption() -> None:
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream)
 
-    # Then the Disruptions section has it with its route text and dates, and the
+    # Then the Travel Disruptions section has it with its route text and dates, and the
     # title does not change, since it is not under way
     assert document["disruptions"] == [
         {
@@ -829,7 +829,7 @@ def test_planned_work_further_along_is_listed_but_is_not_the_status(
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream)
 
-    # Then the Disruptions section has it, and Fernhill's title does not change
+    # Then the Travel Disruptions section has it, and Fernhill's title does not change
     assert [d["summary"] for d in document["disruptions"]] == [summary]
     assert document["rail"][0]["line_status"] is None
 

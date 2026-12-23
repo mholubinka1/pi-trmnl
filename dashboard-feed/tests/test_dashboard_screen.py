@@ -351,7 +351,7 @@ def test_disruptions_are_listed_below_upcoming_with_their_days(
     # Then the section follows Upcoming, with the station, the days and the summary
     section = text[text.index("Upcoming") :]
     assert (
-        f"Disruptions Alder Park {days} No service between Alder Park & Ashby."
+        f"Travel Disruptions Alder Park {days} No service between Alder Park & Ashby."
         in section
     )
     assert "No known disruptions" not in text
@@ -367,4 +367,4 @@ def test_the_disruptions_section_says_when_none_are_known(name: str) -> None:
     text = screen_text(render(document))
 
     # Then the section is there and says so
-    assert "Disruptions No known disruptions" in text
+    assert "Travel Disruptions No known disruptions" in text
