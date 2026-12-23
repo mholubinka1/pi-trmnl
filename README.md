@@ -429,7 +429,8 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
   **Knowledgebase Incidents data feed** for the second, which adds planned work. Setup keeps them. An older image
   refuses these keys, so pull the new image before adding them.
 - `schedule`: `refresh_seconds`, how often the Kindle asks for the screen. A config from before the sleep window was
-  removed also has `sleep_start` and `sleep_end`: delete both, or the feed refuses to start.
+  removed also has `sleep_start` and `sleep_end`. The new image refuses to start with them and an older one refuses to
+  start without them, so pull the new image, then delete both before starting it.
 - `boards`: rail stations in screen order, each with one or two directions and the destination CRS codes for each.
 - `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.
 - `weather`: your home `postcode` and `days` (1 to 7) of forecast to show. The block is required. The postcode is

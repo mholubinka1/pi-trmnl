@@ -338,6 +338,22 @@ def test_an_answer_that_cannot_be_read_keeps_the_last_bin_day(
     assert document["bins"] == {"date": "2026-12-17", "bins": ["Food"]}
 
 
+def test_the_bin_reminder_is_asked_once_an_hour_at_night_too() -> None:
+    # Given a bin day fetched at 23:00
+    reminder = BinReminder(collection("2026-12-17", "Food Waste"))
+    clock = SettableClock(datetime.datetime(2026, 12, 16, 23, 0, tzinfo=LONDON))
+    with running_feed(reminder, clock) as get:
+        get()
+
+        # When the dashboard is requested every 10 minutes until 07:00
+        for _ in range(8 * 6):
+            clock.advance(minutes=10)
+            get()
+
+    # Then the bin reminder was called again every hour
+    assert reminder.calls == 1 + 8
+
+
 def test_a_name_the_table_does_not_know_is_given_in_full() -> None:
     # Given a collection of every bin the council has, and one it has just added
     reminder = BinReminder(
