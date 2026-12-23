@@ -1,5 +1,8 @@
 # Carry the live-check notes into slices #12 and #13
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 The previous session's handoff ends with notes for two unbuilt transport-feed slices. #12 is the brief cache and quiet window, and #13 is the container on the Pi. The notes live only in that handoff file. Whoever picks up those slices reads the issues file and the GitHub issues, not the handoff, so they would miss them.

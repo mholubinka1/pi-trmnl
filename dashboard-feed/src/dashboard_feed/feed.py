@@ -244,15 +244,12 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         """The departures round, then line status and National Rail's feeds, each if
         due."""
         latest = await self._refresh_round_if_due(now)
+        now = self._clock.now()  # the round took time; the TTL runs from the calls
         await asyncio.gather(
             self._refresh_line_status_if_due(),
-            self._refresh_national_rail_if_due(latest),
+            self._national_rail.refresh_if_due(now, latest.boards),
         )
         return latest
-
-    async def _refresh_national_rail_if_due(self, latest: _Round) -> None:
-        now = self._clock.now()  # the round took time; the TTL runs from the calls
-        await self._national_rail.refresh_if_due(now, latest.boards)
 
     async def _refresh_line_status_if_due(self) -> None:
         # The clock is read again before the status call: the calls before it take
