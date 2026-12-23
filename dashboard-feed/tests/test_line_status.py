@@ -800,13 +800,27 @@ def test_a_london_overground_station_with_no_trains_listed_has_its_status() -> N
     assert [entry["station"] for entry in document["disruptions"]] == ["Fernhill"]
 
 
+@pytest.mark.parametrize(
+    ("search", "interchange"),
+    [
+        pytest.param({"matches": []}, FERNHILL_HUB, id="no match of that name"),
+        pytest.param(
+            FERNHILL_MATCHES,
+            {"naptanId": "HUBFNH", "children": []},
+            id="no overground lines",
+        ),
+    ],
+)
 def test_an_empty_card_tfl_has_no_overground_station_for_is_searched_for_once(
+    search: dict[str, Any],
+    interchange: dict[str, Any],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    # Given Fernhill with no trains listed, and no Overground station of that name
+    # Given Fernhill with no trains listed, which TfL does not have on the Overground
     upstream = Upstream(line("heron", "Heron", disruption()))
     upstream.board = answers(NO_TRAINS)
-    upstream.search = answers({"matches": [{"id": "HUBASB", "name": "Ashby"}]})
+    upstream.search = answers(search)
+    upstream.interchange = answers(interchange)
     clock = SettableClock(EIGHT_AM)
     with running_feed(upstream, clock, FERNHILL_ONLY) as get:
         get()
@@ -918,10 +932,11 @@ def test_a_station_not_found_while_empty_is_searched_for_once_a_train_shows() ->
     with running_feed(upstream, clock, FERNHILL_ONLY) as get:
         get()
 
-        # When a London Overground train is listed, and TfL then has the station
+        # When a London Overground train is listed a minute later, and TfL then has
+        # the station
         upstream.board = answers(board())
         upstream.search = answers(FERNHILL_MATCHES)
-        clock.advance(15 * 60)
+        clock.advance(60)
         (station,) = get()["rail"]
 
     # Then the station has its status

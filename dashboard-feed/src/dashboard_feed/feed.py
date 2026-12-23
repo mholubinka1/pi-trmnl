@@ -282,7 +282,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if self._is_quiet(now) or (started and within(started, now, LINE_STATUS_TTL)):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
-        looked_up = await self._learn_stations(app_key, latest)
+        waits = await self._learn_stations(app_key, latest)
         now = self._clock.now()
         if self._is_quiet(now):
             return
@@ -292,14 +292,15 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if stop.is_tram
         ]
         lines = {line for station in stations for line in station.lines}
-        # The TTL runs from a TfL call. With none made, a failed board may yet show
-        # an Overground station, so ask again.
-        if looked_up or lines:
+        # The TTL runs from a TfL call. With none made, or none that matters, any card
+        # may yet show an Overground station, so ask again.
+        if waits or lines:
             self._line_status_started = now
         self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
 
     async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
-        """Look up each station that needs it; whether any did."""
+        """Look up each station that needs it. Whether to wait before the next: not
+        when all it found is that empty cards' stations are not TfL's."""
         unknown = {
             index: (board.location_name, board.has_overground)
             for index, (station, board) in enumerate(zip(self._stations, latest.boards))
@@ -313,7 +314,10 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         )
         for index, station in zip(unknown, found):
             self._stations[index] = station
-        return bool(unknown)
+        return any(
+            has_train or station != NO_STATION
+            for (_, has_train), station in zip(unknown.values(), found)
+        )
 
     async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:
         if self._latest is None or not self._latest.fresh_at(now):
