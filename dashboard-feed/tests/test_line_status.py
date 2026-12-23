@@ -201,11 +201,7 @@ def settings(cards: dict[str, Any]) -> Settings:
         {
             "tfl": {"app_key": TFL_KEY},
             "rail": {"api_key": "test-rail-key"},
-            "schedule": {
-                "sleep_start": "00:30",
-                "sleep_end": "06:30",
-                "refresh_seconds": 60,
-            },
+            "schedule": {"refresh_seconds": 60},
             "weather": {"postcode": "ZZ1 1ZZ", "days": 7},
             **cards,
         }
@@ -621,25 +617,6 @@ def test_the_15_minutes_run_from_the_line_status_call_not_the_request(
 
     # Then only the second is 15 minutes after the first line status call
     assert (early, len(upstream.line_status_requests)) == (1, 2)
-
-
-@pytest.mark.parametrize("slow", ["board", "search"])
-def test_no_line_status_call_starts_once_the_quiet_window_has(slow: str) -> None:
-    # Given a request 2 seconds before the quiet window, during which the departures
-    # or the station search take 5 seconds
-    clock = SettableClock(datetime.datetime(2026, 12, 14, 0, 29, 58, tzinfo=LONDON))
-    upstream = Upstream(line("heron", "Heron", disruption()))
-    setattr(upstream, slow, taking(5, clock, getattr(upstream, slow)))
-
-    # When Terminus GETs /dashboard.json
-    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
-        document = get()
-
-    # Then the departures show, and neither a station search nor a line status call
-    # starts once the window has begun
-    assert document["rail"][0]["status"] == "available"
-    assert len(upstream.search_requests) == (1 if slow == "search" else 0)
-    assert upstream.line_status_requests == []
 
 
 def test_a_london_overground_station_carries_its_lines_status_and_disruption() -> None:

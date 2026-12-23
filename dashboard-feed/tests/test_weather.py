@@ -45,19 +45,13 @@ class SettableClock:
 
 def settings(
     days: int = 3,
-    sleep_start: str = "00:30",
-    sleep_end: str = "06:30",
     postcode: str = POSTCODE,
 ) -> Settings:
     return Settings.model_validate(
         {
             "tfl": {"app_key": "test-tfl-key"},
             "rail": {"api_key": "test-rail-key"},
-            "schedule": {
-                "sleep_start": sleep_start,
-                "sleep_end": sleep_end,
-                "refresh_seconds": 60,
-            },
+            "schedule": {"refresh_seconds": 60},
             "boards": [],
             "bus_stops": [{"naptan_id": BUS_STOP}],
             "weather": {"postcode": postcode, "days": days},
@@ -278,12 +272,6 @@ def part(
     }
 
 
-def awake_all_night() -> Settings:
-    """Settings whose quiet window is a quarter of an hour at 03:30, so the feed
-    fetches at any other time of night."""
-    return settings(sleep_start="03:30", sleep_end="03:45")
-
-
 @pytest.mark.parametrize(
     ("time", "names"),
     [
@@ -300,13 +288,13 @@ def awake_all_night() -> Settings:
 def test_today_runs_from_the_part_of_the_day_now_to_the_night_that_ends_it(
     time: str, names: list[str]
 ) -> None:
-    # Given an Open-Meteo forecast with hourly data, and the feed awake all night
+    # Given an Open-Meteo forecast with hourly data
     upstream = Upstream()
     hours, minutes = map(int, time.split(":"))
     clock = SettableClock(
         datetime.datetime(2026, 12, 15, hours, minutes, tzinfo=LONDON)
     )
-    with running_feed(upstream, clock, awake_all_night()) as get:
+    with running_feed(upstream, clock) as get:
         # When Terminus GETs /dashboard.json at that time
         weather = get()["weather"]
 
@@ -385,7 +373,7 @@ def test_overnight_in_summer_time_runs_to_six_on_the_next_local_date() -> None:
     upstream.weather = forecast(hourly={"time": local_times})
     # And the feed rendering at 23:30 BST, which is 22:30 on the 14th in UTC
     clock = SettableClock(datetime.datetime(2026, 7, 14, 22, 30, tzinfo=datetime.UTC))
-    with running_feed(upstream, clock, awake_all_night()) as get:
+    with running_feed(upstream, clock) as get:
         # When Terminus GETs /dashboard.json
         weather = get()["weather"]
 
@@ -869,45 +857,6 @@ def test_a_failing_postcodes_io_is_called_once_every_ten_minutes() -> None:
     assert len(upstream.postcode_requests) == 1
 
 
-def test_neither_postcodes_io_nor_open_meteo_is_called_in_the_quiet_window() -> None:
-    # Given the quiet window
-    upstream = Upstream()
-    clock = SettableClock(datetime.datetime(2026, 12, 14, 3, 0, tzinfo=LONDON))
-    with running_feed(upstream, clock) as get:
-        # When Terminus GETs /dashboard.json
-        get()
-
-    # Then neither postcodes.io nor Open-Meteo is called
-    assert upstream.postcode_requests == []
-    assert upstream.weather_requests == []
-
-
-def test_open_meteo_is_not_called_when_the_quiet_window_starts_during_the_lookup() -> (
-    None
-):
-    # Given a postcode lookup at 00:29 that takes until 00:31, past the 00:30 sleep start
-    upstream = Upstream()
-    clock = SettableClock(datetime.datetime(2026, 12, 14, 0, 29, tzinfo=LONDON))
-
-    def slow(request: httpx.Request) -> httpx.Response:
-        clock.advance(120)
-        return located(request)
-
-    upstream.postcode = slow
-    with running_feed(upstream, clock) as get:
-        # When Terminus GETs /dashboard.json at 00:29
-        get()
-        calls_asleep = upstream.weather_requests + upstream.air_requests
-
-        # And again once the feed is awake
-        clock.moment = datetime.datetime(2026, 12, 14, 6, 20, tzinfo=LONDON)
-        weather = get()["weather"]
-
-    # Then neither forecast nor air quality is asked for until the feed is awake
-    assert calls_asleep == []
-    assert (weather["status"], weather["air_quality"]) == ("available", "Fair")
-
-
 def test_a_postcode_written_in_lower_case_without_a_space_is_looked_up_normally() -> (
     None
 ):
@@ -1256,36 +1205,11 @@ def test_weather_is_unavailable_until_open_meteo_first_answers() -> None:
     )
 
 
-def test_open_meteo_is_not_called_in_the_quiet_window() -> None:
-    # Given a forecast fetched at 00:29, just before the 00:30 sleep start
-    upstream = Upstream()
-    clock = SettableClock(datetime.datetime(2026, 12, 14, 0, 29, tzinfo=LONDON))
-    with running_feed(upstream, clock) as get:
-        get()
-
-        # When Terminus GETs /dashboard.json at 03:00
-        clock.moment = datetime.datetime(2026, 12, 14, 3, 0, tzinfo=LONDON)
-        document = get()
-
-    # Then no further call is made, and the 00:29 forecast is served as it is
-    assert len(upstream.weather_requests) == 1
-    assert document["asleep"] is True
-    weather = document["weather"]
-    assert (weather["status"], weather["stale"], weather["fetched_at"]) == (
-        "available",
-        False,
-        "2026-12-14T00:29:00+00:00",
-    )
-
-
 def test_a_failed_fetch_in_the_repeated_october_hour_is_still_stale() -> None:
-    # Given a screen that sleeps from 02:30, so the feed is awake through the
-    # repeated 01:00-02:00 hour, and a forecast fetched at 01:30 BST
+    # Given a forecast fetched at 01:30 BST, in the repeated 01:00-02:00 hour
     upstream = Upstream()
     clock = SettableClock(datetime.datetime(2026, 10, 25, 0, 30, tzinfo=datetime.UTC))
-    with running_feed(
-        upstream, clock, settings(sleep_start="02:30", sleep_end="07:00")
-    ) as get:
+    with running_feed(upstream, clock) as get:
         get()
 
         # When Open-Meteo fails at 01:30 GMT, an hour later
@@ -1363,12 +1287,10 @@ def october_clock_change(codes: list[int]) -> Reply:
 
 
 @contextmanager
-def awake_through_the_repeated_hour(upstream: Upstream) -> Iterator[Get]:
-    """A feed awake through the repeated 01:00-02:00 hour, at 01:30 BST."""
+def in_the_repeated_hour(upstream: Upstream) -> Iterator[Get]:
+    """A feed at 01:30 BST, in the repeated 01:00-02:00 hour."""
     clock = SettableClock(datetime.datetime(2026, 10, 25, 0, 30, tzinfo=datetime.UTC))
-    with running_feed(
-        upstream, clock, settings(sleep_start="02:30", sleep_end="07:00")
-    ) as get:
+    with running_feed(upstream, clock) as get:
         yield get
 
 
@@ -1392,7 +1314,7 @@ def test_the_overnight_through_the_repeated_october_hour_counts_only_its_second_
     )
     # And the feed rendering at 01:30 GMT, after the BST pass is over
     clock = SettableClock(datetime.datetime(2026, 10, 25, 1, 30, tzinfo=datetime.UTC))
-    with running_feed(upstream, clock, awake_all_night()) as get:
+    with running_feed(upstream, clock) as get:
         # When Terminus GETs /dashboard.json
         weather = get()["weather"]
 
@@ -1411,7 +1333,7 @@ def test_rain_stopping_in_the_repeated_october_hour_says_so() -> None:
     # Given rain at 00:00 and 01:00 BST, dry from 01:00 GMT, the repeated hour
     upstream = Upstream()
     upstream.weather = october_clock_change([61, 61, 3])
-    with awake_through_the_repeated_hour(upstream) as get:
+    with in_the_repeated_hour(upstream) as get:
         # When Terminus GETs /dashboard.json at 01:30 BST, the first pass
         weather = get()["weather"]
 

@@ -151,11 +151,7 @@ def test_setup_writes_a_complete_config_from_the_keys_and_a_known_postcode(
     assert written == {
         "tfl": {"app_key": "test-tfl-key"},
         "rail": {"api_key": "test-rail-key"},
-        "schedule": {
-            "sleep_start": "00:30",
-            "sleep_end": "06:30",
-            "refresh_seconds": 60,
-        },
+        "schedule": {"refresh_seconds": 60},
         "boards": [],
         "bus_stops": [],
         "weather": {"postcode": "ZZ1 1ZZ", "days": 5},

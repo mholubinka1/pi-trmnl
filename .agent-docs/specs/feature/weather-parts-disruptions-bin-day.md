@@ -1,5 +1,8 @@
 # Weather by part of the day, line status and disruptions, air and pollen, and bin day
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 The Kindle's weather column is busy and short-sighted. Today lists the next six hours one by one, when the owner

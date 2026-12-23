@@ -22,7 +22,6 @@ STRING_FIELDS = (
     "platformName",
     "towards",
 )
-STALE_AFTER = datetime.timedelta(minutes=2)
 
 
 @dataclass(frozen=True)
@@ -98,21 +97,17 @@ class StopIdentity:
         )
 
 
-def render_stop(  # pylint: disable=too-many-arguments,too-many-positional-arguments
+def render_stop(
     stop: BusStop,
     predictions: list[Prediction] | None,
     identity: StopIdentity,
     fetched_at: datetime.datetime | None,
     now: datetime.datetime,
-    asleep: bool,
 ) -> dict[str, Any]:
     """A stop's entry in the schema's shape, as seen at now; None predictions
-    render it unavailable. Asleep, an arrival over STALE_AFTER past due is left out,
-    since no refresh is coming to replace it."""
+    render it unavailable."""
     status = "available" if predictions is not None else "unavailable"
     predictions = sorted(predictions or [], key=lambda p: p.expected)
-    if asleep:
-        predictions = [p for p in predictions if now - p.expected <= STALE_AFTER]
     entry = {
         "naptan_id": stop.naptan_id,
         "stop": (predictions[0].stop if predictions else None) or identity.stop,

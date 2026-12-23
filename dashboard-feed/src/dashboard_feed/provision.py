@@ -1,6 +1,5 @@
 """Setting Terminus up to show the dashboard on the Kindle."""
 
-import datetime
 import logging
 from collections.abc import Callable
 from typing import Any, Self, cast
@@ -78,10 +77,6 @@ class _Terminus:
     def update(self, kind: str, record_id: int, body: Any) -> dict[str, Any]:
         """Change a record; return it."""
         return cast(dict[str, Any], self._call("PATCH", f"{kind}/{record_id}", body))
-
-
-def _clock(moment: datetime.time) -> str:
-    return moment.strftime("%H:%M")
 
 
 def _upsert(
@@ -189,8 +184,9 @@ def _provision(
                 "model_id": model["id"],
                 "playlist_id": home["id"],
                 "refresh_rate": schedule.refresh_seconds,
-                "sleep_start_at": _clock(schedule.sleep_start),
-                "sleep_stop_at": _clock(schedule.sleep_end),
+                # Sent to clear them: Terminus keeps a value a PATCH leaves out.
+                "sleep_start_at": None,
+                "sleep_stop_at": None,
             }
         },
     )
@@ -206,8 +202,8 @@ def provision(
     sleep: Callable[[float], None],
 ) -> int:
     """Bring Terminus up to date to show the dashboard on the Kindle, creating what
-    is missing, with the login and the Kindle's sleep window and refresh rate; return
-    the exit code. Failures are one line, never a response body
+    is missing, with the login and the Kindle's refresh rate, and clear the Kindle's
+    sleep window; return the exit code. Failures are one line, never a response body
     or the password."""
     try:
         return _provision(login, schedule, template, client, sleep)

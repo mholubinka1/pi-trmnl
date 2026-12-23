@@ -1,5 +1,8 @@
 # Keep a stop's identity when nothing is due
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 A bus or tram stop's `stop`, `letter` and `towards` in `/dashboard.json` come only from TfL's arrival predictions.

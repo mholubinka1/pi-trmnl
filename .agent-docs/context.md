@@ -28,10 +28,6 @@ _Avoid_: panel, widget, tile
 One rail direction's or one tram stop's place in the screen's grid; a tram stop's card lists both directions' next arrivals together. The screen holds at most 8 cards and, below them, 5 bus stops.
 _Avoid_: slot, tile
 
-**Quiet window**:
-The time the dashboard-feed makes no upstream calls: from the Kindle's sleep start until 10 minutes before its sleep end, both set in `config.yml`'s `schedule` block.
-_Avoid_: night mode, off hours
-
 **Refresh**:
 One round of upstream calls, one per rail station and one per bus or tram stop (plus a StopPoint lookup for a stop with no Stop identity yet), made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. Line status is refreshed at most every 15 minutes. A board's `fetched_at` records its last successful refresh.
 _Avoid_: poll, sync, update

@@ -301,8 +301,8 @@ plugin's own README for that).
    It creates a `pi_trmnl_kindle_landscape` model, a copy of the Kindle's that lays the page out sideways, and moves
    the Kindle to it. Hold the Kindle in landscape to read the screen. Then it creates the "dashboard" extension, which
    fetches the feed every minute and renders the screen for that model, and waits up to 2 minutes for its first
-   render. Then it puts that screen in a "Home" playlist, assigns Home to the Kindle, and sets
-   the Kindle's sleep window and refresh rate from `schedule`. It is safe to run again: it updates what is there and
+   render. Then it puts that screen in a "Home" playlist, assigns Home to the Kindle, sets the Kindle's refresh rate
+   from `schedule` and clears any sleep window it has. It is safe to run again: it updates what is there and
    creates nothing twice. Run it again after changing `schedule` or updating the feed image, which carries the
    screen's template. It stops with one line naming the problem if Terminus can't be reached, refuses the login, or
    has no device with that label.
@@ -359,20 +359,19 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 `http://dashboard-feed:8080/dashboard.json`.
 
 For tram stops and London Overground stations it also asks TfL for line status, today and the next 14 days, at most
-every 15 minutes and never in the quiet window. An Overground station's TfL stop and lines are looked up by its name,
-once an Overground train is on its card or while the card has no trains.
+every 15 minutes. An Overground station's TfL stop and lines are looked up by its name, once an Overground train is on
+its card or while the card has no trains.
 For National Rail stations, two optional keys (see [Set up config.yml](#set-up-configyml)) add the railway's own
 disruption news. `rail.disruptions_api_key` adds unplanned disruption at each station now, shown as "Disruption".
 `rail.kb_api_key` adds planned work in the next 14 days, matched to each station by name and by where its trains go,
 and shown as "Engineering works" while it is under way at the station. Planned work is matched from free text, so some
-is missed and some is wrong. Each feed is called at most every 15 minutes and never in the quiet window.
+is missed and some is wrong. Each feed is called at most every 15 minutes.
 
 With the optional `bins` block, the header shows the next bin day under the date, for example "Next Collections: Tue 29
 Dec – Paper, Refuse, Food", or "Today" or "Tomorrow" in place of the date. It comes from
 [bromley-bin-reminder](https://github.com/mholubinka1/bromley-bin-reminder), asked at most once an hour, or every 10
-minutes while it is failing, and never in the quiet window. While it cannot be reached, the last bin day known stays
-until its date passes. For up to a day after a collection, the next one can be missing a bin, until the bin reminder reads
-the council's page again.
+minutes while it is failing. While it cannot be reached, the last bin day known stays until its date passes. For up to a
+day after a collection, the next one can be missing a bin, until the bin reminder reads the council's page again.
 
 In `dashboard.json`, each rail and tram entry's `line_status` is the status under way (or null), and `disruptions`
 lists each one's next disruption with its first and last days and a summary from TfL or National Rail.
@@ -429,7 +428,9 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
   Marketplace subscription: **National Rail Disruptions** for the first, which adds unplanned disruption, and
   **Knowledgebase Incidents data feed** for the second, which adds planned work. Setup keeps them. An older image
   refuses these keys, so pull the new image before adding them.
-- `schedule`: times must be quoted, for example `"06:30"`.
+- `schedule`: `refresh_seconds`, how often the Kindle asks for the screen. A config from before the sleep window was
+  removed also has `sleep_start` and `sleep_end`. The new image refuses to start with them and an older one refuses to
+  start without them, so pull the new image, then delete both before starting it.
 - `boards`: rail stations in screen order, each with one or two directions and the destination CRS codes for each.
 - `bus_stops`: bus and tram stops as NaPTAN ids, in screen order.
 - `weather`: your home `postcode` and `days` (1 to 7) of forecast to show. The block is required. The postcode is

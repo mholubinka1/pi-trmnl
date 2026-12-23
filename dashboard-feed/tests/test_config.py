@@ -35,21 +35,20 @@ def test_feed_refuses_to_start_and_names_a_missing_tfl_app_key(
     assert "tfl.app_key" in caplog.text
 
 
-@pytest.mark.parametrize("unquoted", ["06:30", "22:00"])
-def test_feed_refuses_an_unquoted_schedule_time_and_asks_for_a_quoted_one(
-    unquoted: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize("setting", ["sleep_start", "sleep_end"])
+def test_feed_refuses_a_leftover_sleep_setting_by_name(
+    setting: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
 ) -> None:
-    # Given a schedule time written unquoted: YAML 1.1 reads 06:30 as text but 22:00 as
-    # the base-60 number 1320, so every time must be quoted
-    config = VALID_CONFIG.replace('sleep_end: "06:30"', f"sleep_end: {unquoted}")
+    # Given a config.yml that still has a sleep time in its schedule
+    config = VALID_CONFIG.replace("schedule:\n", f'schedule:\n  {setting}: "06:30"\n')
 
     # When the feed starts
     exit_code = start_feed(config)
 
-    # Then validation fails with a message asking for a quoted string
-    assert exit_code != 0
-    assert "schedule.sleep_end" in caplog.text
-    assert "quoted" in caplog.text
+    # Then it refuses, naming only that setting
+    assert exit_code == 1
+    (refusal,) = caplog.messages
+    assert refusal.startswith(f"schedule.{setting}: ")
 
 
 def test_feed_refuses_to_start_when_the_config_file_is_missing(
@@ -117,22 +116,6 @@ def test_feed_refuses_a_key_given_twice(
     # Then it names the repeated key and exits 1
     assert exit_code == 1
     assert "timezone" in caplog.text
-
-
-@pytest.mark.parametrize("out_of_range", ["25:00", "06:75"])
-def test_feed_refuses_a_schedule_time_that_is_not_a_clock_time(
-    out_of_range: str, start_feed: StartFeed, caplog: pytest.LogCaptureFixture
-) -> None:
-    # Given a quoted schedule time past 23:59
-    config = VALID_CONFIG.replace('sleep_end: "06:30"', f'sleep_end: "{out_of_range}"')
-
-    # When the feed starts
-    exit_code = start_feed(config)
-
-    # Then it is refused as not a clock time
-    assert exit_code == 1
-    assert "schedule.sleep_end" in caplog.text
-    assert "quoted clock time" in caplog.text
 
 
 @pytest.mark.parametrize(

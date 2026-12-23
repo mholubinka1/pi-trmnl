@@ -17,22 +17,6 @@ _HEADER = "# Written by `dashboard-feed setup`.\n"
 KEPT_BLOCKS: dict[str, type[BaseModel]] = {"terminus": Terminus, "bins": Bins}
 
 
-class _Clock(str):
-    """A clock time, written quoted so config.yml reads it back as one."""
-
-
-class _Dumper(yaml.SafeDumper):
-    pass
-
-
-_Dumper.add_representer(
-    _Clock,
-    lambda dumper, data: dumper.represent_scalar(
-        "tag:yaml.org,2002:str", str(data), style='"'
-    ),
-)
-
-
 def write_config(
     config_file: Path,
     keys: dict[str, Any],
@@ -50,11 +34,7 @@ def write_config(
             for name in Rail.model_fields
             if keys["rail"].get(name) is not None
         },
-        "schedule": {
-            "sleep_start": _Clock("00:30"),
-            "sleep_end": _Clock("06:30"),
-            "refresh_seconds": 60,
-        },
+        "schedule": {"refresh_seconds": 60},
         "boards": boards,
         "bus_stops": bus_stops,
         "weather": {"postcode": postcode, "days": 5},
@@ -69,7 +49,7 @@ def write_config(
     mode = stat.S_IMODE(config_file.stat().st_mode)
     backup = config_file.with_name(config_file.name + ".bak")
     _replace(backup, config_file.read_bytes(), mode)
-    text = _HEADER + yaml.dump(settings, Dumper=_Dumper, sort_keys=False)
+    text = _HEADER + yaml.safe_dump(settings, sort_keys=False)
     _replace(config_file, text.encode("utf-8"), mode)
     return backup
 

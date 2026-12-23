@@ -19,8 +19,7 @@ calendar strip shows them next to each day's weather.
    shown with their start time in Europe/London, so that the strip reads correctly across the clock changes.
 4. As the operator, I want the secret iCal address only in `config.yml` and never logged, so that the calendar
    stays private.
-5. As the operator, I want at most one fetch every 15 minutes and none in the quiet window, so that usage stays
-   at a normal calendar-client rate.
+5. As the operator, I want at most one fetch every 15 minutes, so that usage stays at a normal calendar-client rate.
 6. As a household member, I want a failed calendar fetch to keep the last events, flagged stale, so that the
    strip doesn't empty during a Google outage.
 7. As a reviewer, I want the template's CI snapshot to include a busy week, so that overflow in the strip is
@@ -31,7 +30,7 @@ calendar strip shows them next to each day's weather.
 - **calendar source module**: same shape as the other sources. It fetches the iCal URL through the shared
   client and parses it with `icalendar` and `recurring-ical-events` over the window from today to today + N
   days (N = the weather `days`). Event summaries only; locations and descriptions are not served.
-- **Cache**: 15-minute TTL, stale-on-error, and the quiet window is respected.
+- **Cache**: 15-minute TTL, stale-on-error.
 - **Config**: the `calendar` block (`ical_url` as a `SecretStr`) becomes required. Its value is redacted in
   logs and in validation errors.
 - **Contract**: `calendar` in `dashboard.schema.json` becomes `{days[{date, events[{title, start_time|null,

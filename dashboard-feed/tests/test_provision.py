@@ -318,12 +318,10 @@ def test_provision_sets_up_an_empty_terminus_to_show_the_dashboard_on_the_kindle
     [home] = terminus.playlists
     assert home["name"] == "Home"
     assert home["items"] == [{"screen_id": screen["id"]}]
-    # and the Kindle shows Home in the landscape model, sleeping and refreshing as
-    # config.yml says
+    # and the Kindle shows Home in the landscape model, refreshing as config.yml says
     kindle = terminus.device()
     assert kindle["playlist_id"] == home["id"]
     assert kindle["model_id"] == landscape["id"]
-    assert (kindle["sleep_start_at"], kindle["sleep_stop_at"]) == ("00:30", "06:30")
     assert kindle["refresh_rate"] == 60
     # and no other device was touched
     assert terminus.device("Other Device")["playlist_id"] is None
@@ -430,36 +428,25 @@ def test_home_shows_the_landscape_screen_not_an_older_portrait_one(
     assert home["items"] == [{"screen_id": screen["id"]}]
 
 
-def test_a_changed_sleep_window_changes_only_the_kindles_sleep_settings(
+def test_provision_clears_a_sleep_window_the_kindle_already_has(
     run_provision: RunProvision,
 ) -> None:
-    # Given a provisioned Terminus
+    # Given a Terminus in which the Kindle and another device sleep at night
     terminus = FakeTerminus()
-    assert run_provision(VALID_CONFIG + TERMINUS_BLOCK, terminus) == 0
-    before = copy.deepcopy(
-        (terminus.extensions, terminus.exchanges, terminus.screens, terminus.playlists)
-    )
-    kindle_before = dict(terminus.device())
+    window = {"sleep_start_at": "04:30:00", "sleep_stop_at": "06:30:00"}
+    terminus.device().update(window)
+    terminus.device("Other Device").update(window)
 
-    # When the sleep window in config.yml changes and provision runs again
-    config = VALID_CONFIG.replace('"00:30"', '"23:15"').replace('"06:30"', '"07:00"')
-    exit_code = run_provision(config + TERMINUS_BLOCK, terminus)
+    # When provision runs
+    exit_code = run_provision(VALID_CONFIG + TERMINUS_BLOCK, terminus)
 
-    # Then the Kindle sleeps at the new times, and nothing else is different
+    # Then the Kindle no longer sleeps, and refreshes as config.yml says
     assert exit_code == 0
     kindle = terminus.device()
-    assert (kindle["sleep_start_at"], kindle["sleep_stop_at"]) == ("23:15", "07:00")
-    assert {**kindle, "sleep_start_at": None, "sleep_stop_at": None} == {
-        **kindle_before,
-        "sleep_start_at": None,
-        "sleep_stop_at": None,
-    }
-    assert (
-        terminus.extensions,
-        terminus.exchanges,
-        terminus.screens,
-        terminus.playlists,
-    ) == before
+    assert (kindle["sleep_start_at"], kindle["sleep_stop_at"]) == (None, None)
+    assert kindle["refresh_rate"] == 60
+    # and the other device still sleeps
+    assert terminus.device("Other Device").items() >= window.items()
 
 
 def test_provision_says_when_terminus_cannot_be_reached(
