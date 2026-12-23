@@ -561,7 +561,7 @@ def test_the_header_shows_the_air_quality_band(aqi: int, band: str) -> None:
     # Then the air quality is its band, the better one where two meet, and the header
     # shows it
     assert document["weather"]["air_quality"] == band
-    assert f"Air {band}" in screen_text(render(document))
+    assert f"A/Q {band}" in screen_text(render(document))
 
 
 def test_pollen_still_shows_when_no_air_quality_index_is_reported() -> None:
@@ -600,7 +600,7 @@ def test_the_header_names_the_pollen_type_at_the_highest_level() -> None:
 
     # Then the pollen is grass at High, and the header shows it
     assert document["weather"]["pollen"] == {"type": "grass", "level": "High"}
-    assert "Pollen High (grass)" in screen_text(render(document))
+    assert "P/C High (grass)" in screen_text(render(document))
 
 
 def test_of_two_pollen_types_at_the_same_level_the_one_with_more_grains_is_named() -> (
@@ -679,8 +679,8 @@ def test_no_pollen_is_shown_out_of_season(grains: float | None) -> None:
     # Then there is no pollen, and the header still shows the UV and air quality
     assert document["weather"]["pollen"] is None
     text = screen_text(render(document))
-    assert "UV 1 · Air Fair" in text
-    assert "Pollen" not in text
+    assert "UV 1 · A/Q Fair" in text
+    assert "P/C" not in text
 
 
 def test_a_failed_air_quality_call_leaves_the_forecast_and_uv_showing(
@@ -761,7 +761,7 @@ def test_air_quality_and_pollen_show_when_the_forecast_fails() -> None:
 
     # Then the header shows both beside the unavailable forecast
     assert document["weather"]["status"] == "unavailable"
-    assert "Air Fair · Pollen High (grass)" in screen_text(render(document))
+    assert "A/Q Fair · P/C High (grass)" in screen_text(render(document))
 
 
 def test_open_meteo_is_told_the_home_location_to_two_decimals_only() -> None:

@@ -132,6 +132,38 @@ def test_today_shows_one_row_per_part_of_the_day_above_the_days() -> None:
     assert overnight < text.index("Sat 9° / 3° 50% Clear")
 
 
+@pytest.mark.parametrize(
+    ("icon", "shown"),
+    [
+        ("clear", "0% "),
+        ("clear_night", "0% "),
+        ("partly_cloudy", "0% "),
+        ("cloudy", "0% "),
+        ("fog", "0% "),
+        ("drizzle", ""),
+        ("rain", ""),
+        ("snow", ""),
+        ("thunder", ""),
+    ],
+)
+def test_no_chance_of_rain_is_left_out_only_where_the_forecast_is_wet(
+    icon: str, shown: str
+) -> None:
+    # Given the Evening and Saturday each forecast with no chance of rain
+    document = fixture("normal")
+    evening, saturday = document["weather"]["parts"][1], document["weather"]["days"][1]
+    for row in (evening, saturday):
+        row.update(rain_pct=0, icon=icon, conditions="As forecast")
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then both say 0%, unless their conditions are wet, which 0% would contradict
+    assert f"Evening {evening['high_c']}° {shown}As forecast" in text
+    days = f"Sat {saturday['high_c']}° / {saturday['low_c']}°"
+    assert f"{days} {shown}As forecast" in text
+
+
 def test_stale_weather_is_marked_with_when_it_last_answered() -> None:
     # Given weather whose latest fetch failed, so the 16:41 forecast is served
     document = fixture("stale-weather")
@@ -236,6 +268,18 @@ def test_a_rail_directions_label_is_shown_as_written() -> None:
     assert "to to" not in text
 
 
+def test_a_bus_stops_destinations_are_joined_with_a_small_or() -> None:
+    # Given a stop whose destinations TfL joins with a capital "Or"
+    document = fixture("normal")
+    document["buses"][0]["towards"] = "Orchard Vale, Ashby Or Fernhill"
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then it reads as English, and names that begin the same way are left alone
+    assert "Orchard Vale, Ashby or Fernhill" in text
+
+
 def test_the_weather_is_split_into_today_and_upcoming() -> None:
     # Given a forecast for today (Friday) and the following days
     document = fixture("normal")
@@ -244,13 +288,14 @@ def test_the_weather_is_split_into_today_and_upcoming() -> None:
     # When the screen is rendered
     text = screen_text(render(document))
 
-    # Then Today carries today's high, low and rain chance, then the parts of the day,
-    # and Upcoming lists the following days without today
+    # Then Today carries today's high and low, given nowhere else, then the parts of
+    # the day, and Upcoming lists the following days without today
     today_section = text[text.index("Today") : text.index("Upcoming")]
     upcoming = text[text.index("Upcoming") :]
-    assert f"{today['high_c']}° / {today['low_c']}°" in today_section
-    assert f"{today['rain_pct']}%" in today_section
-    assert today_section.index("°") < today_section.index("Afternoon")
+    assert f"Today {today['high_c']}° / {today['low_c']}° Afternoon" in today_section
+    header = text[: text.index("Today")]
+    assert f"H {today['high_c']}°" not in header
+    assert f"L {today['low_c']}°" not in header
     assert "Sat" in upcoming
     assert f"{tomorrow['high_c']}° / {tomorrow['low_c']}°" in upcoming
     assert "Fri " not in upcoming

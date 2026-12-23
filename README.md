@@ -366,8 +366,8 @@ disruption news. `rail.disruptions_api_key` adds unplanned disruption at each st
 and shown as "Engineering works" while it is under way at the station. Planned work is matched from free text, so some
 is missed and some is wrong. Each feed is called at most every 15 minutes and never in the quiet window.
 
-With the optional `bins` block, the header shows the next bin day under the date, for example "Bins Thu: Recycling ·
-Food", with the date as well from a week away. It comes from
+With the optional `bins` block, the header shows the next bin day under the date, for example "Waste Collections: Tue 29
+Dec – Paper, Refuse, Food", or "Today" or "Tomorrow" in place of the date. It comes from
 [bromley-bin-reminder](https://github.com/mholubinka1/bromley-bin-reminder), asked at most once an hour, or every 10
 minutes while it is failing, and never in the quiet window. While it cannot be reached, the last bin day known stays
 until its date passes. For up to a day after a collection, the next one can be missing a bin, until the bin reminder reads
@@ -435,8 +435,9 @@ with Ctrl-C or a service fails. Copy the result to `$DASHBOARD_FEED_ROOT/config/
   stored upper case with one space, and is never logged. The feed looks it up on postcodes.io (no key) at its first
   weather refresh, retrying every 10 minutes until it succeeds, and sends Open-Meteo's forecast and air-quality APIs
   (no key) the location to 2 decimal places only. Both are fetched at most every 10 minutes. Under the current
-  weather, the screen's header shows today's highest UV index, the European air quality band and the pollen type at
-  the highest level (no pollen when there is none). Air quality and pollen are left out while their call fails; the
+  weather, the screen's header shows today's highest UV index, the European air quality band (A/Q) and the
+  highest pollen level (P/C) with its type (no pollen when there is none; the type is left out when the bins need the
+  room). Air quality and pollen are left out while their call fails; the
   forecast is not affected. A `weather` block that still gives `latitude` and `longitude` is refused: replace them
   with `postcode` **before** pulling a new image, or the container will keep restarting.
 - `terminus`: optional, and read only by `provision`. It holds `url` (default `http://web:2300`, Terminus inside the

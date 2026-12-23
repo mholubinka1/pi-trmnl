@@ -127,7 +127,7 @@ def test_the_header_shows_the_next_bin_day() -> None:
         text = screen_text(render(get()))
 
     # Then the header shows the day and both bins by their short names
-    assert "Bins Thu: Recycling · Food" in text
+    assert "Waste Collections: Thu 17 Dec – Recycling, Food" in text
 
 
 @pytest.fixture
@@ -144,15 +144,18 @@ def london_renderer(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
 @pytest.mark.parametrize(
     ("now", "date", "shown"),
     [
-        ("2026-12-22T00:05:00+00:00", "2026-12-22", "Bins Tue: Food"),
-        ("2026-12-22T00:05:00+00:00", "2026-12-28", "Bins Mon: Food"),
-        ("2026-12-22T23:55:00+00:00", "2026-12-29", "Bins Tue 29 Dec: Food"),
-        # The clocks change in between: six days and an hour, a week less an hour.
-        ("2026-10-20T00:05:00+01:00", "2026-10-26", "Bins Mon: Food"),
-        ("2027-03-23T23:55:00+00:00", "2027-03-30", "Bins Tue 30 Mar: Food"),
+        ("2026-12-22T00:05:00+00:00", "2026-12-22", "Today"),
+        ("2026-12-22T23:55:00+00:00", "2026-12-23", "Tomorrow"),
+        ("2026-12-22T23:55:00+00:00", "2026-12-24", "Thu 24 Dec"),
+        ("2026-12-22T00:05:00+00:00", "2026-12-29", "Tue 29 Dec"),
+        # The clocks change in between: days of 25 hours, then of 23.
+        ("2026-10-25T00:05:00+01:00", "2026-10-26", "Tomorrow"),
+        ("2026-10-24T00:05:00+01:00", "2026-10-26", "Mon 26 Oct"),
+        ("2027-03-28T00:05:00+00:00", "2027-03-29", "Tomorrow"),
+        ("2027-03-27T00:05:00+00:00", "2027-03-29", "Mon 29 Mar"),
     ],
 )
-def test_a_bin_day_a_week_or_more_away_gives_its_date(
+def test_a_bin_day_is_named_today_or_tomorrow_and_otherwise_dated(
     now: str, date: str, shown: str
 ) -> None:
     # Given a next bin day some days from now
@@ -163,9 +166,8 @@ def test_a_bin_day_a_week_or_more_away_gives_its_date(
     # When the screen is rendered
     text = screen_text(render(document))
 
-    # Then the weekday alone names a day within the week, and the date is added from
-    # a week away, when the weekday would read as this week's
-    assert shown in text
+    # Then today and tomorrow are named, and any later day has its weekday and date
+    assert f"Waste Collections: {shown} – Food" in text
 
 
 def test_there_is_no_bin_day_until_the_bin_reminder_answers() -> None:
@@ -178,7 +180,7 @@ def test_there_is_no_bin_day_until_the_bin_reminder_answers() -> None:
 
     # Then no bin day is shown
     assert document["bins"] is None
-    assert "Bins" not in screen_text(render(document))
+    assert "Waste Collections" not in screen_text(render(document))
 
 
 def test_without_a_bins_block_the_bin_reminder_is_never_called(
@@ -395,7 +397,7 @@ def test_bin_day_shows_when_the_air_beside_it_is_unknown() -> None:
     text = screen_text(render(document))
 
     # Then bin day is still shown
-    assert "Bins Tue: Recycling · Food" in text
+    assert "Waste Collections: Tue 15 Dec – Recycling, Food" in text
 
 
 def test_a_bin_name_is_shown_as_written_not_as_markup() -> None:
@@ -407,7 +409,7 @@ def test_a_bin_name_is_shown_as_written_not_as_markup() -> None:
     text = screen_text(render(document))
 
     # Then the whole name shows
-    assert "Bins Tue: Glass <Jars> & Tins" in text
+    assert "Waste Collections: Tue 15 Dec – Glass <Jars> & Tins" in text
 
 
 async def never(_: httpx.Request) -> httpx.Response:

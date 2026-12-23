@@ -59,10 +59,10 @@ _HEADER_FITS = """() => {
 
 def the_fullest_header() -> dict[str, Any]:
     """The longest date beside the longest conditions, with rain to stop, a UV index,
-    air quality and pollen all as long as they come, and a bin day a week away."""
+    air quality and pollen all as long as they come, and the widest bin day."""
     document = fixture("maximum")
     document["generated_at"] = "2026-09-30T20:05:00+01:00"  # Wednesday 30 September
-    document["bins"]["date"] = "2026-10-07"
+    document["bins"]["date"] = "2027-05-12"  # Wed 12 May, in DejaVu Sans
     weather = document["weather"]
     assert weather["rain_stops_at"] and weather["uv_index"] and weather["pollen"]
     weather["current"]["conditions"] = "Heavy showers"  # the widest in DejaVu Sans
@@ -72,7 +72,7 @@ def the_fullest_header() -> dict[str, Any]:
 
 
 def test_the_fullest_header_shows_the_whole_date_and_all_its_weather() -> None:
-    # Given the fullest header, with every bin due a week from now
+    # Given the fullest header, with every bin due
     document = the_fullest_header()
     assert len(document["bins"]["bins"]) == 5
 
@@ -102,12 +102,13 @@ _BIN_LINE = """() => {
     ("bins", "whole"),
     [
         (["Recycling", "Refuse", "Food"], True),
+        (["Recycling", "Paper", "Food"], True),
         (
             ["Recycling", "Paper", "Refuse", "Food", "Garden", "Small Electricals"],
             False,
         ),
     ],
-    ids=["three bins", "every bin and a new one"],
+    ids=["three bins", "three others", "every bin and a new one"],
 )
 def test_the_bin_line_keeps_to_its_own_room_under_the_date(
     bins: list[str], whole: bool
@@ -126,6 +127,123 @@ def test_the_bin_line_keeps_to_its_own_room_under_the_date(
     assert line == {"whole": whole, "under_the_date": True, "over_the_weather": False}
 
 
+_AIR_LINE = """() => {
+  const air = document.querySelector('#dash .header .air');
+  const room = air.getBoundingClientRect();
+  const shows = text => {
+    const walk = document.createTreeWalker(air, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const start = walk.currentNode.data.indexOf(text);
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(walk.currentNode, start);
+      range.setEnd(walk.currentNode, start + text.length);
+      const box = range.getBoundingClientRect();
+      return box.left >= room.left - 1 && box.right <= room.right + 1
+        && box.top < room.bottom && box.bottom > room.top;
+    }
+    return false;
+  };
+  return {level: shows('Very high'), type: shows('mugwort')};
+}"""
+
+
+@pytest.mark.parametrize(
+    ("bins", "type_shown"),
+    [
+        (["Food"], True),
+        (["Recycling", "Paper", "Refuse", "Food", "Garden"], False),
+        (
+            ["Recycling", "Paper", "Refuse", "Food", "Garden", "Small Electricals"],
+            False,
+        ),
+    ],
+    ids=["one bin", "every bin", "every bin and a new one"],
+)
+def test_the_pollen_type_gives_way_only_when_the_bins_need_its_room(
+    bins: list[str], type_shown: bool
+) -> None:
+    # Given the longest air line, beside a short collection or a long one
+    document = the_fullest_header()
+    document["bins"]["bins"] = bins
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        shown = page.evaluate(_AIR_LINE)
+
+    # Then the pollen level always shows, and its type only beside the short one
+    assert shown == {"level": True, "type": type_shown}
+
+
+def a_screen_of(cards: int) -> dict[str, Any]:
+    """The fullest screen, cut down to its last cards: the tram stop and the rail
+    directions before it."""
+    document = fixture("maximum")
+    directions = [
+        {**board, "directions": [direction]}
+        for board in document["rail"]
+        for direction in board["directions"]
+    ]
+    document["rail"] = directions[1 - cards :]
+    return document
+
+
+_BUSES = """() => {
+  const box = e => e.getBoundingClientRect();
+  const cards = [...document.querySelectorAll('#dash .grid .card')];
+  const panel = document.querySelector('#dash .buses');
+  const row = panel.querySelector('.bus');
+  const name = [...row.querySelector('.who').childNodes]
+    .filter(n => n.nodeType === Node.TEXT_NODE && n.data.trim())[0];
+  const range = document.createRange();
+  range.selectNodeContents(name);
+  return {
+    gap: box(panel).top - Math.max(...cards.map(c => box(c).bottom)),
+    bottom: box(panel).bottom,
+    text: parseFloat(getComputedStyle(row).fontSize),
+    under: box(row.querySelector('.toward')).top >= range.getBoundingClientRect().bottom - 2,
+    whole: [row.querySelector('.who'), row.querySelector('.toward')]
+      .every(e => e.scrollWidth <= e.clientWidth),
+  };
+}"""
+
+
+@pytest.mark.parametrize("cards", [5, 6])
+def test_the_buses_fill_the_gap_below_a_few_cards_with_larger_rows(
+    tmp_path: Path, cards: int
+) -> None:
+    # Given 6 cards or fewer above 5 bus stops, whose names are as long as they come
+    document = a_screen_of(cards)
+    assert len(document["buses"]) == 5
+    document["buses"][0]["towards"] = "Fernhill Palace, Ashbys End Or Oldwood Junction"
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        buses = page.evaluate(_BUSES)
+
+    # Then the bus panel starts just below the cards and still ends where it did, its
+    # text is larger, and each destination is whole, under its stop's name
+    assert 8 <= buses["gap"] <= 12
+    assert 1050 <= buses["bottom"] <= 1056
+    assert buses["text"] >= 24
+    assert buses["under"] and buses["whole"]
+    assert shoot(render(document), tmp_path / "few.png") == []
+
+
+@pytest.mark.parametrize("cards", [7, 8])
+def test_the_bus_rows_stay_on_one_line_below_a_full_grid(cards: int) -> None:
+    # Given 7 or 8 cards, which leave no gap above the buses
+    document = a_screen_of(cards)
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        buses = page.evaluate(_BUSES)
+
+    # Then the panel keeps clear of the cards, with each destination beside its stop
+    assert 8 <= buses["gap"] <= 12
+    assert not buses["under"]
+
+
 _GAP_ABOVE_UPDATED = """() => {
   const last = [...document.querySelectorAll('#dash .disruption')].pop();
   const updated = document.querySelector('#dash .updated');
@@ -133,17 +251,57 @@ _GAP_ABOVE_UPDATED = """() => {
 }"""
 
 
-def test_the_fullest_disruptions_section_stays_clear_of_the_time_updated() -> None:
-    # Given a disruption for each of 8 cards, under a stale forecast's extra row
-    document = fixture("maximum")
-    assert len(document["disruptions"]) == 8
+_DISRUPTION_LINES = """() => [...document.querySelectorAll('#dash .disruption .what')]
+  .map(e => Math.round(e.getBoundingClientRect().height
+    / parseFloat(getComputedStyle(e).lineHeight)))"""
+
+
+@pytest.mark.parametrize(
+    ("weather", "days", "count", "lines"),
+    [
+        ("normal", 4, 1, 6),
+        ("normal", 4, 3, 6),
+        ("maximum", 7, 3, 5),
+        ("maximum", 7, 4, 3),
+        ("maximum", 7, 5, 2),
+        ("maximum", 7, 8, 1),
+        ("normal", 1, 8, 3),  # today only, so no Upcoming heading
+    ],
+)
+def test_disruptions_wrap_into_the_room_left_in_their_column(
+    weather: str, days: int, count: int, lines: int
+) -> None:
+    # Given long disruptions, few or many, below a short or the longest forecast
+    document = fixture(weather)
+    document["weather"]["days"] = document["weather"]["days"][:days]
+    assert len(document["weather"]["days"]) == days
+    long = {**fixture("maximum")["disruptions"][0], "summary": "No trains here. " * 40}
+    document["disruptions"] = [long] * count
 
     # When the screen is rendered in the browser
     with open_screen(render(document)) as page:
+        shown = page.evaluate(_DISRUPTION_LINES)
         gap = page.evaluate(_GAP_ABOVE_UPDATED)
 
-    # Then the last one ends above the time updated, which sits over the column
+    # Then each takes the lines there is room for, up to six, clear of the time updated
+    assert shown == [lines] * count
     assert gap >= 0
+
+
+def test_a_web_address_in_a_disruption_wraps_inside_its_column() -> None:
+    # Given a disruption holding a web address wider than the column
+    document = fixture("normal")
+    document["disruptions"][0]["summary"] = "https://example.com/" + "closure" * 12
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        wide = page.evaluate(
+            """() => [...document.querySelectorAll('#dash .disruption .what')]
+              .some(e => e.scrollWidth > e.clientWidth)"""
+        )
+
+    # Then none of it runs out of sight
+    assert not wide
 
 
 # The innermost element holding exactly the text, so not a box that holds only it.
@@ -297,6 +455,33 @@ def test_each_board_is_set_in_its_operators_font() -> None:
     assert tram_destinations == {"Railway"}
     assert "Railway" in bus_stops
     assert not clock & {"BritishRailDarkNormal", "BritishRailLightNormal", "Railway"}
+
+
+@pytest.mark.parametrize(
+    "name",
+    [".rail .title .b", ".rail .row .dest", ".tfl .title .b", ".tfl .bus .who"],
+    ids=["station", "train's destination", "tram stop", "bus stop"],
+)
+def test_a_cut_off_name_ends_in_plain_dots_not_the_screen_fonts_own(name: str) -> None:
+    # Given names too long for their places, on the screen as it is and on one whose
+    # screen fonts draw "…" themselves: as an arrow in the Rail Alphabet look-alike,
+    # and run together into a line in bold Railway
+    html = render(fixture("maximum"))
+    css = (FONTS / "screen.css").read_text(encoding="utf-8")
+    own_dots = re.sub(r"unicode-range:[^;]*;", "", css)
+    link = '<link rel="stylesheet" href="http://dashboard-feed:8080/fonts/screen.css">'
+    assert own_dots != css and link in html
+
+    # When both are drawn
+    pictures = []
+    for styles in (css, own_dots):
+        with open_screen(html.replace(link, f"<style>{styles}</style>")) as page:
+            shown = page.locator(f"#dash {name}").first
+            assert shown.evaluate("e => e.scrollWidth > e.clientWidth")
+            pictures.append(shown.screenshot())
+
+    # Then the name is cut off with dots from another font
+    assert pictures[0] != pictures[1]
 
 
 def test_a_screen_font_that_fails_to_load_is_reported(tmp_path: Path) -> None:
