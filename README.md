@@ -359,7 +359,8 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 `http://dashboard-feed:8080/dashboard.json`.
 
 For tram stops and London Overground stations it also asks TfL for line status, today and the next 14 days, at most
-every 15 minutes and never in the quiet window. An Overground station's TfL stop and lines are looked up by its name.
+every 15 minutes and never in the quiet window. An Overground station's TfL stop and lines are looked up by its name,
+once an Overground train is on its card or while the card has no trains.
 For National Rail stations, two optional keys (see [Set up config.yml](#set-up-configyml)) add the railway's own
 disruption news. `rail.disruptions_api_key` adds unplanned disruption at each station now, shown as "Disruption".
 `rail.kb_api_key` adds planned work in the next 14 days, matched to each station by name and by where its trains go,

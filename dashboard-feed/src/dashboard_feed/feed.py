@@ -19,6 +19,7 @@ from dashboard_feed.bins import BinReminder
 from dashboard_feed.clock import Clock, LocalClock, within
 from dashboard_feed.config import Settings
 from dashboard_feed.line_status import (
+    NO_STATION,
     Station,
     Status,
     card_status,
@@ -77,6 +78,15 @@ def _at_station(
     return {"station": station_name, **disruption} if disruption else None
 
 
+def _needs_lookup(station: Station | None, board: BoardAnswer) -> bool:
+    """Whether to ask TfL for a card's station. An unknown one is asked for when the
+    card shows a London Overground train or nothing at all; one TfL did not have, only
+    when it shows such a train."""
+    if station is None:
+        return board.has_overground or board.is_empty
+    return station == NO_STATION and board.has_overground
+
+
 @dataclass(frozen=True)
 class _Round:
     """One refresh's results; None where the call failed."""
@@ -119,6 +129,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._forecast_stale = False
         self._air = AirQuality()
         self._stations: list[Station | None] = [None] * len(settings.boards)
+        # What says whether each board's station counts: its first answer to show a
+        # London Overground train, or until then its latest answer.
+        self._evidence: list[BoardAnswer | None] = [None] * len(settings.boards)
         self._statuses: list[Status] = []
         self._line_status_started: datetime.datetime | None = None
         self._national_rail = NationalRail(
@@ -286,17 +299,17 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
 
     async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
-        """Look up each London Overground station not yet known; whether any was."""
+        """Look up each station that needs it; whether any did."""
         unknown = {
-            index: board.location_name
-            for index, board in enumerate(latest.boards)
-            if self._stations[index] is None
-            and board
-            and board.has_overground
-            and board.location_name
+            index: (board.location_name, board.has_overground)
+            for index, (station, board) in enumerate(zip(self._stations, latest.boards))
+            if board and board.location_name and _needs_lookup(station, board)
         }
         found = await asyncio.gather(
-            *(find_station(self._client, app_key, name) for name in unknown.values())
+            *(
+                find_station(self._client, app_key, name, expected=has_train)
+                for name, has_train in unknown.values()
+            )
         )
         for index, station in zip(unknown, found):
             self._stations[index] = station
@@ -327,7 +340,15 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             for index, result in enumerate(results):
                 if result is not None:
                     successes[index] = now
+        self._keep_evidence(board_results)
         return _Round(now, list(board_results), list(stop_results))
+
+    def _keep_evidence(self, answers: Sequence[BoardAnswer | None]) -> None:
+        """A failed board says nothing, and an Overground train once shown stands."""
+        for index, answer in enumerate(answers):
+            evidence = self._evidence[index]
+            if answer and not (evidence and evidence.has_overground):
+                self._evidence[index] = answer
 
     def _learn_identities(
         self,
@@ -346,22 +367,29 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if result is not None:
                 self._identities[index] = self._identities[index].seen(stop, result)
 
+    def _station_at(self, index: int) -> Station | None:
+        """A board's station, if known and its card is empty or has ever shown a
+        London Overground train."""
+        evidence = self._evidence[index]
+        if evidence and (evidence.has_overground or evidence.is_empty):
+            return self._stations[index]
+        return None
+
     def _render_rail(
         self, now: datetime.datetime, latest: _Round
     ) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
         """The boards' entries and their disruptions."""
         rail: list[dict[str, Any]] = []
         disruptions: list[dict[str, str]] = []
-        for board, answer, fetched_at, station in zip(
-            self._settings.boards,
-            latest.boards,
-            self._board_success,
-            self._stations,
+        for index, (board, answer, fetched_at) in enumerate(
+            zip(self._settings.boards, latest.boards, self._board_success)
         ):
             entry = render_board(
                 board, answer.directions if answer else None, fetched_at
             )
-            line_status, disruption = self._board_status(board.crs, station, now)
+            line_status, disruption = self._board_status(
+                board.crs, self._station_at(index), now
+            )
             if listed := _at_station(board.name, disruption):
                 disruptions.append(listed)
             rail.append({**entry, "line_status": line_status})

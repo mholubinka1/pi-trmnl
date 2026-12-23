@@ -106,6 +106,10 @@ class Station:
         return cls(frozenset({naptan_id}), frozenset({TRAM_LINE}))
 
 
+# What a lookup finds when TfL has no London Overground station of the name.
+NO_STATION = Station(frozenset(), frozenset())
+
+
 def _comparable(name: str) -> str:
     """A station's name reduced to what TfL and a departure board agree on."""
     name = name.casefold().removesuffix(" rail station")
@@ -119,9 +123,10 @@ def _tree(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
 
 
 async def find_station(
-    client: httpx.AsyncClient, app_key: str, name: str
+    client: httpx.AsyncClient, app_key: str, name: str, *, expected: bool
 ) -> Station | None:
-    """The station TfL calls by name, or None on any failure."""
+    """The station TfL calls by name, NO_STATION if it has none on the London
+    Overground (with a warning when one is expected), or None on any failure."""
     try:
         async with asyncio.timeout(DEADLINE_SECONDS):
             found = await get_json(
@@ -136,11 +141,12 @@ async def find_station(
                 None,
             )
             if match is None:
-                logger.warning(
-                    "Station %s: TfL has no London Overground station of that name",
-                    name,
-                )
-                return None
+                if expected:
+                    logger.warning(
+                        "Station %s: TfL has no London Overground station of that name",
+                        name,
+                    )
+                return NO_STATION
             url = stoppoints.STOPPOINT_URL.format(naptan_id=quote(match, safe=""))
             nodes = list(_tree(await get_json(client, url, app_key)))
             lines = frozenset(
@@ -151,10 +157,11 @@ async def find_station(
                 for line in group["lineIdentifier"]
             )
             if not lines:
-                logger.warning(
-                    "Station %s: TfL lists no London Overground lines there", name
-                )
-                return None
+                if expected:
+                    logger.warning(
+                        "Station %s: TfL lists no London Overground lines there", name
+                    )
+                return NO_STATION
             return Station(
                 frozenset(node["naptanId"] for node in nodes if "naptanId" in node),
                 lines,

@@ -783,6 +783,44 @@ def test_another_directions_london_overground_train_does_not_give_a_card_a_statu
     assert document["disruptions"] == []
 
 
+# A departure board leaves its services out when nothing departs.
+NO_TRAINS = {"locationName": "Fernhill", "crs": "FNH"}
+
+
+def test_a_london_overground_station_with_no_trains_listed_has_its_status() -> None:
+    # Given a feed just started, Fernhill with no trains listed, and its line closed
+    upstream = Upstream(line("heron", "Heron", disruption("Suspended", severity=2)))
+    upstream.board = answers(NO_TRAINS)
+
+    # When Terminus GETs /dashboard.json
+    document = dashboard(upstream, cards=FERNHILL_ONLY)
+
+    # Then the station has the status, and the disruption is listed
+    assert document["rail"][0]["line_status"] == "Suspended"
+    assert [entry["station"] for entry in document["disruptions"]] == ["Fernhill"]
+
+
+def test_an_empty_card_tfl_has_no_overground_station_for_is_searched_for_once(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Given Fernhill with no trains listed, and no Overground station of that name
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = answers(NO_TRAINS)
+    upstream.search = answers({"matches": [{"id": "HUBASB", "name": "Ashby"}]})
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json again 15 minutes later
+        clock.advance(15 * 60)
+        document = get()
+
+    # Then the card has no status, TfL was searched once, and nothing was logged of it
+    assert document["rail"][0]["line_status"] is None
+    assert len(upstream.search_requests) == 1
+    assert not [message for message in caplog.messages if "Station Fernhill" in message]
+
+
 def fails(_: httpx.Request) -> httpx.Response:
     return httpx.Response(503)
 
@@ -790,6 +828,104 @@ def fails(_: httpx.Request) -> httpx.Response:
 async def never(_: httpx.Request) -> httpx.Response:
     await asyncio.sleep(3600)
     raise AssertionError("unreachable")
+
+
+def test_an_empty_cards_failed_station_search_is_tried_again() -> None:
+    # Given Fernhill with no trains listed, and a station search that fails at 08:00
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = answers(NO_TRAINS)
+    upstream.search = fails
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        assert get()["rail"][0]["line_status"] is None
+
+        # When the search answers 15 minutes later
+        upstream.search = answers(FERNHILL_MATCHES)
+        clock.advance(15 * 60)
+        (station,) = get()["rail"]
+
+    # Then the station has its status
+    assert station["line_status"] == "Minor delays"
+
+
+def test_only_another_companys_trains_end_the_status_an_empty_card_had() -> None:
+    # Given Fernhill with no trains listed, and its line's status on the card
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = answers(NO_TRAINS)
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        assert get()["rail"][0]["line_status"] == "Minor delays"
+
+        # When only another company's trains are listed a minute later
+        upstream.board = answers(board("XX"))
+        clock.advance(60)
+        document = get()
+
+    # Then the card has neither the status nor the disruption
+    assert document["rail"][0]["line_status"] is None
+    assert document["disruptions"] == []
+
+
+@pytest.mark.parametrize(
+    "later",
+    [
+        pytest.param([NO_TRAINS], id="no trains"),
+        pytest.param([NO_TRAINS, board("XX")], id="then another company's"),
+    ],
+)
+def test_a_card_that_has_shown_an_overground_train_keeps_its_status(
+    later: list[dict[str, Any]],
+) -> None:
+    # Given Fernhill, whose card has shown a London Overground train
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        get()
+
+        # When its trains are no longer listed
+        for trains in later:
+            upstream.board = answers(trains)
+            clock.advance(60)
+            (station,) = get()["rail"]
+
+    # Then the station still has its status
+    assert station["line_status"] == "Minor delays"
+
+
+def test_an_empty_cards_status_outlasts_a_failed_board() -> None:
+    # Given Fernhill with no trains listed, and its line's status on the card
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = answers(NO_TRAINS)
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        get()
+
+        # When the departure board fails a minute later
+        upstream.board = fails
+        clock.advance(60)
+        (station,) = get()["rail"]
+
+    # Then the station still has its status
+    assert station["line_status"] == "Minor delays"
+
+
+def test_a_station_not_found_while_empty_is_searched_for_once_a_train_shows() -> None:
+    # Given Fernhill with no trains listed, and no Overground station of that name
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = answers(NO_TRAINS)
+    upstream.search = answers({"matches": []})
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        get()
+
+        # When a London Overground train is listed, and TfL then has the station
+        upstream.board = answers(board())
+        upstream.search = answers(FERNHILL_MATCHES)
+        clock.advance(15 * 60)
+        (station,) = get()["rail"]
+
+    # Then the station has its status
+    assert station["line_status"] == "Minor delays"
 
 
 @pytest.mark.parametrize(
