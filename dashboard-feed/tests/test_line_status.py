@@ -853,12 +853,16 @@ def test_an_empty_cards_failed_station_search_is_tried_again() -> None:
     with running_feed(upstream, clock, FERNHILL_ONLY) as get:
         assert get()["rail"][0]["line_status"] is None
 
-        # When the search answers 15 minutes later
+        # When the search would answer a minute later, and then 15 minutes later
         upstream.search = answers(FERNHILL_MATCHES)
-        clock.advance(15 * 60)
+        clock.advance(60)
+        get()
+        searches_after_a_minute = len(upstream.search_requests)
+        clock.advance(14 * 60)
         (station,) = get()["rail"]
 
-    # Then the station has its status
+    # Then only the later one is asked for, and the station has its status
+    assert searches_after_a_minute == 1
     assert station["line_status"] == "Minor delays"
 
 

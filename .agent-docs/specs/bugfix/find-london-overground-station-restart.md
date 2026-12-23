@@ -33,7 +33,8 @@ status and disruptions show straight away.
 - A station found while its card was empty counts only while the card is empty, until an Overground train is seen on it.
 - An empty card is one with no departures in its own directions. A failed board is not empty: nothing is known of it.
 - The TfL limits stay: status at most every 15 minutes, and no calls in the quiet window.
-- The schema, config and template do not change. ADR 0004's note on this limitation is updated.
+- The schema and config do not change, and the template changes only for the two headings below.
+  ADR 0004's note on this limitation is updated.
 
 ## Testing Decisions
 

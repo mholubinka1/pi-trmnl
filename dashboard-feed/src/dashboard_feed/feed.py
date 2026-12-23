@@ -282,7 +282,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if self._is_quiet(now) or (started and within(started, now, LINE_STATUS_TTL)):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
-        waits = await self._learn_stations(app_key, latest)
+        starts_ttl = await self._learn_stations(app_key, latest)
         now = self._clock.now()
         if self._is_quiet(now):
             return
@@ -294,13 +294,13 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         lines = {line for station in stations for line in station.lines}
         # The TTL runs from a TfL call. With none made, or none that matters, any card
         # may yet show an Overground station, so ask again.
-        if waits or lines:
+        if starts_ttl or lines:
             self._line_status_started = now
         self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
 
     async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
-        """Look up each station that needs it. Whether to wait before the next: not
-        when all it found is that empty cards' stations are not TfL's."""
+        """Look up each station that needs it; whether any lookup starts the TTL. One
+        that finds an empty card's station is not on the Overground does not."""
         unknown = {
             index: (board.location_name, board.has_overground)
             for index, (station, board) in enumerate(zip(self._stations, latest.boards))
