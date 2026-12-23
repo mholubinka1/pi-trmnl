@@ -244,8 +244,8 @@ def test_a_tram_stop_shows_its_three_soonest_trams_whichever_way_they_go() -> No
     "days",
     [pytest.param(1, id="today only"), pytest.param(0, id="no forecast")],
 )
-def test_upcoming_is_left_out_when_there_are_no_later_days(days: int) -> None:
-    # Given a forecast with no days after today
+def test_upcoming_is_left_out_by_day_when_there_are_no_later_days(days: int) -> None:
+    # Given an afternoon, with a forecast that has no days after today
     document = fixture("normal")
     document["weather"]["days"] = document["weather"]["days"][:days]
 

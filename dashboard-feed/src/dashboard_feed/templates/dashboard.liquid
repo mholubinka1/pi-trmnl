@@ -144,10 +144,10 @@
     <div class="part"><span class="b t">{{ part.name }}</span><span class="deg">{{ part.high_c }}&deg;</span><span class="pct">{% if part.rain_pct != nil %}{% unless part.rain_pct == 0 and falling contains part.icon %}{{ part.rain_pct }}%{% endunless %}{% endif %}</span><span class="nw">{{ part.conditions }}</span></div>
     {% endfor %}
     {% comment %}The day begins with its Morning, so until the Overnight is over the current day is still to come.{% endcomment %}
-    {% assign started = 1 %}{% assign part_now = source_1.weather.parts | map: "name" | first %}
-    {% if part_now == "Overnight" %}{% assign started = 0 %}{% endif %}{% assign upcoming = source_1.weather.days.size | minus: started %}
+    {% assign days_to_skip = 1 %}{% assign part_now = source_1.weather.parts | map: "name" | first %}
+    {% if part_now == "Overnight" %}{% assign days_to_skip = 0 %}{% endif %}{% assign upcoming = source_1.weather.days.size | minus: days_to_skip %}
     {% if upcoming > 0 %}<div class="title"><span class="b">Upcoming</span></div>
-    {% for day in source_1.weather.days offset: started %}
+    {% for day in source_1.weather.days offset: days_to_skip %}
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
       <span>{% if day.rain_pct != nil %}{% unless day.rain_pct == 0 and falling contains day.icon %}{{ day.rain_pct }}%{% endunless %}{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
     {% endfor %}{% endif %}
