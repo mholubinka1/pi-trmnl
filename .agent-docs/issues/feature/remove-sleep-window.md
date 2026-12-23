@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/remove-sleep-window
 
 ## Run the feed and the Kindle the same way all night
