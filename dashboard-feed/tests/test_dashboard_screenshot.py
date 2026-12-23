@@ -256,6 +256,16 @@ _DISRUPTION_LINES = """() => [...document.querySelectorAll('#dash .disruption .w
     / parseFloat(getComputedStyle(e).lineHeight)))"""
 
 
+def lay_out_long_disruptions(
+    document: dict[str, Any], count: int
+) -> tuple[list[int], float]:
+    """The lines each of count long disruptions takes on the document's screen, and the
+    gap between the last one and the time updated."""
+    long = {**fixture("maximum")["disruptions"][0], "summary": "No trains here. " * 40}
+    with open_screen(render({**document, "disruptions": [long] * count})) as page:
+        return page.evaluate(_DISRUPTION_LINES), page.evaluate(_GAP_ABOVE_UPDATED)
+
+
 @pytest.mark.parametrize(
     ("weather", "days", "count", "lines"),
     [
@@ -275,13 +285,9 @@ def test_disruptions_wrap_into_the_room_left_in_their_column(
     document = fixture(weather)
     document["weather"]["days"] = document["weather"]["days"][:days]
     assert len(document["weather"]["days"]) == days
-    long = {**fixture("maximum")["disruptions"][0], "summary": "No trains here. " * 40}
-    document["disruptions"] = [long] * count
 
     # When the screen is rendered in the browser
-    with open_screen(render(document)) as page:
-        shown = page.evaluate(_DISRUPTION_LINES)
-        gap = page.evaluate(_GAP_ABOVE_UPDATED)
+    shown, gap = lay_out_long_disruptions(document, count)
 
     # Then each takes the lines there is room for, up to six, clear of the time updated
     assert shown == [lines] * count
@@ -302,13 +308,9 @@ def test_disruptions_fit_below_the_extra_upcoming_day_during_the_overnight(
     # Given 01:59, when Upcoming lists the current day too, and long disruptions
     document = overnight(fixture("maximum"))
     document["weather"]["days"] = document["weather"]["days"][:days]
-    long = {**document["disruptions"][0], "summary": "No trains here. " * 40}
-    document["disruptions"] = [long] * count
 
     # When the screen is rendered in the browser
-    with open_screen(render(document)) as page:
-        shown = page.evaluate(_DISRUPTION_LINES)
-        gap = page.evaluate(_GAP_ABOVE_UPDATED)
+    shown, gap = lay_out_long_disruptions(document, count)
 
     # Then each takes the lines there is room for, clear of the time updated
     assert shown == [lines] * count
