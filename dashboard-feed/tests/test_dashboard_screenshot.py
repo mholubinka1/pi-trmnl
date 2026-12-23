@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 import screen
 from conftest import DASHBOARD_FIXTURES as FIXTURES
-from conftest import fixture
+from conftest import fixture, overnight
 from PIL import Image
 from playwright.sync_api import Page, Route, sync_playwright
 from screen import main, open_screen, render, shoot
@@ -284,6 +284,32 @@ def test_disruptions_wrap_into_the_room_left_in_their_column(
         gap = page.evaluate(_GAP_ABOVE_UPDATED)
 
     # Then each takes the lines there is room for, up to six, clear of the time updated
+    assert shown == [lines] * count
+    assert gap >= 0
+
+
+@pytest.mark.parametrize(
+    ("days", "count", "lines"),
+    [
+        pytest.param(7, 5, 2, id="longest forecast"),
+        pytest.param(1, 8, 2, id="only the current day"),
+    ],
+)
+def test_disruptions_fit_below_the_extra_upcoming_day_during_the_overnight(
+    days: int, count: int, lines: int
+) -> None:
+    # Given 01:59, when Upcoming lists the current day too, and long disruptions
+    document = overnight(fixture("maximum"))
+    document["weather"]["days"] = document["weather"]["days"][:days]
+    long = {**document["disruptions"][0], "summary": "No trains here. " * 40}
+    document["disruptions"] = [long] * count
+
+    # When the screen is rendered in the browser
+    with open_screen(render(document)) as page:
+        shown = page.evaluate(_DISRUPTION_LINES)
+        gap = page.evaluate(_GAP_ABOVE_UPDATED)
+
+    # Then each takes the lines there is room for, clear of the time updated
     assert shown == [lines] * count
     assert gap >= 0
 
