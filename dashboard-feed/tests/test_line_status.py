@@ -817,6 +817,7 @@ def test_an_empty_card_tfl_has_no_overground_station_for_is_searched_for_once(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     # Given Fernhill with no trains listed, which TfL does not have on the Overground
+    caplog.set_level("INFO")
     upstream = Upstream(line("heron", "Heron", disruption()))
     upstream.board = answers(NO_TRAINS)
     upstream.search = answers(search)
@@ -829,10 +830,11 @@ def test_an_empty_card_tfl_has_no_overground_station_for_is_searched_for_once(
         clock.advance(15 * 60)
         document = get()
 
-    # Then the card has no status, TfL was searched once, and nothing was logged of it
+    # Then the card has no status, and TfL was searched once, logged without a warning
     assert document["rail"][0]["line_status"] is None
     assert len(upstream.search_requests) == 1
-    assert not [message for message in caplog.messages if "Station Fernhill" in message]
+    logged = [r.levelname for r in caplog.records if "Station Fernhill" in r.message]
+    assert logged == ["INFO"]
 
 
 def fails(_: httpx.Request) -> httpx.Response:

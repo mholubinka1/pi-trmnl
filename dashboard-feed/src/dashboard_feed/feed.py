@@ -301,22 +301,22 @@ class Feed:  # pylint: disable=too-many-instance-attributes
     async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
         """Look up each station that needs it; whether any lookup starts the TTL. One
         that finds an empty card's station is not on the Overground does not."""
-        unknown = {
-            index: (board.location_name, board.has_overground)
+        wanted = {
+            index: (board, board.location_name)
             for index, (station, board) in enumerate(zip(self._stations, latest.boards))
             if board and board.location_name and _needs_lookup(station, board)
         }
         found = await asyncio.gather(
             *(
-                find_station(self._client, app_key, name, expected=has_train)
-                for name, has_train in unknown.values()
+                find_station(self._client, app_key, name, expected=board.has_overground)
+                for board, name in wanted.values()
             )
         )
-        for index, station in zip(unknown, found):
+        for index, station in zip(wanted, found):
             self._stations[index] = station
         return any(
-            has_train or station != NO_STATION
-            for (_, has_train), station in zip(unknown.values(), found)
+            board.has_overground or station != NO_STATION
+            for (board, _), station in zip(wanted.values(), found)
         )
 
     async def _refresh_round_if_due(self, now: datetime.datetime) -> _Round:

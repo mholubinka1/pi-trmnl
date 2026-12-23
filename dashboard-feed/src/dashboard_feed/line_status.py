@@ -127,6 +127,7 @@ async def find_station(
 ) -> Station | None:
     """The station TfL calls by name, NO_STATION if it has none on the London
     Overground (with a warning when one is expected), or None on any failure."""
+    absent = logging.WARNING if expected else logging.INFO
     try:
         async with asyncio.timeout(DEADLINE_SECONDS):
             found = await get_json(
@@ -141,11 +142,11 @@ async def find_station(
                 None,
             )
             if match is None:
-                if expected:
-                    logger.warning(
-                        "Station %s: TfL has no London Overground station of that name",
-                        name,
-                    )
+                logger.log(
+                    absent,
+                    "Station %s: TfL has no London Overground station of that name",
+                    name,
+                )
                 return NO_STATION
             url = stoppoints.STOPPOINT_URL.format(naptan_id=quote(match, safe=""))
             nodes = list(_tree(await get_json(client, url, app_key)))
@@ -157,10 +158,11 @@ async def find_station(
                 for line in group["lineIdentifier"]
             )
             if not lines:
-                if expected:
-                    logger.warning(
-                        "Station %s: TfL lists no London Overground lines there", name
-                    )
+                logger.log(
+                    absent,
+                    "Station %s: TfL lists no London Overground lines there",
+                    name,
+                )
                 return NO_STATION
             return Station(
                 frozenset(node["naptanId"] for node in nodes if "naptanId" in node),
