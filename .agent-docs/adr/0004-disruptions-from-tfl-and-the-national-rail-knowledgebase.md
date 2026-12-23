@@ -61,5 +61,6 @@ restarts while all of one company's trains there are replaced, that company's wo
 The feed learns that a station is on the London Overground from a departure on its card run by it. A card with no
 departures says nothing either way, so the feed asks TfL whether an Overground station has that name. Otherwise a
 restart at night or during a full closure would hide the closure. That costs one TfL search after a restart for each
-empty card whose station is not on the Overground. If the feed restarts while the card lists only another company's
-trains, that station shows no TfL status until the card is empty or an Overground train is on it.
+empty card whose station is not on the Overground.
+If the feed restarts while an Overground station's card lists only another company's trains, that station shows no TfL
+status until its card is empty or an Overground train is on it.

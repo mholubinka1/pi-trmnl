@@ -79,9 +79,10 @@ def _at_station(
 
 
 def _needs_lookup(station: Station | None, board: BoardAnswer) -> bool:
-    """Whether to ask TfL for a card's station. An unknown one is asked for when the
-    card shows a London Overground train or nothing at all; one TfL did not have, only
-    when it shows such a train."""
+    """Whether to ask TfL for the station of a card with this board. An unknown station
+    is asked for when the board shows a London Overground train, or no trains at all. A
+    station that TfL did not have is asked for again only when the board shows such a
+    train."""
     if station is None:
         return board.has_overground or board.is_empty
     return station == NO_STATION and board.has_overground
@@ -129,8 +130,8 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         self._forecast_stale = False
         self._air = AirQuality()
         self._stations: list[Station | None] = [None] * len(settings.boards)
-        # What says whether each board's station counts: its first answer to show a
-        # London Overground train, or until then its latest answer.
+        # Each board's answer that decides whether its station counts: the latest to show
+        # a London Overground train or, until one does, the latest of all.
         self._evidence: list[BoardAnswer | None] = [None] * len(settings.boards)
         self._statuses: list[Status] = []
         self._line_status_started: datetime.datetime | None = None
@@ -263,7 +264,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         due."""
         latest = await self._refresh_round_if_due(now)
         await asyncio.gather(
-            self._refresh_line_status_if_due(latest),
+            self._refresh_line_status_if_due(),
             self._refresh_national_rail_if_due(latest),
         )
         return latest
@@ -273,7 +274,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if not self._is_quiet(now):
             await self._national_rail.refresh_if_due(now, latest.boards)
 
-    async def _refresh_line_status_if_due(self, latest: _Round) -> None:
+    async def _refresh_line_status_if_due(self) -> None:
         # The clock is read again before the lookups and before the status call: the
         # calls before each take time, in which the quiet window can begin. A lookup
         # under way finishes.
@@ -282,7 +283,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         if self._is_quiet(now) or (started and within(started, now, LINE_STATUS_TTL)):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
-        starts_ttl = await self._learn_stations(app_key, latest)
+        starts_ttl = await self._learn_stations(app_key)
         now = self._clock.now()
         if self._is_quiet(now):
             return
@@ -292,18 +293,21 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if stop.is_tram
         ]
         lines = {line for station in stations for line in station.lines}
-        # The TTL runs from a TfL call. With none made, or none that matters, any card
-        # may yet show an Overground station, so ask again.
+        # The TTL runs from a TfL call. With no line to ask about, the next refresh tries
+        # again if no lookup was made, or if all the lookups found was that empty cards'
+        # stations are not on the Overground: another card may yet need one.
         if starts_ttl or lines:
             self._line_status_started = now
         self._statuses = await fetch_statuses(self._client, app_key, lines, now.date())
 
-    async def _learn_stations(self, app_key: str, latest: _Round) -> bool:
-        """Look up each station that needs it; whether any lookup starts the TTL. One
-        that finds an empty card's station is not on the Overground does not."""
+    async def _learn_stations(self, app_key: str) -> bool:
+        """Look up each station that needs it; whether that starts the TTL. It does
+        not if all it found is that empty cards' stations are not on the Overground."""
         wanted = {
             index: (board, board.location_name)
-            for index, (station, board) in enumerate(zip(self._stations, latest.boards))
+            for index, (station, board) in enumerate(
+                zip(self._stations, self._evidence)
+            )
             if board and board.location_name and _needs_lookup(station, board)
         }
         found = await asyncio.gather(
@@ -351,7 +355,9 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         """A failed board says nothing, and an Overground train once shown stands."""
         for index, answer in enumerate(answers):
             evidence = self._evidence[index]
-            if answer and not (evidence and evidence.has_overground):
+            if answer and (
+                answer.has_overground or not (evidence and evidence.has_overground)
+            ):
                 self._evidence[index] = answer
 
     def _learn_identities(
@@ -371,7 +377,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             if result is not None:
                 self._identities[index] = self._identities[index].seen(stop, result)
 
-    def _station_at(self, index: int) -> Station | None:
+    def _counted_station(self, index: int) -> Station | None:
         """A board's station, if known and its card is empty or has ever shown a
         London Overground train."""
         evidence = self._evidence[index]
@@ -392,7 +398,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 board, answer.directions if answer else None, fetched_at
             )
             line_status, disruption = self._board_status(
-                board.crs, self._station_at(index), now
+                board.crs, self._counted_station(index), now
             )
             if listed := _at_station(board.name, disruption):
                 disruptions.append(listed)

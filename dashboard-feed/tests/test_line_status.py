@@ -142,10 +142,10 @@ class Upstream:
     Fernhill's board, search and interchange. A scenario can swap a reply; the TfL
     calls other than arrivals are kept."""
 
-    def __init__(self, *lines: dict[str, Any], operator_code: str = "LO") -> None:
+    def __init__(self, *lines: dict[str, Any]) -> None:
         self.lines = lines
         self.line_status: Reply = self._asked_lines
-        self.board: Reply = answers(board(operator_code))
+        self.board: Reply = answers(board())
         self.search: Reply = answers(FERNHILL_MATCHES)
         self.interchange: Reply = answers(FERNHILL_HUB)
         self.arrivals: Reply = lambda _: httpx.Response(
@@ -747,9 +747,36 @@ def test_a_board_without_its_stations_name_is_shown_without_a_status(name: Any) 
     assert upstream.search_requests == []
 
 
-def test_a_station_without_london_overground_makes_no_tfl_calls() -> None:
+def test_a_station_is_looked_up_once_its_board_names_it() -> None:
+    # Given a departure board with London Overground trains that does not name its
+    # station
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.board = answers({**board(), "locationName": None})
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        get()
+
+        # When the board names it a minute later
+        upstream.board = answers(board())
+        clock.advance(60)
+        (station,) = get()["rail"]
+
+    # Then the station has its status
+    assert station["line_status"] == "Minor delays"
+
+
+@pytest.mark.parametrize(
+    "directions",
+    [pytest.param(2, id="both ways"), pytest.param(1, id="one way only")],
+)
+def test_a_station_without_london_overground_makes_no_tfl_calls(
+    directions: int,
+) -> None:
     # Given Fernhill, where only another company's trains call
-    upstream = Upstream(line("heron", "Heron", disruption()), operator_code="XX")
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    trains = board("XX")
+    trains["trainServices"] = trains["trainServices"][:directions]
+    upstream.board = answers(trains)
 
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream, cards=FERNHILL_ONLY)
@@ -766,7 +793,7 @@ def test_another_directions_london_overground_train_does_not_give_a_card_a_statu
 ):
     # Given Fernhill's trains to its directions are another company's, its one London
     # Overground train calls in neither direction, and the Heron line is disrupted
-    upstream = Upstream(line("heron", "Heron", disruption()), operator_code="XX")
+    upstream = Upstream(line("heron", "Heron", disruption()))
     elsewhere = board()["trainServices"][0]
     elsewhere["subsequentCallingPoints"] = [{"callingPoint": [{"crs": "NRT"}]}]
     trains = board("XX")
@@ -877,7 +904,8 @@ def test_an_empty_cards_failed_station_search_is_tried_again() -> None:
     with running_feed(upstream, clock, FERNHILL_ONLY) as get:
         assert get()["rail"][0]["line_status"] is None
 
-        # When the search would answer a minute later, and then 15 minutes later
+        # When Terminus GETs /dashboard.json a minute later and again 15 minutes after
+        # the failure, with the search now answering
         upstream.search = answers(FERNHILL_MATCHES)
         clock.advance(60)
         get()
@@ -885,7 +913,8 @@ def test_an_empty_cards_failed_station_search_is_tried_again() -> None:
         clock.advance(14 * 60)
         (station,) = get()["rail"]
 
-    # Then only the later one is asked for, and the station has its status
+    # Then TfL is not searched after a minute, only after 15 minutes, and the station
+    # has its status
     assert searches_after_a_minute == 1
     assert station["line_status"] == "Minor delays"
 
@@ -931,6 +960,27 @@ def test_a_card_that_has_shown_an_overground_train_keeps_its_status(
             (station,) = get()["rail"]
 
     # Then the station still has its status
+    assert station["line_status"] == "Minor delays"
+
+
+def test_a_station_seen_with_overground_trains_is_looked_up_until_it_is_found() -> None:
+    # Given Fernhill, whose card has shown a London Overground train, not found by TfL
+    # then, nor again once its trains are no longer listed
+    upstream = Upstream(line("heron", "Heron", disruption()))
+    upstream.search = answers({"matches": []})
+    clock = SettableClock(EIGHT_AM)
+    with running_feed(upstream, clock, FERNHILL_ONLY) as get:
+        get()
+        upstream.board = answers(NO_TRAINS)
+        clock.advance(15 * 60)
+        get()
+
+        # When TfL has the station 15 minutes later
+        upstream.search = answers(FERNHILL_MATCHES)
+        clock.advance(15 * 60)
+        (station,) = get()["rail"]
+
+    # Then the station has its status
     assert station["line_status"] == "Minor delays"
 
 
@@ -1040,14 +1090,20 @@ def test_a_station_tfl_could_not_find_is_looked_up_again_and_then_remembered(
     with running_feed(upstream, clock, FERNHILL_ONLY) as get:
         assert get()["rail"][0]["line_status"] is None
 
-        # When the search answers 15 minutes later
+        # When Terminus GETs /dashboard.json a minute later and again 15 minutes after
+        # the failure, with the search now answering
         upstream.search = answers(FERNHILL_MATCHES)
-        clock.advance(15 * 60)
+        clock.advance(60)
+        get()
+        searches_after_a_minute = len(upstream.search_requests)
+        clock.advance(14 * 60)
         found = get()
         clock.advance(15 * 60)
         get()
 
-    # Then the station has its status, and is not searched for a third time
+    # Then TfL is not searched after a minute, only after 15 minutes. The station has
+    # its status, and is not searched for a third time
+    assert searches_after_a_minute == 1
     assert found["rail"][0]["line_status"] == "Minor delays"
     assert len(upstream.search_requests) == 2
 

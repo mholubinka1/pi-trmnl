@@ -26,8 +26,8 @@ status and disruptions show straight away.
 
 ## Implementation Decisions
 
-- The feed module looks a station up when its card lists an Overground train, as now, or lists no trains at all. It
-  uses the name that the departure board gives, which an empty board still carries.
+- The feed module looks a station up once its card has listed an Overground train, until TfL finds it, or while its card
+  lists no trains at all. It uses the name that the departure board gives, which an empty board still carries.
 - The line status module's station lookup tells "TfL has no such station" apart from a failure. For an empty card, the
   first is remembered and not logged as a warning. If an Overground train appears later, the station is looked up again.
 - A station found while its card was empty counts only while the card is empty, until an Overground train is seen on it.
