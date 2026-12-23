@@ -457,24 +457,31 @@ def test_each_board_is_set_in_its_operators_font() -> None:
     assert not clock & {"BritishRailDarkNormal", "BritishRailLightNormal", "Railway"}
 
 
-def test_a_cut_off_name_ends_in_plain_dots_not_the_screen_fonts_own() -> None:
-    # Given rail and tram cards showing "…", which the Rail Alphabet look-alike draws
-    # as an arrow and bold Railway runs together into a line
-    document = fixture("normal")
-    document["rail"][0]["station"] = document["trams"][0]["stop"] = "…"
-    document["rail"][0]["directions"][0]["departures"][0]["destinations"] = ["…"]
-    document["trams"][0]["arrivals"][0]["destination"] = "…"
+@pytest.mark.parametrize(
+    "name",
+    [".rail .title .b", ".rail .row .dest", ".tfl .title .b", ".tfl .bus .who"],
+    ids=["station", "train's destination", "tram stop", "bus stop"],
+)
+def test_a_cut_off_name_ends_in_plain_dots_not_the_screen_fonts_own(name: str) -> None:
+    # Given names too long for their places, on the screen as it is and on one whose
+    # screen fonts draw "…" themselves: as an arrow in the Rail Alphabet look-alike,
+    # and run together into a line in bold Railway
+    html = render(fixture("maximum"))
+    css = (FONTS / "screen.css").read_text(encoding="utf-8")
+    own_dots = re.sub(r"unicode-range:[^;]*;", "", css)
+    link = '<link rel="stylesheet" href="http://dashboard-feed:8080/fonts/screen.css">'
+    assert own_dots != css and link in html
 
-    # When the screen is drawn
-    with screen.open_screen(render(document)) as page:
-        fonts = set()
-        for text in (".title .b", ".row .dest"):
-            fonts |= fonts_drawn(page, f".rail {text}")
-            fonts |= fonts_drawn(page, f".tfl {text}")
+    # When both are drawn
+    pictures = []
+    for styles in (css, own_dots):
+        with open_screen(html.replace(link, f"<style>{styles}</style>")) as page:
+            shown = page.locator(f"#dash {name}").first
+            assert shown.evaluate("e => e.scrollWidth > e.clientWidth")
+            pictures.append(shown.screenshot())
 
-    # Then another font draws it, in bold and in regular
-    assert fonts
-    assert not fonts & {"BritishRailDarkNormal", "BritishRailLightNormal", "Railway"}
+    # Then the name is cut off with dots from another font
+    assert pictures[0] != pictures[1]
 
 
 def test_a_screen_font_that_fails_to_load_is_reported(tmp_path: Path) -> None:
