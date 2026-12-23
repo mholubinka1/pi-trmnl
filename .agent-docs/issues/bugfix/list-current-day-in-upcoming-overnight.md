@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: bugfix/list-current-day-in-upcoming-overnight
 
 ## List the current day in Upcoming overnight
