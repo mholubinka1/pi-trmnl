@@ -49,3 +49,6 @@ status and disruptions show straight away.
 ## Further Notes
 
 Seen on 2026-12-23 after a deploy at 00:44: a card lost its Christmas Day closure until the first train.
+
+The owner added two wording changes to this PR on 2026-12-23. In the header, "Waste Collections" becomes "Next
+Collections". The heading "Disruptions" becomes "Travel Disruptions". Nothing else on the screen changes.

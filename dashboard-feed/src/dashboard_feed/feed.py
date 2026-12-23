@@ -74,7 +74,7 @@ FONT_TYPES = {
 def _at_station(
     station_name: str, disruption: dict[str, str] | None
 ) -> dict[str, str] | None:
-    """A card's disruption as the Disruptions section lists it, if it has one."""
+    """A card's disruption as the Travel Disruptions section lists it, if it has one."""
     return {"station": station_name, **disruption} if disruption else None
 
 

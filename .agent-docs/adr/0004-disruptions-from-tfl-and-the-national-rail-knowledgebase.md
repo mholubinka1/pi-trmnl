@@ -1,6 +1,6 @@
 # Disruptions come from TfL for TfL lines, and from two National Rail feeds for National Rail
 
-Each rail and tram card shows its line status in its title, and the Disruptions section shows each card's next
+Each rail and tram card shows its line status in its title, and the Travel Disruptions section shows each card's next
 disruption. TfL runs the trams and the London Overground lines, so for those the feed uses TfL's line status for
 today through the next 14 days, keeping disruptions that list the card's stop or affect the whole line. For National
 Rail stations the feed reads two products from Rail Data Marketplace, each with its own subscription key:

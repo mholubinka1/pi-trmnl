@@ -49,7 +49,7 @@ A card's current disruption, shown in its title only when the service is not run
 _Avoid_: service status, health
 
 **Next disruption**:
-The first known disruption to list, current or planned, that affects a card's station or stop, or failing that its trains further along, shown in the Disruptions section with its days and summary.
+The first known disruption to list, current or planned, that affects a card's station or stop, or failing that its trains further along, shown in the Travel Disruptions section with its days and summary.
 _Avoid_: planned works, alert
 
 **Bin day**:

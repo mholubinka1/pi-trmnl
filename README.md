@@ -367,7 +367,7 @@ disruption news. `rail.disruptions_api_key` adds unplanned disruption at each st
 and shown as "Engineering works" while it is under way at the station. Planned work is matched from free text, so some
 is missed and some is wrong. Each feed is called at most every 15 minutes and never in the quiet window.
 
-With the optional `bins` block, the header shows the next bin day under the date, for example "Waste Collections: Tue 29
+With the optional `bins` block, the header shows the next bin day under the date, for example "Next Collections: Tue 29
 Dec – Paper, Refuse, Food", or "Today" or "Tomorrow" in place of the date. It comes from
 [bromley-bin-reminder](https://github.com/mholubinka1/bromley-bin-reminder), asked at most once an hour, or every 10
 minutes while it is failing, and never in the quiet window. While it cannot be reached, the last bin day known stays
