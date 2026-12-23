@@ -32,7 +32,8 @@ settings in Terminus. Each source keeps the refresh cycle it has.
   unquoted clock times go, since nothing else uses a clock time. The models already refuse unknown settings, so an old
   sleep setting is refused by name with no new code.
 - **Feed module:** every quiet check goes, with the placeholder round served by a feed started at night. The clock is still
-  read again before the weather and line status calls, because their cycles run from the call and not from the request.
+  read again before the weather, line status and National Rail calls, because their cycles run from the call and not from
+  the request.
 - **TfL module:** arrivals past due are no longer dropped, because the next refresh always replaces them.
 - **Schema:** `asleep` is removed from `dashboard.json`. The screen template does not use it.
 - **Provision module:** it sends `sleep_start_at` and `sleep_stop_at` as null. Terminus keeps a value that a PATCH leaves

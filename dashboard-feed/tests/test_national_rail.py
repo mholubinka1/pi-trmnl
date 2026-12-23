@@ -1100,6 +1100,36 @@ def test_each_feed_is_called_at_most_every_15_minutes_day_and_night() -> None:
         assert calls() == (3, 3)
 
 
+def test_the_15_minutes_run_from_the_national_rail_calls_not_the_request() -> None:
+    # Given a request at 08:00:00 whose departures take 10 seconds
+    upstream = Upstream()
+    clock = SettableClock(EIGHT_AM)
+    answered_at = EIGHT_AM + datetime.timedelta(seconds=10)
+    answer = upstream.handle
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        if request.url.path.startswith(BOARD_PATH):
+            clock.moment = max(clock.moment, answered_at)
+        return answer(request)
+
+    def calls() -> tuple[int, int]:
+        return len(upstream.disruptions_requests), len(upstream.knowledgebase_requests)
+
+    upstream.handle = slow  # type: ignore[method-assign]
+    with running_feed(upstream, clock) as get:
+        get()
+
+        # When Terminus GETs /dashboard.json at 08:15:00, then at 08:15:10
+        clock.moment = EIGHT_AM + datetime.timedelta(minutes=15)
+        get()
+        early = calls()
+        clock.advance(10)
+        get()
+
+    # Then only the second is 15 minutes after the first National Rail calls
+    assert (early, calls()) == ((1, 1), (2, 2))
+
+
 @pytest.mark.parametrize(
     "faulty",
     [
