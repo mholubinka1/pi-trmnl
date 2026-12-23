@@ -785,12 +785,34 @@ def test_another_directions_london_overground_train_does_not_give_a_card_a_statu
 
 # A departure board leaves its services out when nothing departs.
 NO_TRAINS = {"locationName": "Fernhill", "crs": "FNH"}
+# Another company's train, which calls in neither of the card's directions.
+A_TRAIN_ELSEWHERE = {
+    **NO_TRAINS,
+    "trainServices": [
+        {
+            **board("XX")["trainServices"][0],
+            "origin": [{"locationName": "Ashby"}],
+            "subsequentCallingPoints": [
+                {"callingPoint": [{"locationName": "Northerton", "crs": "NRT"}]}
+            ],
+        }
+    ],
+}
 
 
-def test_a_london_overground_station_with_no_trains_listed_has_its_status() -> None:
-    # Given a feed just started, Fernhill with no trains listed, and its line closed
+@pytest.mark.parametrize(
+    "trains",
+    [
+        pytest.param(NO_TRAINS, id="none at all"),
+        pytest.param(A_TRAIN_ELSEWHERE, id="none in the card's directions"),
+    ],
+)
+def test_a_london_overground_station_with_no_trains_listed_has_its_status(
+    trains: dict[str, Any],
+) -> None:
+    # Given a feed just started, no trains on Fernhill's card, and its line closed
     upstream = Upstream(line("heron", "Heron", disruption("Suspended", severity=2)))
-    upstream.board = answers(NO_TRAINS)
+    upstream.board = answers(trains)
 
     # When Terminus GETs /dashboard.json
     document = dashboard(upstream, cards=FERNHILL_ONLY)
