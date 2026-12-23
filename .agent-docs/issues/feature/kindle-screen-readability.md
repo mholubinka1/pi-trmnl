@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: feature/kindle-screen-readability
 
 ## Make the Kindle screen easier to read
