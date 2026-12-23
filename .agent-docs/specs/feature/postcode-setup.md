@@ -1,5 +1,8 @@
 # Home postcode in config.yml, and an interactive Setup
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 Anyone who clones this repo has to build `config.yml` by hand. They run `find-stop` and `find-station` once per

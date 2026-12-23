@@ -1,5 +1,8 @@
 # Dashboard screen on Terminus, provisioned from config
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 The feed's JSON is never shown on the Kindle. Terminus needs an extension that polls the feed every minute and

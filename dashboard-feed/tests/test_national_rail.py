@@ -240,11 +240,7 @@ def running_feed(
                 "api_key": "test-rail-key",
                 **(BOTH_KEYS if keys is None else keys),
             },
-            "schedule": {
-                "sleep_start": "00:30",
-                "sleep_end": "06:30",
-                "refresh_seconds": 60,
-            },
+            "schedule": {"refresh_seconds": 60},
             "weather": {"postcode": "ZZ1 1ZZ", "days": 7},
             "boards": list(boards),
             "bus_stops": [],
@@ -1076,7 +1072,7 @@ def test_planned_work_that_ends_at_the_end_of_time_is_shown() -> None:
     assert len(document["disruptions"]) == 1
 
 
-def test_each_feed_is_called_at_most_every_15_minutes_and_never_overnight() -> None:
+def test_each_feed_is_called_at_most_every_15_minutes_day_and_night() -> None:
     # Given a feed that has called both National Rail feeds
     upstream = Upstream()
     clock = SettableClock(EIGHT_AM)
@@ -1098,31 +1094,10 @@ def test_each_feed_is_called_at_most_every_15_minutes_and_never_overnight() -> N
         get()
         assert calls() == (2, 2)
 
-        # And neither is called in the quiet window
+        # And both are called again at night
         clock.moment = datetime.datetime(2026, 12, 15, 3, 0, tzinfo=LONDON)
         get()
-        assert calls() == (2, 2)
-
-
-def test_neither_feed_is_called_once_the_quiet_window_begins_mid_refresh() -> None:
-    # Given a refresh that starts before the quiet window, whose departures take
-    # until it has begun
-    upstream = Upstream()
-    clock = SettableClock(datetime.datetime(2026, 12, 15, 0, 29, 55, tzinfo=LONDON))
-
-    def slow(request: httpx.Request) -> httpx.Response:
-        if request.url.path.startswith(BOARD_PATH):
-            clock.moment = datetime.datetime(2026, 12, 15, 0, 30, 5, tzinfo=LONDON)
-        return answer(request)
-
-    answer, upstream.handle = upstream.handle, slow  # type: ignore[method-assign]
-
-    # When Terminus GETs /dashboard.json
-    with running_feed(upstream, clock) as get:
-        get()
-
-    # Then neither National Rail feed is called
-    assert upstream.disruptions_requests == upstream.knowledgebase_requests == []
+        assert calls() == (3, 3)
 
 
 @pytest.mark.parametrize(

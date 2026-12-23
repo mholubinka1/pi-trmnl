@@ -91,11 +91,7 @@ def running_feed(
         {
             "tfl": {"app_key": "test-tfl-key"},
             "rail": {"api_key": "test-rail-key"},
-            "schedule": {
-                "sleep_start": "00:30",
-                "sleep_end": "06:30",
-                "refresh_seconds": 60,
-            },
+            "schedule": {"refresh_seconds": 60},
             "weather": {"postcode": "ZZ1 1ZZ", "days": 7},
             "boards": [],
             "bus_stops": [],
@@ -340,23 +336,6 @@ def test_an_answer_that_cannot_be_read_keeps_the_last_bin_day(
     # Then the last good bin day is still shown
     assert reminder.calls == 2
     assert document["bins"] == {"date": "2026-12-17", "bins": ["Food"]}
-
-
-def test_the_bin_reminder_is_not_called_in_the_quiet_window() -> None:
-    # Given a bin day fetched before the screen went to sleep on Wednesday night
-    reminder = BinReminder(collection("2026-12-17", "Food Waste"))
-    clock = SettableClock(datetime.datetime(2026, 12, 16, 23, 0, tzinfo=LONDON))
-    with running_feed(reminder, clock) as get:
-        get()
-
-        # When the dashboard is requested in the quiet window, once an hour is up
-        clock.advance(hours=3)
-        asleep = get()
-
-    # Then no call is made, and the bin day known is still served
-    assert asleep["asleep"]
-    assert reminder.calls == 1
-    assert asleep["bins"] == {"date": "2026-12-17", "bins": ["Food"]}
 
 
 def test_a_name_the_table_does_not_know_is_given_in_full() -> None:

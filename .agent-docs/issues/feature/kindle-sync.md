@@ -6,7 +6,7 @@
 
 **Blocked by**: None
 
-**User stories**: 1, 2, 3, 4, 5, 6
+**User stories**: 1, 2, 3, 4, 5
 
 ### What to build
 
@@ -21,7 +21,6 @@ The target second is 30, first planned as 10: the #15 spike measured renders end
 - [ ] Given a Date header at :30.5, when next_delay runs, then it returns about 59.5, never 0.
 - [ ] Given a Date header at :59, when next_delay runs, then it returns 31.
 - [ ] Given a missing or malformed Date header, when next_delay runs, then it returns 60.
-- [ ] Given a fetch during the sleep window, when the patched plugin schedules, then the plugin's sleep behaviour is unchanged.
 - [ ] Given a PR, when CI runs, then the busted job runs the specs and fails on any failure.
 - [ ] Given the patched plugin on the Kindle, when I watch for an hour, then every redraw lands at :30 to :34 with no drift.
 

@@ -1,5 +1,8 @@
 # Transport feed: live trains, trams and buses as JSON
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 The Kindle dashboard needs live departures from four rail stations (Kent House, Clock House, Anerley,

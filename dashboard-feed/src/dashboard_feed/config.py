@@ -1,6 +1,5 @@
 """Validated settings loaded from config.yml."""
 
-import datetime
 import itertools
 import logging
 import re
@@ -50,12 +49,6 @@ def _web_url(value: str) -> str:
 
 WebUrl = Annotated[str, AfterValidator(_web_url)]
 
-_CLOCK_TIME = re.compile(r"(\d{1,2}):(\d{2})$")
-
-
-class _UnquotedClock(str):
-    """An HH:MM the YAML wrote without quotes (YAML 1.1 may read it as a base-60 number)."""
-
 
 class _RepeatedKey(yaml.YAMLError):
     """A mapping gives the same key twice; YAML would silently keep the last."""
@@ -67,8 +60,7 @@ class _RepeatedKey(yaml.YAMLError):
 
 
 class _ConfigLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
-    """SafeLoader that marks unquoted HH:MM scalars so the schedule can refuse them,
-    and refuses a key given twice."""
+    """SafeLoader that refuses a key given twice."""
 
     def construct_mapping(
         self, node: yaml.MappingNode, deep: bool = False
@@ -78,18 +70,6 @@ class _ConfigLoader(yaml.SafeLoader):  # pylint: disable=too-many-ancestors
             if key in keys[:index]:
                 raise _RepeatedKey(key, node.value[index][0].start_mark)
         return super().construct_mapping(node, deep=deep)
-
-
-_ConfigLoader.add_implicit_resolver("!unquoted-clock", _CLOCK_TIME, list("0123456789"))
-
-
-def _construct_unquoted_clock(
-    loader: yaml.SafeLoader, node: yaml.ScalarNode
-) -> _UnquotedClock:
-    return _UnquotedClock(loader.construct_scalar(node))
-
-
-_ConfigLoader.add_constructor("!unquoted-clock", _construct_unquoted_clock)
 
 
 class _Strict(BaseModel):
@@ -110,41 +90,10 @@ class Rail(_Strict):
     kb_api_key: SecretStr | None = None
 
 
-WAKE_LEAD_MINUTES = 10  # the feed wakes this long before the screen does
-_DAY_MINUTES = 24 * 60
-
-
-def _minutes(moment: datetime.time) -> int:
-    return moment.hour * 60 + moment.minute
-
-
 class Schedule(_Strict):
-    """When the screen sleeps and how often it refreshes."""
+    """How often the screen refreshes."""
 
-    sleep_start: datetime.time
-    sleep_end: datetime.time
     refresh_seconds: int = Field(gt=0)
-
-    @field_validator("sleep_start", "sleep_end", mode="before")
-    @classmethod
-    def _time_must_be_a_quoted_clock_time(cls, value: object) -> datetime.time:
-        match = _CLOCK_TIME.fullmatch(value) if isinstance(value, str) else None
-        if (
-            isinstance(value, _UnquotedClock)
-            or match is None
-            or int(match[1]) > 23
-            or int(match[2]) > 59
-        ):
-            raise ValueError('use a quoted clock time such as "06:30"')
-        return datetime.time(int(match[1]), int(match[2]))
-
-    def is_quiet(self, moment: datetime.time) -> bool:
-        """Whether moment, in local wall time, is in [sleep_start, sleep_end minus
-        the lead), which may cross midnight. Empty when shorter than the lead."""
-        minutes = _minutes(moment)
-        start = _minutes(self.sleep_start)
-        length = (_minutes(self.sleep_end) - start) % _DAY_MINUTES - WAKE_LEAD_MINUTES
-        return (minutes - start) % _DAY_MINUTES < length
 
 
 MAX_BUS_STOPS = 5  # the buses card holds this many rows; tram stops are cards

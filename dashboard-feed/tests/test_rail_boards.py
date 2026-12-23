@@ -49,11 +49,7 @@ def config_for(*stations: str) -> dict[str, Any]:
     return {
         "tfl": {"app_key": "test-tfl-key"},
         "rail": {"api_key": RAIL_KEY},
-        "schedule": {
-            "sleep_start": "00:30",
-            "sleep_end": "06:30",
-            "refresh_seconds": 60,
-        },
+        "schedule": {"refresh_seconds": 60},
         "boards": [
             {
                 "name": STATIONS[crs],

@@ -22,9 +22,7 @@ repo, and the patched file is copied to the Kindle by hand.
    so that the Kindle never stops refreshing.
 4. As the operator, I want a fetch that ends after :30 to aim for the next minute's :30, never an immediate
    refetch, so that a slow fetch can't cause a loop.
-5. As the operator, I want the patch to leave the overnight sleep alone, so that the Kindle still sleeps from
-   00:30 to 06:30 as Terminus tells it.
-6. As the operator, I want the target second (30) read from a single constant at the top of the patch and
+5. As the operator, I want the target second (30) read from a single constant at the top of the patch and
    documented next to the README's copy steps, so that it can be changed if the render time measured in
    feature/dashboard-screen requires it.
 
@@ -43,8 +41,7 @@ repo, and the patched file is copied to the Kindle by hand.
 - The seam is `next_delay`, under busted, following the plugin's existing busted specs.
 - Scenarios: with target 30, a fetch finishing at :04 waits 26 s; one finishing at :30.5 waits about 59.5 s;
   one finishing at :59 waits 31 s; a missing Date header gives 60; a malformed header gives 60; a Date header in
-  a different timezone format is parsed correctly; a fetch during the sleep window is not rescheduled by the
-  patch.
+  a different timezone format is parsed correctly.
 - On the Kindle: an hour of redraws at :30 with no drift, observed and recorded in the PR.
 
 ## Out of Scope

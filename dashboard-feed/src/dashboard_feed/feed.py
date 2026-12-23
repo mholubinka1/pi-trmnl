@@ -190,44 +190,25 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         body = json.dumps(self._run(self._dashboard())).encode()
         return Response(200, body, "application/json")
 
-    def _is_quiet(self, now: datetime.datetime) -> bool:
-        return self._settings.schedule.is_quiet(now.time())
-
     async def _dashboard(self) -> dict[str, Any]:
         async with self._lock:  # re-check freshness once we hold it
             now = self._clock.now()
-            asleep = self._is_quiet(now)
-            if asleep:
-                # Never call upstream asleep; with nothing fetched yet, every board
-                # and stop is a placeholder.
-                latest = self._latest or _Round(
-                    now,
-                    [None] * len(self._settings.boards),
-                    [None] * len(self._settings.bus_stops),
-                )
-            else:
-                _, latest, _ = await asyncio.gather(
-                    self._refresh_weather_if_due(now),
-                    self._refresh_transport(now),
-                    self._bin_reminder.refresh_if_due(now),
-                )
-                # Show what the refreshes found as of when they finished.
-                now = self._clock.now()
-                asleep = self._is_quiet(now)
-            return self._render(now, latest, asleep)
+            _, latest, _ = await asyncio.gather(
+                self._refresh_weather_if_due(now),
+                self._refresh_transport(now),
+                self._bin_reminder.refresh_if_due(now),
+            )
+            # Show what the refreshes found as of when they finished.
+            return self._render(self._clock.now(), latest)
 
     async def _refresh_weather_if_due(self, now: datetime.datetime) -> None:
         weather = self._settings.weather
         started = self._weather_started
         if started and within(started, now, WEATHER_TTL):
             return
-        self._weather_started = now
         await self._locate_home_if_unknown()
-        # The lookup takes time, in which the quiet window can begin; the TTL runs from
-        # the calls below.
+        # The lookup takes time; the TTL runs from the calls below.
         now = self._clock.now()
-        if self._is_quiet(now):
-            return
         self._weather_started = now
         forecast, air = None, AirQuality()
         if self._coordinates is not None:
@@ -270,23 +251,19 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         return latest
 
     async def _refresh_national_rail_if_due(self, latest: _Round) -> None:
-        now = self._clock.now()  # the round took time: the quiet window may have begun
-        if not self._is_quiet(now):
-            await self._national_rail.refresh_if_due(now, latest.boards)
+        now = self._clock.now()  # the round took time; the TTL runs from the calls
+        await self._national_rail.refresh_if_due(now, latest.boards)
 
     async def _refresh_line_status_if_due(self) -> None:
-        # The clock is read again before the lookups and before the status call: the
-        # calls before each take time, in which the quiet window can begin. A lookup
-        # under way finishes.
+        # The clock is read again before the status call: the calls before it take
+        # time, and the TTL runs from it.
         now = self._clock.now()
         started = self._line_status_started
-        if self._is_quiet(now) or (started and within(started, now, LINE_STATUS_TTL)):
+        if started and within(started, now, LINE_STATUS_TTL):
             return
         app_key = self._settings.tfl.app_key.get_secret_value()
         starts_ttl = await self._learn_stations(app_key)
         now = self._clock.now()
-        if self._is_quiet(now):
-            return
         stations = [station for station in self._stations if station] + [
             Station.tram_stop(stop.naptan_id)
             for stop in self._settings.bus_stops
@@ -425,7 +402,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         return tfl_status or status, earliest
 
     def _render_stops(
-        self, now: datetime.datetime, latest: _Round, asleep: bool
+        self, now: datetime.datetime, latest: _Round
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, str]]]:
         """The bus stops' entries, the tram stops' and the latter's disruptions."""
         buses: list[dict[str, Any]] = []
@@ -437,7 +414,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
             self._stop_success,
             self._identities,
         ):
-            entry = render_stop(stop, data, identity, fetched_at, now, asleep)
+            entry = render_stop(stop, data, identity, fetched_at, now)
             if stop.is_tram:
                 line_status, disruption = card_status(
                     self._statuses, Station.tram_stop(stop.naptan_id), now
@@ -449,14 +426,11 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                 buses.append(entry)
         return buses, trams, disruptions
 
-    def _render(
-        self, now: datetime.datetime, latest: _Round, asleep: bool
-    ) -> dict[str, Any]:
+    def _render(self, now: datetime.datetime, latest: _Round) -> dict[str, Any]:
         rail, rail_disruptions = self._render_rail(now, latest)
-        buses, trams, tram_disruptions = self._render_stops(now, latest, asleep)
+        buses, trams, tram_disruptions = self._render_stops(now, latest)
         return {
             "generated_at": now.isoformat(),
-            "asleep": asleep,
             "rail": rail,
             "buses": buses,
             "trams": trams,

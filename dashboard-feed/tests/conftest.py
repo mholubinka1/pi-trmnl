@@ -34,8 +34,6 @@ tfl:
 rail:
   api_key: test-rail-key
 schedule:
-  sleep_start: "00:30"
-  sleep_end: "06:30"
   refresh_seconds: 60
 boards:
   - name: Placeholder Junction

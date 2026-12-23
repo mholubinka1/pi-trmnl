@@ -1,5 +1,8 @@
 # Weather in the dashboard feed
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 The dashboard's calendar strip should show the weather for today and the coming days. The feed has no weather

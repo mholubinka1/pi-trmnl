@@ -4,14 +4,10 @@
   "title": "dashboard.json",
   "description": "The document dashboard-feed serves at /dashboard.json for Terminus to render.",
   "type": "object",
-  "required": ["generated_at", "asleep", "rail", "buses", "trams", "disruptions", "weather", "calendar", "bins"],
+  "required": ["generated_at", "rail", "buses", "trams", "disruptions", "weather", "calendar", "bins"],
   "additionalProperties": false,
   "properties": {
     "generated_at": { "$ref": "#/$defs/timestamp" },
-    "asleep": {
-      "description": "True from the sleep start until 10 minutes before the sleep end. No upstream calls are made; the last refresh is served, with bus and tram arrivals over 2 minutes past due left out.",
-      "type": "boolean"
-    },
     "rail": { "type": "array", "items": { "$ref": "#/$defs/rail_board" } },
     "buses": { "type": "array", "items": { "$ref": "#/$defs/bus_stop" } },
     "trams": { "type": "array", "items": { "$ref": "#/$defs/tram_stop" } },
@@ -53,7 +49,7 @@
     },
     "date": { "description": "A local service day: a period ending by 04:30 belongs to the day before.", "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
     "weather": {
-      "description": "The Open-Meteo forecast and UV index, with air quality and pollen from Open-Meteo's air-quality API; both are fetched at most every 10 minutes and never in the quiet window. Unavailable, with no current conditions or days, until the first forecast succeeds. air_quality and pollen do not depend on the forecast: they are null while their own call fails.",
+      "description": "The Open-Meteo forecast and UV index, with air quality and pollen from Open-Meteo's air-quality API; both are fetched at most every 10 minutes. Unavailable, with no current conditions or days, until the first forecast succeeds. air_quality and pollen do not depend on the forecast: they are null while their own call fails.",
       "type": "object",
       "required": ["status", "fetched_at", "stale", "current", "days", "parts", "rain_stops_at", "uv_index", "air_quality", "pollen"],
       "additionalProperties": false,

@@ -1,5 +1,8 @@
 # Find a London Overground station after a restart with no trains listed
 
+> The sleep window, the Quiet window and the `asleep` flag described here have since been removed: see the spec
+> `feature/remove-sleep-window.md`.
+
 ## Problem Statement
 
 The feed learns that a station is on the London Overground only from an Overground train on its card, and forgets it on
