@@ -292,6 +292,7 @@ def test_disruptions_wrap_into_the_room_left_in_their_column(
     ("days", "count", "lines"),
     [
         pytest.param(7, 5, 2, id="longest forecast"),
+        pytest.param(7, 8, 1, id="longest forecast and most disruptions"),
         pytest.param(1, 8, 2, id="only the current day"),
     ],
 )
