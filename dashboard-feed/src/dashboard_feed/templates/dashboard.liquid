@@ -143,8 +143,11 @@
     {% for part in source_1.weather.parts %}
     <div class="part"><span class="b t">{{ part.name }}</span><span class="deg">{{ part.high_c }}&deg;</span><span class="pct">{% if part.rain_pct != nil %}{% unless part.rain_pct == 0 and falling contains part.icon %}{{ part.rain_pct }}%{% endunless %}{% endif %}</span><span class="nw">{{ part.conditions }}</span></div>
     {% endfor %}
-    {% if source_1.weather.days.size > 1 %}<div class="title"><span class="b">Upcoming</span></div>
-    {% for day in source_1.weather.days offset: 1 %}
+    {% comment %}The day begins with its Morning, so until the Overnight is over the current day is still to come.{% endcomment %}
+    {% assign days_to_skip = 1 %}{% assign part_now = source_1.weather.parts | map: "name" | first %}
+    {% if part_now == "Overnight" %}{% assign days_to_skip = 0 %}{% endif %}{% assign upcoming = source_1.weather.days.size | minus: days_to_skip %}
+    {% if upcoming > 0 %}<div class="title"><span class="b">Upcoming</span></div>
+    {% for day in source_1.weather.days offset: days_to_skip %}
     <div class="day"><span class="name">{{ day.date | date: "%a" }}</span><span class="hl">{{ day.high_c }}&deg; / {{ day.low_c }}&deg;</span>
       <span>{% if day.rain_pct != nil %}{% unless day.rain_pct == 0 and falling contains day.icon %}{{ day.rain_pct }}%{% endunless %}{% endif %}</span><span class="nw">{{ day.conditions }}</span></div>
     {% endfor %}{% endif %}
@@ -154,7 +157,7 @@
       30px for the time updated; then less 26px for its top line, padding and rule, in 21px lines, from 1 to 6.{% endcomment %}
     {% assign headings = 2 %}{% assign rows = source_1.weather.parts.size %}
     {% if source_1.weather.stale %}{% assign rows = rows | plus: 1 %}{% endif %}
-    {% if source_1.weather.days.size > 1 %}{% assign headings = 3 %}{% assign rows = rows | plus: source_1.weather.days.size | minus: 1 %}{% endif %}
+    {% if upcoming > 0 %}{% assign headings = 3 %}{% assign rows = rows | plus: upcoming %}{% endif %}
     {% assign rows_px = rows | times: 40 %}
     {% assign lines = headings | times: -38 | plus: 914 | minus: rows_px | divided_by: source_1.disruptions.size | minus: 26 | divided_by: 21 | at_least: 1 | at_most: 6 %}
     {% endif %}

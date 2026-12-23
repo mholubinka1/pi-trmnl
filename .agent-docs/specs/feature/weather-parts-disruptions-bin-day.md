@@ -244,4 +244,5 @@ Delivered as five slices, one PR each, cheapest first.
 - Today's image refuses unknown `rail` keys, and today's Setup drops them. Slice 4 makes the config accept both new
   keys and Setup keep them. The owner adds them on the Pi only after slice 4 is deployed.
 - The Today heading still shows `days[0]`. Between 00:00 and 06:00 that is the new calendar day, while the Overnight
-  row belongs to the previous one. This is accepted.
+  row belongs to the previous one. This is accepted. Upcoming starts with that same calendar day until 06:00: see
+  the bugfix spec `list-current-day-in-upcoming-overnight.md`.

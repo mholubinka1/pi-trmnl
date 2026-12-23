@@ -45,7 +45,8 @@ Until the calendar lands, the calendar strip shows weather only.
 11. As a household member, I want each tram stop as one card listing its next trams with their destinations, so
     that I see where each tram goes instead of "Outbound" and "Inbound".
 12. As a household member, I want the weather split into Today (today's high, low, rain chance and the coming
-    hours) and Upcoming (the following days), so that today's weather is not repeated as a day row.
+    hours) and Upcoming (the following days), so that today's weather is not repeated as a day row. Until 06:00,
+    Upcoming starts with the current day.
 13. As a household member, I want the screen landscape and complete on the Kindle held sideways, so that nothing
     is cropped or squashed.
 
@@ -100,7 +101,7 @@ Until the calendar lands, the calendar strip shows weather only.
   stop's name. The card shows the 3 soonest arrivals.
 - **Rail label**: the title shows the direction's label exactly as configured, with no "to" added.
 - **Weather**: the sidebar has a "Today" heading carrying `days[0]`'s high, low and rain chance, then the hourly
-  rows, and an "Upcoming" heading with `days[1:]`.
+  rows, and an "Upcoming" heading with `days[1:]`, or all of `days` until 06:00.
 - **Smoke check**: `scripts/smoke-check.sh`, run on the Pi. It runs `curl` against `/health` through
   `docker compose exec`. It reads the updated time of the landscape model's screen straight from Terminus's database
   with `psql`, so it needs no Terminus login. If a Terminus upgrade renames the `screen` or `model` table, it fails

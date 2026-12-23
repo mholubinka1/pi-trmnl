@@ -1,3 +1,4 @@
+import copy
 import json
 import sys
 from collections.abc import Callable
@@ -127,6 +128,18 @@ class _Text(HTMLParser):
     def handle_data(self, data: str) -> None:
         if not self._hidden and data.strip():
             self.parts.append(" ".join(data.split()))
+
+
+def overnight(document: dict[str, Any]) -> dict[str, Any]:
+    """The fixture's screen as it is at 01:59 the same day: the Overnight now under way
+    is the only part of the day left."""
+    document = copy.deepcopy(document)
+    document["generated_at"] = "2026-12-11T01:59:12+00:00"
+    part = document["weather"]["parts"][-1]
+    part["start"] = "2026-12-11T00:00:00+00:00"
+    part["end"] = "2026-12-11T06:00:00+00:00"
+    document["weather"]["parts"] = [part]
+    return document
 
 
 def screen_text(html: str) -> str:

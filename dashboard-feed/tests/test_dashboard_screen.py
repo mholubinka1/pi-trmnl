@@ -1,12 +1,13 @@
 """The dashboard screen: the Liquid template rendered from the contract fixtures."""
 
 import json
+import re
 from pathlib import Path
 
 import jsonschema
 import pytest
 from conftest import DASHBOARD_FIXTURES as FIXTURES
-from conftest import fixture, screen_text
+from conftest import fixture, overnight, screen_text
 from liquid.exceptions import LiquidError
 from screen import main, render
 
@@ -243,8 +244,8 @@ def test_a_tram_stop_shows_its_three_soonest_trams_whichever_way_they_go() -> No
     "days",
     [pytest.param(1, id="today only"), pytest.param(0, id="no forecast")],
 )
-def test_upcoming_is_left_out_when_there_are_no_later_days(days: int) -> None:
-    # Given a forecast with no days after today
+def test_upcoming_is_left_out_by_day_when_there_are_no_later_days(days: int) -> None:
+    # Given an afternoon, with a forecast that has no days after today
     document = fixture("normal")
     document["weather"]["days"] = document["weather"]["days"][:days]
 
@@ -299,6 +300,75 @@ def test_the_weather_is_split_into_today_and_upcoming() -> None:
     assert "Sat" in upcoming
     assert f"{tomorrow['high_c']}° / {tomorrow['low_c']}°" in upcoming
     assert "Fri " not in upcoming
+
+
+def test_upcoming_starts_with_the_day_about_to_begin_during_the_overnight() -> None:
+    # Given 01:59 on a Friday, in the Overnight that ends Thursday
+    document = overnight(fixture("normal"))
+    friday = document["weather"]["days"][0]
+    high_low = f"{friday['high_c']}° / {friday['low_c']}°"
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then Upcoming lists Friday, then every later day of the forecast, and the Today
+    # heading keeps Friday's high and low
+    upcoming = text[text.index("Upcoming") : text.index("Travel Disruptions")]
+    assert re.findall(r"\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b", upcoming) == [
+        "Fri",
+        "Sat",
+        "Sun",
+        "Mon",
+    ]
+    assert f"Fri {high_low}" in upcoming
+    assert f"Today {high_low} Overnight" in text
+
+
+def test_upcoming_lists_the_only_day_of_the_forecast_during_the_overnight() -> None:
+    # Given 01:59 on a Friday, with a forecast of that day alone
+    document = overnight(fixture("normal"))
+    document["weather"]["days"] = document["weather"]["days"][:1]
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then Upcoming lists Friday
+    assert "Upcoming Fri" in text
+
+
+def test_there_is_no_upcoming_heading_overnight_without_a_forecast_day() -> None:
+    # Given 01:59, with an Overnight but no days left in the forecast
+    document = overnight(fixture("normal"))
+    document["weather"]["days"] = []
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then there is no empty Upcoming heading
+    assert "Upcoming" not in text
+
+
+@pytest.mark.parametrize(
+    ("time", "names"),
+    [
+        pytest.param("06:00", ["Morning", "Afternoon", "Evening"], id="at 06:00"),
+        pytest.param("23:59", ["Evening", "Overnight"], id="before midnight"),
+    ],
+)
+def test_upcoming_starts_with_the_following_day_once_the_morning_begins(
+    time: str, names: list[str]
+) -> None:
+    # Given a time on Friday after its Morning has begun
+    document = fixture("normal")
+    document["generated_at"] = f"2026-12-11T{time}:00+00:00"
+    part = document["weather"]["parts"][0]
+    document["weather"]["parts"] = [{**part, "name": name} for name in names]
+
+    # When the screen is rendered
+    text = screen_text(render(document))
+
+    # Then Upcoming starts with Saturday
+    assert "Upcoming Sat" in text
 
 
 def test_a_disrupted_cards_title_shows_its_status_after_its_name() -> None:
