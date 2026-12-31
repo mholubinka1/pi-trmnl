@@ -57,7 +57,8 @@ looks the same as before the fault. It says "No arrivals" only when both feeds a
 - One seam: `Feed.get("/dashboard.json")` with upstream answered by an `httpx.MockTransport`, as in the stop arrivals
   tests. Scenarios assert on the document and on the calls made, never on internals.
 - Stop names, ids and destinations are made up.
-- Before the merge, the built code is run once against the live Countdown feed.
+- Before the merge, the built code is run once against the live Countdown feed. Done on 31 December 2026: it found trams
+  at both stations asked for, and none at a made-up one.
 
 ## Out of Scope
 

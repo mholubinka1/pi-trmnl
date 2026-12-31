@@ -91,8 +91,8 @@ def _needs_lookup(station: Station | None, board: BoardAnswer) -> bool:
 
 @dataclass(frozen=True)
 class _Round:
-    """One refresh's results; None where the call failed, and for a tram stop where no
-    trams were found and either feed failed."""
+    """One refresh's results; None where a board's or bus stop's call failed, or where
+    a tram stop has no trams and either feed failed."""
 
     started: datetime.datetime
     boards: list[BoardAnswer | None]  # in config order
