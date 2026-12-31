@@ -289,11 +289,13 @@ def at_fernhill(**replaced: object) -> Reply:
         pytest.param(answers(200), id="empty reply"),
         pytest.param(answers(200, b'{"error": "none"}'), id="not a list"),
         pytest.param(answers(200, b'[1, "no version row"]'), id="no version row"),
+        pytest.param(answers(200, b"[4]"), id="version row cut short"),
         pytest.param(at_fernhill(kind=0), id="not a prediction"),
         pytest.param(at_fernhill(code=None), id="no stop code"),
         pytest.param(at_fernhill(line=None), id="no line"),
         pytest.param(at_fernhill(destination=None), id="no destination"),
         pytest.param(at_fernhill(expected="soon"), id="malformed time"),
+        pytest.param(at_fernhill(expected=True), id="boolean time"),
     ],
 )
 def test_countdown_failing_leaves_only_the_stops_it_was_asked_for_unavailable(

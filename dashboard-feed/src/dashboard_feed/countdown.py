@@ -44,8 +44,9 @@ async def fetch_trams(
 def _by_stop(reply: str, naptan_ids: Sequence[str]) -> dict[str, list[Prediction]]:
     """The reply's predictions for each of the stops; raises if it is not in
     Countdown's form."""
-    version, *rows = [json.loads(line) for line in reply.splitlines()]
-    if version[0] != VERSION_ROW:
+    header, *rows = [json.loads(line) for line in reply.splitlines()]
+    first, _, _ = header  # its version and time are not used
+    if first != VERSION_ROW:
         raise ValueError("reply does not start with a version row")
     trams: dict[str, list[Prediction]] = {naptan_id: [] for naptan_id in naptan_ids}
     # A station's platforms have codes starting with its id, with 9400 for 940G.
@@ -69,5 +70,7 @@ def _parse(row: list[Any]) -> Prediction:
     _, _, route, destination, milliseconds = row
     if not all(isinstance(value, str) for value in (route, destination)):
         raise TypeError("a name is not a string")
+    if isinstance(milliseconds, bool):  # which Python would count as 0 or 1
+        raise TypeError("the time is not a number")
     expected = datetime.datetime.fromtimestamp(milliseconds / 1000, datetime.UTC)
     return Prediction(expected, route, destination, stop="", letter="", towards="")
