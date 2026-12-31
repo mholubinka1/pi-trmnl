@@ -180,6 +180,7 @@ def test_a_tram_stop_the_main_feed_has_none_for_shows_its_countdown_trams() -> N
         ("4 min", "Eastbury"),
         ("9 min", "Westerton"),
     ]
+    assert [a["route"] for a in stop["arrivals"]] == ["T2", "T3", "T2"]
 
 
 def test_countdown_is_left_alone_while_the_main_feed_has_trams() -> None:
