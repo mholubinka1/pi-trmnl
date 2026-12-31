@@ -49,7 +49,7 @@ looks the same as before the fault. It says "No arrivals" only when both feeds a
   list or a failed call) are looked up in one Countdown call. This runs alongside the rail calls. Countdown's trams
   are used when there are any. If there are none, the stop is available only when both feeds answered.
 - `fetched_at` is taken from the combined result, so it needs no change.
-- **Schema and template.** No change.
+- **Schema and template.** No change of shape. The tram stop's description says where its times and name come from.
 - **Docs.** The README's Dashboard feed section and the glossary mention Countdown.
 
 ## Testing Decisions

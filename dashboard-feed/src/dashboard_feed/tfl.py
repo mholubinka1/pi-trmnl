@@ -68,8 +68,8 @@ class Prediction:
 
 @dataclass(frozen=True)
 class StopIdentity:
-    """What a stop is called, kept for when nothing is due. A tram stop has no
-    towards."""
+    """What a stop is called, kept for when nothing is due or its arrivals do not say,
+    as Countdown's do not. A tram stop has no towards."""
 
     stop: str | None = None
     letter: str | None = None

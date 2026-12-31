@@ -260,9 +260,9 @@ def test_two_tram_stops_and_two_requests_in_a_minute_share_one_countdown_call() 
         stops = get()["trams"]
 
     # Then each stop shows its own tram, from one Countdown call without TfL's key
-    assert [(s["stop"], len(s["arrivals"])) for s in stops] == [
-        (STOP_NAMES[HALT], 1),
-        (STOP_NAMES[FERNHILL], 1),
+    assert [(s["stop"], times(s)) for s in stops] == [
+        (STOP_NAMES[HALT], [("4 min", "Westerton")]),
+        (STOP_NAMES[FERNHILL], [("6 min", "Eastbury")]),
     ]
     (call,) = upstream.countdown_calls
     assert TFL_KEY not in f"{call.url} {call.headers.raw}"
