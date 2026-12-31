@@ -300,15 +300,15 @@ def test_countdown_failing_leaves_only_the_stops_it_was_asked_for_unavailable(
     # Given a tram stop that showed a tram from Countdown, and one the main feed serves
     upstream = Upstream(
         {
-            FERNHILL: NOTHING_DUE,
-            HALT: recorded(f"tfl/arrivals-{HALT}.json"),
             BUS_STOP: recorded(f"tfl/arrivals-{BUS_STOP}.json"),
+            HALT: recorded(f"tfl/arrivals-{HALT}.json"),
+            FERNHILL: NOTHING_DUE,
         },
         countdown_lists(tram("9400ZZPLFERN1", "T3", "Eastbury", 7)),
     )
     clock = SettableClock()
     with running_feed(upstream, clock) as get:
-        get()
+        assert times(get()["trams"][1]) == [("7 min", "Eastbury")]
 
         # and Countdown now failing
         upstream.countdown = failure
@@ -318,7 +318,7 @@ def test_countdown_failing_leaves_only_the_stops_it_was_asked_for_unavailable(
         document = get()
 
     # Then the stop is unavailable, named, and dated by its last update
-    fernhill, halt = document["trams"]
+    halt, fernhill = document["trams"]
     assert (fernhill["stop"], fernhill["status"]) == (
         STOP_NAMES[FERNHILL],
         "unavailable",
