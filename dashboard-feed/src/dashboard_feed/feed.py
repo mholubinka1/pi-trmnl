@@ -18,6 +18,7 @@ import httpx
 from dashboard_feed.bins import BinReminder
 from dashboard_feed.clock import Clock, LocalClock, within
 from dashboard_feed.config import Settings
+from dashboard_feed.countdown import fetch_trams
 from dashboard_feed.line_status import (
     NO_STATION,
     Station,
@@ -90,7 +91,8 @@ def _needs_lookup(station: Station | None, board: BoardAnswer) -> bool:
 
 @dataclass(frozen=True)
 class _Round:
-    """One refresh's results; None where the call failed."""
+    """One refresh's results; None where a board's or bus stop's call failed, or where
+    a tram stop has no trams and either feed failed."""
 
     started: datetime.datetime
     boards: list[BoardAnswer | None]  # in config order
@@ -309,7 +311,7 @@ class Feed:  # pylint: disable=too-many-instance-attributes
         unnamed = [i for i, known in enumerate(self._identities) if known.stop is None]
         board_results, stop_results, lookups = await asyncio.gather(
             asyncio.gather(*(fetch_board(self._client, rail_key, b) for b in boards)),
-            asyncio.gather(*(fetch_stop(self._client, tfl_key, s) for s in stops)),
+            self._fetch_stops(tfl_key),
             asyncio.gather(
                 *(fetch_identity(self._client, tfl_key, stops[i]) for i in unnamed)
             ),
@@ -324,6 +326,27 @@ class Feed:  # pylint: disable=too-many-instance-attributes
                     successes[index] = now
         self._keep_evidence(board_results)
         return _Round(now, list(board_results), list(stop_results))
+
+    async def _fetch_stops(self, tfl_key: str) -> list[list[Prediction] | None]:
+        """Each stop's predictions, in config order. A tram stop that the Arrivals call
+        gave none for takes Countdown's; with none there either, it has none only if
+        both calls answered."""
+        stops = self._settings.bus_stops
+        results = list(
+            await asyncio.gather(*(fetch_stop(self._client, tfl_key, s) for s in stops))
+        )
+        without = {
+            index: stop.naptan_id
+            for index, (stop, result) in enumerate(zip(stops, results))
+            if stop.is_tram and not result
+        }
+        if without:
+            trams = await fetch_trams(self._client, list(without.values()))
+            for index, naptan_id in without.items():
+                results[index] = (
+                    None if trams is None else trams[naptan_id] or results[index]
+                )
+        return results
 
     def _keep_evidence(self, answers: Sequence[BoardAnswer | None]) -> None:
         """A failed board says nothing, and an Overground train once shown stands."""
