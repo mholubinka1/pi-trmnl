@@ -358,8 +358,8 @@ To pin a build, set `DASHBOARD_FEED_VERSION` in `.env` to the full SHA of a comm
 `terminus-dashboard-feed` builds the screen's data and serves it to Terminus. Terminus reaches it at
 `http://dashboard-feed:8080/dashboard.json`.
 
-A tram stop's times come from TfL's Unified API or, while that has none for the stop, from TfL's Countdown feed, which needs
-no key. "No arrivals" means both answered and neither has a tram.
+A tram stop's times come from TfL's Unified API or, while that has none for the stop or fails, from TfL's Countdown feed,
+which needs no key. "No arrivals" means both answered and neither has a tram.
 
 For tram stops and London Overground stations it also asks TfL for line status, today and the next 14 days, at most
 every 15 minutes. An Overground station's TfL stop and lines are looked up by its name, once an Overground train is on

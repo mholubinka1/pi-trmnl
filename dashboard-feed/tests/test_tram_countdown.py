@@ -290,6 +290,7 @@ def at_fernhill(**replaced: object) -> Reply:
         pytest.param(answers(200, b'[1, "no version row"]'), id="no version row"),
         pytest.param(at_fernhill(kind=0), id="not a prediction"),
         pytest.param(at_fernhill(code=None), id="no stop code"),
+        pytest.param(at_fernhill(line=None), id="no line"),
         pytest.param(at_fernhill(destination=None), id="no destination"),
         pytest.param(at_fernhill(expected="soon"), id="malformed time"),
     ],

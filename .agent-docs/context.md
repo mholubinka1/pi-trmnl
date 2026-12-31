@@ -29,15 +29,15 @@ One rail direction's or one tram stop's place in the screen's grid; a tram stop'
 _Avoid_: slot, tile
 
 **Refresh**:
-One round of upstream calls, one per rail station and one per bus or tram stop (plus a StopPoint lookup for a stop with no Stop identity yet, and one call to Countdown when a tram stop has no arrivals), made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. Line status is refreshed at most every 15 minutes. A board's `fetched_at` records its last successful refresh.
+One round of upstream calls, one per rail station and one per bus or tram stop (plus a StopPoint lookup for a stop with no Stop identity yet, and one call to Countdown when a tram stop has no arrivals or its call failed), made at most once a minute however often Terminus asks, with requests in between answered from the last refresh. Line status is refreshed at most every 15 minutes. A board's `fetched_at` records its last successful refresh.
 _Avoid_: poll, sync, update
 
 **Countdown**:
-TfL's older live arrivals feed, asked for a tram stop's arrivals when the TfL Unified API has none.
+TfL's older live arrivals feed, asked for a tram stop's arrivals when the TfL Unified API has none or its call failed.
 _Avoid_: the URA feed, the backup API
 
 **Stop identity**:
-A bus stop's name, letter and towards, or a tram stop's name: from its last arrivals that had any or, before those, from a one-off TfL StopPoint lookup. It stays shown while nothing is due or the stop's call fails.
+A bus stop's name, letter and towards, or a tram stop's name: from its last TfL Unified API arrivals that had any or, before those, from a one-off TfL StopPoint lookup. It stays shown while nothing is due or the stop's call fails.
 _Avoid_: stop info, stop metadata
 
 **Part of the day**:
