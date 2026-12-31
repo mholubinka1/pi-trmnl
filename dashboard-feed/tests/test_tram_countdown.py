@@ -23,9 +23,10 @@ SCHEMA = json.loads(
 )
 EIGHT_AM = datetime.datetime(2026, 12, 14, 8, 0, tzinfo=ZoneInfo("Europe/London"))
 TFL_KEY = "test-tfl-key"
-HALT = "940GZZPLHALT"  # Placeholder Halt
+HALT = "940GZZPLHALT"
 FERNHILL = "940GZZPLFERN"
 BUS_STOP = "490000000001A"
+STOP_NAMES = {HALT: "Placeholder Halt Tram Stop", FERNHILL: "Fernhill Tram Stop"}
 STATION = "PHJ"
 
 Reply = Callable[[httpx.Request], httpx.Response]
@@ -55,18 +56,26 @@ def recorded(path: str) -> Reply:
 NOTHING_DUE = answers(200, b"[]")
 
 
-def tram(
-    stop: str, platform: str, line: str, destination: str, minutes: float
-) -> list[Any]:
+def tram(platform: str, line: str, destination: str, minutes: float) -> list[Any]:
     """One Countdown prediction, minutes after 08:00."""
     expected = EIGHT_AM + datetime.timedelta(minutes=minutes)
-    return [1, stop, platform, line, destination, int(expected.timestamp() * 1000)]
+    return [1, platform, line, destination, int(expected.timestamp() * 1000)]
 
 
 def countdown_lists(*rows: list[Any]) -> Reply:
     """Countdown's reply: a JSON array per line, the first its version and time."""
     header = [4, "1.0", int(EIGHT_AM.timestamp() * 1000)]
     return answers(200, "\r\n".join(json.dumps(r) for r in [header, *rows]).encode())
+
+
+def stop_point(stop: str) -> dict[str, Any]:
+    """TfL's StopPoint lookup for a tram stop."""
+    return {
+        "naptanId": stop,
+        "modes": ["tram"],
+        "stopType": "NaptanMetroStation",
+        "commonName": STOP_NAMES[stop],
+    }
 
 
 class Upstream:
@@ -89,13 +98,17 @@ class Upstream:
                 "/interfaces/ura/instant_V1",
                 {
                     "LineName": "T1,T2,T3,T4",
-                    "ReturnList": "StopPointName,StopCode2,LineName,DestinationName,"
-                    "EstimatedTime",
+                    "ReturnList": "StopCode2,LineName,DestinationName,EstimatedTime",
                 },
             ):
                 return self.countdown(request)
         if url.host == "api.tfl.gov.uk" and url.path.endswith("/Arrivals"):
             return self.stops[url.path.split("/")[2]](request)
+        if (
+            url.host == "api.tfl.gov.uk"
+            and (stop := url.path.split("/")[2]) in STOP_NAMES
+        ):
+            return httpx.Response(200, json=stop_point(stop))
         if url.host == "api1.raildata.org.uk":
             return recorded(f"rail/board-{STATION}.json")(request)
         return httpx.Response(404)
@@ -147,10 +160,10 @@ def test_a_tram_stop_the_main_feed_has_none_for_shows_its_countdown_trams() -> N
     upstream = Upstream(
         {HALT: NOTHING_DUE},
         countdown_lists(
-            tram("Placeholder Halt", "9400ZZPLHALT1", "T2", "Westerton", 9),
-            tram("Fernhill", "9400ZZPLFERN1", "T3", "Eastbury", 1),
-            tram("Placeholder Halt", "9400ZZPLHALT2", "T3", "Eastbury", 4),
-            tram("Placeholder Halt", "9400ZZPLHALT1", "T2", "Westerton", -0.2),
+            tram("9400ZZPLHALT1", "T2", "Westerton", 9),
+            tram("9400ZZPLFERN1", "T3", "Eastbury", 1),
+            tram("9400ZZPLHALT2", "T3", "Eastbury", 4),
+            tram("9400ZZPLHALT1", "T2", "Westerton", -0.2),
         ),
     )
 
@@ -158,8 +171,9 @@ def test_a_tram_stop_the_main_feed_has_none_for_shows_its_countdown_trams() -> N
     with running_feed(upstream) as get:
         (stop,) = get()["trams"]
 
-    # Then the stop's own trams are shown, both directions together, soonest first
-    assert (stop["stop"], stop["status"]) == ("Placeholder Halt", "available")
+    # Then the stop's own trams are shown, both directions together, soonest first,
+    # under the name its lookup gave
+    assert (stop["stop"], stop["status"]) == (STOP_NAMES[HALT], "available")
     assert stop["fetched_at"] == EIGHT_AM.isoformat()
     assert times(stop) == [
         ("Due", "Westerton"),
@@ -172,7 +186,7 @@ def test_countdown_is_left_alone_while_the_main_feed_has_trams() -> None:
     # Given the main feed has trams for the tram stop, and nothing for a bus stop
     upstream = Upstream(
         {HALT: recorded(f"tfl/arrivals-{HALT}.json"), BUS_STOP: NOTHING_DUE},
-        countdown_lists(tram("Placeholder Halt", "9400ZZPLHALT1", "T2", "Ashby", 1)),
+        countdown_lists(tram("9400ZZPLHALT1", "T2", "Ashby", 1)),
     )
 
     # When the dashboard refreshes
@@ -192,7 +206,7 @@ def test_a_tram_stop_whose_main_call_fails_shows_its_countdown_trams() -> None:
     # Given the main feed's call for a tram stop fails, and Countdown has a tram
     upstream = Upstream(
         {HALT: answers(503)},
-        countdown_lists(tram("Placeholder Halt", "9400ZZPLHALT1", "T2", "Ashby", 5)),
+        countdown_lists(tram("9400ZZPLHALT1", "T2", "Ashby", 5)),
     )
 
     # When the dashboard refreshes
@@ -216,7 +230,7 @@ def test_no_arrivals_is_believed_only_when_both_feeds_answered(
     # Given Countdown answers with no trams for the stop
     upstream = Upstream(
         {HALT: main},
-        countdown_lists(tram("Fernhill", "9400ZZPLFERN1", "T3", "Eastbury", 1)),
+        countdown_lists(tram("9400ZZPLFERN1", "T3", "Eastbury", 1)),
     )
 
     # When the dashboard refreshes
@@ -232,8 +246,8 @@ def test_two_tram_stops_and_two_requests_in_a_minute_share_one_countdown_call() 
     upstream = Upstream(
         {HALT: NOTHING_DUE, FERNHILL: NOTHING_DUE},
         countdown_lists(
-            tram("Placeholder Halt", "9400ZZPLHALT1", "T2", "Westerton", 5),
-            tram("Fernhill", "9400ZZPLFERN1", "T3", "Eastbury", 7),
+            tram("9400ZZPLHALT1", "T2", "Westerton", 5),
+            tram("9400ZZPLFERN1", "T3", "Eastbury", 7),
         ),
     )
     clock = SettableClock()
@@ -246,8 +260,8 @@ def test_two_tram_stops_and_two_requests_in_a_minute_share_one_countdown_call() 
 
     # Then each stop shows its own tram, from one Countdown call without TfL's key
     assert [(s["stop"], len(s["arrivals"])) for s in stops] == [
-        ("Placeholder Halt", 1),
-        ("Fernhill", 1),
+        (STOP_NAMES[HALT], 1),
+        (STOP_NAMES[FERNHILL], 1),
     ]
     (call,) = upstream.countdown_calls
     assert TFL_KEY not in f"{call.url} {call.headers.raw}"
@@ -259,11 +273,9 @@ def times_out(request: httpx.Request) -> httpx.Response:
 
 def at_fernhill(**replaced: object) -> Reply:
     """Countdown listing one tram at Fernhill, with the named fields replaced."""
-    row = tram("Fernhill", "9400ZZPLFERN1", "T3", "Eastbury", 5)
+    row = tram("9400ZZPLFERN1", "T3", "Eastbury", 5)
     for name, value in replaced.items():
-        row[["kind", "stop", "code", "line", "destination", "expected"].index(name)] = (
-            value
-        )
+        row[["kind", "code", "line", "destination", "expected"].index(name)] = value
     return countdown_lists(row)
 
 
@@ -292,7 +304,7 @@ def test_countdown_failing_leaves_only_the_stops_it_was_asked_for_unavailable(
             HALT: recorded(f"tfl/arrivals-{HALT}.json"),
             BUS_STOP: recorded(f"tfl/arrivals-{BUS_STOP}.json"),
         },
-        countdown_lists(tram("Fernhill", "9400ZZPLFERN1", "T3", "Eastbury", 7)),
+        countdown_lists(tram("9400ZZPLFERN1", "T3", "Eastbury", 7)),
     )
     clock = SettableClock()
     with running_feed(upstream, clock) as get:
@@ -307,7 +319,10 @@ def test_countdown_failing_leaves_only_the_stops_it_was_asked_for_unavailable(
 
     # Then the stop is unavailable, named, and dated by its last update
     fernhill, halt = document["trams"]
-    assert (fernhill["stop"], fernhill["status"]) == ("Fernhill", "unavailable")
+    assert (fernhill["stop"], fernhill["status"]) == (
+        STOP_NAMES[FERNHILL],
+        "unavailable",
+    )
     assert (fernhill["fetched_at"], fernhill["arrivals"]) == (EIGHT_AM.isoformat(), [])
     # and the other tram stop, the bus stop and rail are intact
     others = [halt, *document["buses"], *document["rail"]]
@@ -322,7 +337,7 @@ def test_a_countdown_reply_past_its_deadline_is_not_waited_for(
     monkeypatch.setattr(countdown_feed, "DEADLINE_SECONDS", 0.05)
     upstream = Upstream(
         {HALT: NOTHING_DUE},
-        countdown_lists(tram("Placeholder Halt", "9400ZZPLHALT1", "T2", "Ashby", 5)),
+        countdown_lists(tram("9400ZZPLHALT1", "T2", "Ashby", 5)),
     )
     upstream.countdown_seconds = 1
 

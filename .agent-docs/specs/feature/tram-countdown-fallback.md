@@ -32,21 +32,23 @@ looks the same as before the fault. It says "No arrivals" only when both feeds a
 - **countdown module (new).** One function takes the HTTP client and the tram stops' NaPTAN ids, and returns each stop's
   predictions, or None on any failure. It returns the tfl module's `Prediction`, so everything after it is unchanged.
 - **Request.** `GET https://countdown.api.tfl.gov.uk/interfaces/ura/instant_V1` with `LineName=T1,T2,T3,T4` and
-  `ReturnList=StopPointName,StopCode2,LineName,DestinationName,EstimatedTime`. It needs no key, and the TfL app key is
+  `ReturnList=StopCode2,LineName,DestinationName,EstimatedTime`. It needs no key, and the TfL app key is
   never sent to it. Asking by line gives every stop in one call; asking by `StopCode2` missed a direction at a stop
   whose two directions share a code.
 - **Reply.** One JSON array per line. The first is `[4, version, server time]`. A prediction is
-  `[1, stop name, stop code, line, destination, epoch milliseconds]`; the fields always come in that order.
+  `[1, stop code, line, destination, epoch milliseconds]`; the fields always come in that order.
 - **Matching.** A stop code is a platform's (`9400…1`) and the config holds the station's (`940G…`). A platform belongs
   to the station when its code starts with the station's id with `940G` changed to `9400`. Checked on 30 December 2026
   against every code in a live reply.
+- **Name.** Countdown shortens a stop's name ("Fernhill" for "Fernhill Tram Stop"), so its name is not asked for. The
+  card's title comes from the StopPoint lookup, as it does while the main feed has no trams.
 - **Failure.** The call has 5 seconds, because it follows the stop's own call and the screen waits for both. A timeout,
   an HTTP error, a reply that is not in this form, or a malformed row for a configured stop is a failure: it is logged by
   the error's type, as in the tfl module, and never raises.
 - **feed module.** Inside a Refresh, once the stops' Arrivals calls are done, the tram stops with no predictions (an empty
   list or a failed call) are looked up in one Countdown call. This runs alongside the rail calls. Countdown's trams
   are used when there are any. If there are none, the stop is available only when both feeds answered.
-- `fetched_at` and the Stop identity are taken from the combined result, so they need no change.
+- `fetched_at` is taken from the combined result, so it needs no change.
 - **Schema and template.** No change.
 - **Docs.** The README's Dashboard feed section and the glossary mention Countdown.
 

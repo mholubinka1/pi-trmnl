@@ -18,7 +18,7 @@ INSTANT_URL = "https://countdown.api.tfl.gov.uk/interfaces/ura/instant_V1"
 # order, which is the one listed here.
 PARAMS = {
     "LineName": "T1,T2,T3,T4",
-    "ReturnList": "StopPointName,StopCode2,LineName,DestinationName,EstimatedTime",
+    "ReturnList": "StopCode2,LineName,DestinationName,EstimatedTime",
 }
 DEADLINE_SECONDS = 5
 VERSION_ROW = 4
@@ -53,7 +53,7 @@ def _by_stop(reply: str, naptan_ids: Sequence[str]) -> dict[str, list[Prediction
         naptan_id.replace("940G", "9400", 1): naptan_id for naptan_id in naptan_ids
     }
     for row in rows:
-        kind, _, code, *_ = row
+        kind, code, *_ = row
         if kind != PREDICTION_ROW:
             raise ValueError("row is not a prediction")
         for prefix, naptan_id in prefixes.items():
@@ -63,9 +63,11 @@ def _by_stop(reply: str, naptan_ids: Sequence[str]) -> dict[str, list[Prediction
 
 
 def _parse(row: list[Any]) -> Prediction:
-    """Raises on a row the schema would refuse. A tram has no letter or towards."""
-    _, stop, _, route, destination, milliseconds = row
-    if not all(isinstance(value, str) for value in (stop, route, destination)):
+    """Raises on a row the schema would refuse. The stop's name is left to its lookup:
+    Countdown's is shorter, so the card's title would change with the feed. A tram has
+    no letter or towards."""
+    _, _, route, destination, milliseconds = row
+    if not all(isinstance(value, str) for value in (route, destination)):
         raise TypeError("a name is not a string")
     expected = datetime.datetime.fromtimestamp(milliseconds / 1000, datetime.UTC)
-    return Prediction(expected, route, destination, stop, letter="", towards="")
+    return Prediction(expected, route, destination, stop="", letter="", towards="")

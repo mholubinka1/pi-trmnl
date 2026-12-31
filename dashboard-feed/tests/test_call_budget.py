@@ -102,6 +102,10 @@ class Upstream:
         elif request.url.host == "air-quality-api.open-meteo.com":
             self.calls["air_quality"] += 1
             key = "air_quality"
+        elif request.url.host == "countdown.api.tfl.gov.uk":
+            # Unrecorded: a scenario about Countdown is in test_tram_countdown.py.
+            self.calls["countdown"] += 1
+            return httpx.Response(404)
         elif request.url.path.startswith("/Line/"):
             # Unrecorded: a scenario about line status is in test_line_status.py.
             self.calls["line_status"] += 1
