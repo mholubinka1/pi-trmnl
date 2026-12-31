@@ -230,7 +230,7 @@
       }
     },
     "tram_stop": {
-      "description": "A tram stop's next arrivals, both directions merged and soonest first. They come from the TfL Unified API or, when it has none, from TfL's Countdown feed. Its name comes from the Unified API's arrivals, else its last known value, else a StopPoint lookup; it is null only while none of those has given it.",
+      "description": "A tram stop's next arrivals, both directions merged and soonest first. They come from the TfL Unified API or, when it has none or its call failed, from TfL's Countdown feed. Its name comes from the Unified API's arrivals, else its last known value, else a StopPoint lookup; it is null only while none of those has given it.",
       "type": "object",
       "required": ["naptan_id", "stop", "status", "fetched_at", "arrivals", "line_status"],
       "additionalProperties": false,

@@ -37,8 +37,8 @@ class Prediction:
 
     @classmethod
     def parse(cls, raw: dict[str, Any]) -> Self:
-        """Raises on a field the schema would refuse, so the stop's boundary marks
-        it unavailable."""
+        """Raises on a field the schema would refuse, so the stop's boundary counts
+        the call as failed."""
         for field in STRING_FIELDS:
             if not isinstance(raw.get(field), str):
                 raise TypeError(f"{field} is not a string")
@@ -159,7 +159,9 @@ async def fetch_stop(
         return [Prediction.parse(raw) for raw in predictions]
     except Exception as error:  # noqa: BLE001  # pylint: disable=broad-exception-caught
         # The boundary: whatever one stop hits must not 500 the whole document.
-        logger.warning("Stop %s unavailable: %s", stop.naptan_id, failure_reason(error))
+        logger.warning(
+            "Stop %s arrivals failed: %s", stop.naptan_id, failure_reason(error)
+        )
         return None
 
 
