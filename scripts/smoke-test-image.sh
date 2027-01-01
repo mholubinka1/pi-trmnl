@@ -102,8 +102,18 @@ offers_the_lookup_commands() {
   [[ $help == *find-stop* && $help == *find-station* ]]
 }
 
+returns_freed_memory() {
+  local settings
+  # The feed is the one child of the container's init process; exec's own environment is not the feed's.
+  # shellcheck disable=SC2016  # expanded in the container
+  settings=$("${compose[@]}" exec -T dashboard-feed sh -c \
+    'read -r feed _ </proc/1/task/1/children; tr "\0" "\n" <"/proc/$feed/environ"' | grep '^MALLOC_' | sort)
+  [[ $settings == $'MALLOC_ARENA_MAX=1\nMALLOC_MMAP_THRESHOLD_=131072' ]]
+}
+
 check "it runs as uid 1000" runs_as_uid_1000
 check "it is limited to 128 MB" limited_to_128_mb
+check "the feed returns freed memory: one allocator pool, a fixed 128 KB threshold" returns_freed_memory
 check "only its config folder is mounted, read-only at /config" only_config_mounted_read_only
 check "it publishes no host port" publishes_no_host_port
 check "it resolves Europe/London from time zone data in the image" resolves_london_from_image
