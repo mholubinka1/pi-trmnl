@@ -16,8 +16,8 @@ checks that the running feed has both.
 
 ### Acceptance criteria
 
-- [ ] Given the built image runs through its compose service, when the smoke test reads the running feed process's environment, then `MALLOC_ARENA_MAX` is 1 and `MALLOC_MMAP_THRESHOLD_` is 131072.
-- [ ] Given an image without those settings, when the smoke test runs in CI, then it fails and names the missing settings' check.
-- [ ] Given the settings are in place, when the smoke test and the test suite run, then every existing check still passes.
+- [x] Given the built image runs through its compose service, when the smoke test reads the running feed process's environment, then `MALLOC_ARENA_MAX` is 1 and `MALLOC_MMAP_THRESHOLD_` is 131072.
+- [x] Given an image without those settings, when the smoke test runs in CI, then it fails and names the missing settings' check.
+- [x] Given the settings are in place, when the smoke test and the test suite run, then every existing check still passes.
 
 ---
