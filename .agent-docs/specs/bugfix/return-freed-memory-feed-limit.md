@@ -20,7 +20,7 @@ Two settings in the dashboard-feed image tell the allocator to use one pool for 
 ## Implementation Decisions
 
 - **Image:** the dashboard-feed Dockerfile's final stage sets `MALLOC_ARENA_MAX=1` and `MALLOC_MMAP_THRESHOLD_=131072`, with a comment saying why. The trailing underscore is part of glibc's name for the second one.
-- **Both settings, not one:** in the replay the first alone levelled off at 79 MB and both together at 56 MB. The second alone still grew. Setting the threshold also stops glibc raising it as the feed runs, which is what lets large blocks stay in a pool.
+- **Both settings, not one:** in the replay the first alone levelled off at 79 MB and both together at 56 MB. The second alone still grew. Left unset, the threshold rises as the feed runs, so large blocks stay in a pool; setting it stops that.
 - **In the image, not the compose file:** the compose file would have to be copied to the Pi, and the image run any other way would still have the problem.
 - **No change to the Python code:** parsing on one dedicated thread also stopped the growth, but levelled off at 101 MB and needs more code.
 - **Trade-off:** threads can briefly wait for each other to allocate memory. The feed answers about one dashboard request a minute, so this does not matter here.
