@@ -1,3 +1,5 @@
+> Work complete — PR ready to merge.
+
 # Issues: bugfix/return-freed-memory-feed-limit
 
 ## The feed's image returns freed memory
