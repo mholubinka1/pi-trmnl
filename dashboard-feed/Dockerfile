@@ -12,6 +12,9 @@ RUN uv sync --locked --no-dev --no-editable
 FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 COPY --from=build /opt/venv /opt/venv
 ENV PATH=/opt/venv/bin:$PATH
+# By default glibc keeps a memory pool for each thread and holds on to what the feed frees, until the container
+# reaches its memory limit. Share one pool, and hand blocks of 128 KB and over straight back.
+ENV MALLOC_ARENA_MAX=1 MALLOC_MMAP_THRESHOLD_=131072
 # The pinned base digest lags Debian's security fixes, and the base image's pip is unused (uv built the venv)
 # but carries vendored packages that scanners flag. Upgrade the OS packages and drop pip.
 RUN apt-get update \
